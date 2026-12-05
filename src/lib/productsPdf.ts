@@ -8,6 +8,7 @@ import { SIDIBE_LOGO_BASE64 } from './logoBase64';
 export interface ProductPdfRow {
   nom: string;
   ref?: string;
+  imageUrl?: string;
   categorieNom?: string;
   taille?: string;
   couleur?: string;
@@ -71,6 +72,57 @@ function safePdfText(value: string | null | undefined): string {
 }
 
 /** Charge le logo configuré (paramètres) en base64 compatible jsPDF avec repli sur le logo intégré. */
+/** Charge une image (URL distante ou locale) en dataURL compatible jsPDF. */
+async function loadImageForPdf(
+  imageUrl?: string,
+  timeoutMs = 3500
+): Promise<{ dataUrl: string; format: 'JPEG' | 'PNG' } | null> {
+  if (!imageUrl || typeof window === 'undefined') return null;
+
+  try {
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      const timer = setTimeout(() => reject(new Error('Image timeout')), timeoutMs);
+
+      img.onload = () => {
+        clearTimeout(timer);
+        try {
+          const canvas = document.createElement('canvas');
+          const maxSize = 256;
+          const w = img.naturalWidth || img.width || 128;
+          const h = img.naturalHeight || img.height || 128;
+          const scale = Math.min(1, maxSize / Math.max(w, h));
+          canvas.width = Math.max(1, Math.round(w * scale));
+          canvas.height = Math.max(1, Math.round(h * scale));
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            reject(new Error('Canvas context unavailable'));
+            return;
+          }
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          resolve(canvas.toDataURL('image/jpeg', 0.82));
+        } catch (err) {
+          reject(err);
+        }
+      };
+
+      img.onerror = () => {
+        clearTimeout(timer);
+        reject(new Error('Image load error'));
+      };
+
+      img.src = imageUrl;
+    });
+
+    return { dataUrl, format: 'JPEG' };
+  } catch {
+    return null;
+  }
+}
+
 async function resolveLogoForPdf(
   logoUrl?: string
 ): Promise<{ dataUrl: string; format: 'JPEG' | 'PNG' }> {
@@ -382,14 +434,24 @@ export async function generateProductsPdfDoc(options: ProductsPdfOptions): Promi
     doc.text(card.sub, x + 4, kpiY + 14, { maxWidth: kpiW - 6 });
   });
 
-  // 5. Construction du tableau autoTable
+  // 5. Préchargement des images produits (remplace la colonne catégorie)
+  const imageCache = new Map<string, { dataUrl: string; format: 'JPEG' | 'PNG' }>();
+  const uniqueUrls = Array.from(new Set(rows.map((r) => r.imageUrl).filter((u): u is string => Boolean(u))));
+  await Promise.all(
+    uniqueUrls.map(async (url) => {
+      const img = await loadImageForPdf(url);
+      if (img) imageCache.set(url, img);
+    })
+  );
+
+  // 6. Construction du tableau autoTable
   const head = showCost
     ? [
         [
           'N°',
           'Produit & Référence',
           'Catégorie',
-          'Variante',
+          'Image',
           'Prix Vente',
           'Coût Achat',
           'Entrées',
@@ -403,7 +465,7 @@ export async function generateProductsPdfDoc(options: ProductsPdfOptions): Promi
           'N°',
           'Produit & Référence',
           'Catégorie',
-          'Variante',
+          'Image',
           'Prix Vente',
           'Entrées',
           'Vendues',
@@ -411,7 +473,6 @@ export async function generateProductsPdfDoc(options: ProductsPdfOptions): Promi
           'Valeur Stock',
         ],
       ];
-
   const stockColIndex = showCost ? 8 : 7;
   const entreesColIndex = showCost ? 6 : 5;
   const venduesColIndex = showCost ? 7 : 6;
@@ -422,9 +483,6 @@ export async function generateProductsPdfDoc(options: ProductsPdfOptions): Promi
     const refClean = safePdfText(r.ref);
     const prodLabel = refClean ? `${nomClean}\nRéf: ${refClean}` : nomClean;
     const catClean = safePdfText(r.categorieNom) || 'Général';
-    const taille = safePdfText(r.taille) || 'Standard';
-    const couleur = safePdfText(r.couleur) || 'Classique';
-    const varLabel = `${taille} | ${couleur}`;
     const stock = Math.max(0, Math.round(r.stock || 0));
     const prix = Number.isFinite(r.prixVente) ? r.prixVente : 0;
     const cout = Number.isFinite(r.coutAchat) ? Number(r.coutAchat) : 0;
@@ -434,10 +492,9 @@ export async function generateProductsPdfDoc(options: ProductsPdfOptions): Promi
       String(idx + 1),
       prodLabel,
       catClean,
-      varLabel,
+      '', // image (dessinée dans didDrawCell)
       formatMoneyPdf(prix, devise),
     ];
-
     if (showCost) {
       baseRow.push(cout > 0 ? formatMoneyPdf(cout, devise) : '-');
     }
@@ -481,25 +538,25 @@ export async function generateProductsPdfDoc(options: ProductsPdfOptions): Promi
     ? {
         0: { cellWidth: 10, halign: 'center' },
         1: { cellWidth: 58, halign: 'left' },
-        2: { cellWidth: 30, halign: 'left' },
-        3: { cellWidth: 34, halign: 'left' },
+        2: { cellWidth: 30, halign: 'left' },  // Catégorie
+        3: { cellWidth: 18, halign: 'center' }, // Image
         4: { cellWidth: 28, halign: 'right', fontStyle: 'bold', textColor: [15, 23, 42] },
         5: { cellWidth: 26, halign: 'right', textColor: [100, 116, 139] },
-        6: { cellWidth: 18, halign: 'center' },
-        7: { cellWidth: 18, halign: 'center' },
-        8: { cellWidth: 18, halign: 'center', fontStyle: 'bold' },
-        9: { cellWidth: 29, halign: 'right', fontStyle: 'bold', textColor: [15, 23, 42] },
+        6: { cellWidth: 20, halign: 'center' },
+        7: { cellWidth: 20, halign: 'center' },
+        8: { cellWidth: 20, halign: 'center', fontStyle: 'bold' },
+        9: { cellWidth: 39, halign: 'right', fontStyle: 'bold', textColor: [15, 23, 42] },
       }
     : {
         0: { cellWidth: 10, halign: 'center' },
-        1: { cellWidth: 68, halign: 'left' },
-        2: { cellWidth: 34, halign: 'left' },
-        3: { cellWidth: 40, halign: 'left' },
+        1: { cellWidth: 70, halign: 'left' },
+        2: { cellWidth: 34, halign: 'left' },  // Catégorie
+        3: { cellWidth: 18, halign: 'center' }, // Image
         4: { cellWidth: 30, halign: 'right', fontStyle: 'bold', textColor: [15, 23, 42] },
-        5: { cellWidth: 20, halign: 'center' },
-        6: { cellWidth: 20, halign: 'center' },
-        7: { cellWidth: 20, halign: 'center', fontStyle: 'bold' },
-        8: { cellWidth: 27, halign: 'right', fontStyle: 'bold', textColor: [15, 23, 42] },
+        5: { cellWidth: 24, halign: 'center' },
+        6: { cellWidth: 24, halign: 'center' },
+        7: { cellWidth: 24, halign: 'center', fontStyle: 'bold' },
+        8: { cellWidth: 35, halign: 'right', fontStyle: 'bold', textColor: [15, 23, 42] },
       };
 
   const runAutoTable =
@@ -521,6 +578,7 @@ export async function generateProductsPdfDoc(options: ProductsPdfOptions): Promi
       lineColor: [226, 232, 240],
       lineWidth: 0.2,
       valign: 'middle',
+      minCellHeight: 14,
       cellPadding: { top: 2.3, right: 2.5, bottom: 2.3, left: 2.5 },
     },
     headStyles: {
@@ -576,6 +634,28 @@ export async function generateProductsPdfDoc(options: ProductsPdfOptions): Promi
         } else if (hookData.column.index === valeurColIndex) {
           hookData.cell.styles.halign = 'right';
           hookData.cell.styles.textColor = [180, 83, 9];
+        }
+      }
+    },
+    didDrawCell: (hookData) => {
+      if (hookData.section === 'body' && hookData.column.index === 3) {
+        const rowItem = rows[hookData.row.index];
+        const img = rowItem?.imageUrl ? imageCache.get(rowItem.imageUrl) : null;
+        if (img) {
+          const { x, y, width, height } = hookData.cell;
+          const pad = 1.2;
+          const maxW = width - pad * 2;
+          const maxH = height - pad * 2;
+          const size = Math.min(maxW, maxH, 12);
+          const imgX = x + (width - size) / 2;
+          const imgY = y + (height - size) / 2;
+          try {
+            doc.addImage(img.dataUrl, img.format, imgX, imgY, size, size);
+          } catch {
+            // ignore image draw errors
+          }
+        } else if (!rowItem?.imageUrl) {
+          // pas d'image
         }
       }
     },

@@ -66,7 +66,7 @@ interface Produit {
 }
 
 export default function ProduitsPage() {
-  const { canManageProducts, isAdmin, isGerant, isVendeur, user } = useAuth();
+  const { canManageProducts, isAdmin, isGerant, isVendeur, user, activePointVenteId } = useAuth();
   const { settings } = useSettings();
   const { showSuccess, showError, showWarning } = useToast();
 
@@ -133,7 +133,8 @@ export default function ProduitsPage() {
         setPointsDeVente(pdvList);
         // Pré-sélectionner la première boutique par défaut
         if (pdvList.length > 0 && !formPointDeVente) {
-          setFormPointDeVente(String(pdvList[0].id));
+          const ownPdv = user?.pointVenteId ?? activePointVenteId;
+          setFormPointDeVente(String(ownPdv || pdvList[0].id));
         }
       }
     } catch (err) {
@@ -147,12 +148,27 @@ export default function ProduitsPage() {
     fetchProduits();
   }, []);
 
-  // Auto-filtre vendeur sur sa propre boutique uniquement
+  // Chaque utilisateur voit par défaut sa propre boutique (produits propres à la boutique).
+  // Si aucune boutique propre n'est définie (ex: admin global), on prend la première boutique.
   useEffect(() => {
-    if (isVendeur && user?.pointVenteId) {
-      setSelectedPointDeVente(user.pointVenteId);
+    if (selectedPointDeVente !== null) return;
+    const ownPdv = user?.pointVenteId ?? activePointVenteId ?? null;
+    if (ownPdv) {
+      setSelectedPointDeVente(ownPdv);
+      return;
     }
-  }, [isVendeur, user?.pointVenteId]);
+    if (pointsDeVente.length > 0) {
+      setSelectedPointDeVente(pointsDeVente[0].id);
+    }
+  }, [user?.pointVenteId, activePointVenteId, selectedPointDeVente, pointsDeVente]);
+
+  // Vendeur/Gérant : verrouillé sur sa propre boutique uniquement
+  useEffect(() => {
+    if (!isAdmin) {
+      const ownPdv = user?.pointVenteId ?? activePointVenteId ?? null;
+      if (ownPdv) setSelectedPointDeVente(ownPdv);
+    }
+  }, [isAdmin, user?.pointVenteId, activePointVenteId]);
 
   const handleImageFileChange = async (e: React.ChangeEvent<HTMLInputElement>, isEdit = false) => {
     const file = e.target.files?.[0];
@@ -348,8 +364,10 @@ export default function ProduitsPage() {
   };
 
   // Détermination de la boutique active (priorité absolue à la boutique du vendeur)
-  const effectivePointDeVenteId = isVendeur
-    ? (user?.pointVenteId ?? selectedPointDeVente)
+    // Détermination de la boutique active.
+  // Vendeur/Gérant : limités à leur boutique. Admin : boutique sélectionnée (par défaut la sienne).
+  const effectivePointDeVenteId = (!isAdmin && (user?.pointVenteId || activePointVenteId))
+    ? (user?.pointVenteId ?? activePointVenteId)
     : selectedPointDeVente;
 
   const effectiveBoutique = pointsDeVente.find((p) => p.id === effectivePointDeVenteId);
@@ -484,6 +502,7 @@ export default function ProduitsPage() {
           pdfRows.push({
             nom: p.nom,
             ref: p.ref || `PRD-${p.id}`,
+            imageUrl: p.imageUrl || undefined,
             categorieNom: p.categorieNom || 'Général',
             taille: v.taille || 'Standard',
             couleur: v.couleur || 'Classique',
@@ -682,8 +701,8 @@ export default function ProduitsPage() {
             )}
           </div>
 
-          {/* Filtre par Boutique — visible UNIQUEMENT pour Admin et Gérant */}
-          {(isAdmin || isGerant) && (
+          {/* Filtre par Boutique : admin peut choisir la boutique à consulter (une seule à la fois) */}
+          {isAdmin && (
             <div className="relative">
               <Store className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-amber-400 pointer-events-none" />
               <select
@@ -691,18 +710,17 @@ export default function ProduitsPage() {
                 onChange={(e) => setSelectedPointDeVente(e.target.value ? Number(e.target.value) : null)}
                 className="pl-9 pr-8 py-2.5 rounded-xl bg-slate-900 border border-amber-500/30 text-xs font-bold text-amber-300 focus:outline-none focus:border-amber-400 cursor-pointer shadow-sm"
               >
-                <option value="">🏢 Toutes les Boutiques (Stock Global)</option>
                 {pointsDeVente.map((pdv) => (
                   <option key={pdv.id} value={pdv.id}>
-                    🏪 {pdv.nom} {pdv.ville ? `(${pdv.ville})` : ''}
+                    {pdv.nom} {pdv.ville ? `(${pdv.ville})` : ''}
                   </option>
                 ))}
               </select>
             </div>
           )}
 
-          {/* Badge boutique pour le vendeur (lecture seule) */}
-          {isVendeur && selectedPointDeVente && (
+          {/* Badge boutique pour vendeur/gérant (lecture seule) */}
+          {!isAdmin && selectedPointDeVente && (
             <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-300 font-semibold">
               <Store className="w-3.5 h-3.5 text-amber-400" />
               <span>{pointsDeVente.find(p => p.id === selectedPointDeVente)?.nom || 'Ma Boutique'}</span>

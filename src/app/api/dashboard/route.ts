@@ -24,7 +24,18 @@ export async function GET(request: NextRequest) {
           where: { id: pointVenteId },
           select: { id: true, nom: true, codeBoutique: true, ville: true },
         }),
-        prisma.produit.count({ where: { actif: true } }),
+        prisma.produit.count({
+          where: {
+            actif: true,
+            variantes: {
+              some: {
+                stocksParPoint: {
+                  some: { pointDeVenteId: pointVenteId },
+                },
+              },
+            },
+          },
+        }),
         prisma.vente.count({ where: realVenteFilterBoutique }),
         prisma.vente.aggregate({
           where: realVenteFilterBoutique,
@@ -84,6 +95,16 @@ export async function GET(request: NextRequest) {
       // Calcul du Montant Total du Stock et Unités pour CETTE boutique
       let montantTotalStockBoutique = 0;
       let totalArticlesStockBoutique = 0;
+      // Produits propres à cette boutique = produits avec stock > 0 ou mouvement dans cette boutique
+      const stockProduitIds = new Set(
+        stockParPointList.filter((sp) => sp.quantite > 0).map((sp) => sp.variante.produitId)
+      );
+      const mouvementsBoutique = await prisma.stockMouvement.findMany({
+        where: { pointDeVenteId: pointVenteId, variante: { produit: { actif: true } } },
+        select: { variante: { select: { produitId: true } } },
+      });
+      const mouvementProduitIds = new Set(mouvementsBoutique.map((m) => m.variante.produitId));
+      let scopedTotalProduits = new Set([...stockProduitIds, ...mouvementProduitIds]).size;
 
       for (const sp of stockParPointList) {
         montantTotalStockBoutique += sp.quantite * sp.variante.prix;
@@ -103,6 +124,7 @@ export async function GET(request: NextRequest) {
           montantTotalStockBoutique += v.quantiteStock * v.prix;
           totalArticlesStockBoutique += v.quantiteStock;
         }
+        scopedTotalProduits = new Set(allVars.map((v) => v.produitId)).size;
       }
 
       type LowStockItem = {
@@ -194,7 +216,7 @@ export async function GET(request: NextRequest) {
         isFiltered: true,
         pointDeVente,
         stats: {
-          totalProduits,
+          totalProduits: scopedTotalProduits,
           totalClients: distinctClients.length,
           totalVentes,
           chiffreAffaires: ventesAgg._sum.total || 0,

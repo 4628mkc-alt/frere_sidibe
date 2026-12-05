@@ -17,6 +17,7 @@ import {
   Lock,
   MessageCircle,
   Trash2,
+  Ban,
   AlertTriangle,
 } from 'lucide-react';
 import { formatCurrency, formatDate } from '@/lib/utils';
@@ -99,8 +100,11 @@ export default function VentesPage() {
   const [selectedVente, setSelectedVente] = useState<Vente | null>(null);
   const [venteToDelete, setVenteToDelete] = useState<Vente | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [venteToCancel, setVenteToCancel] = useState<Vente | null>(null);
+  const [cancelling, setCancelling] = useState(false);
 
   const canDeleteInvoice = isAdmin || isGerant;
+  const canCancelSale = isAdmin || isGerant;
 
   const handleConfirmDelete = async () => {
     if (!venteToDelete) return;
@@ -125,6 +129,38 @@ export default function VentesPage() {
       showError('Erreur réseau lors de la suppression de la facture.', 'Erreur réseau');
     } finally {
       setDeleting(false);
+    }
+  };
+
+  const handleConfirmCancel = async () => {
+    if (!venteToCancel) return;
+    try {
+      setCancelling(true);
+      const res = await fetch('/api/ventes', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: venteToCancel.id, action: 'ANNULER' }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        showSuccess(data.message || 'Vente annulée.', 'Vente annulée');
+        setVentes((prev) =>
+          prev.map((v) =>
+            v.id === venteToCancel.id ? { ...v, statutPaiement: 'ANNULEE', montantRestant: 0 } : v
+          )
+        );
+        if (selectedVente?.id === venteToCancel.id) {
+          setSelectedVente({ ...selectedVente, statutPaiement: 'ANNULEE', montantRestant: 0 });
+        }
+        setVenteToCancel(null);
+      } else {
+        showError(data.error || "Erreur lors de l'annulation de la vente.", 'Erreur');
+      }
+    } catch (err) {
+      console.error('Erreur annulation vente:', err);
+      showError("Erreur réseau lors de l'annulation de la vente.", 'Erreur réseau');
+    } finally {
+      setCancelling(false);
     }
   };
 
@@ -343,6 +379,7 @@ export default function VentesPage() {
             { id: 'PAYE', label: 'Payées' },
             { id: 'PARTIEL', label: 'Acomptes' },
             { id: 'IMPAYE', label: 'À Crédit' },
+            { id: 'ANNULEE', label: 'Annulées' },
           ].map((s) => (
             <button
               key={s.id}
@@ -414,14 +451,22 @@ export default function VentesPage() {
                     <td className="px-6 py-4">
                       <span
                         className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold ${
-                          v.statutPaiement === 'PAYE'
+                          v.statutPaiement === 'ANNULEE'
+                            ? 'bg-slate-500/20 text-slate-300 border border-slate-500/30'
+                            : v.statutPaiement === 'PAYE'
                             ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
                             : v.statutPaiement === 'PARTIEL'
                             ? 'bg-amber-500/15 text-amber-400 border border-amber-500/30'
                             : 'bg-rose-500/15 text-rose-400 border border-rose-500/30'
                         }`}
                       >
-                        {v.statutPaiement === 'PAYE' ? 'Payé' : v.statutPaiement === 'PARTIEL' ? 'Acompte' : 'À crédit'}
+                        {v.statutPaiement === 'ANNULEE'
+                          ? 'Annulée'
+                          : v.statutPaiement === 'PAYE'
+                          ? 'Payé'
+                          : v.statutPaiement === 'PARTIEL'
+                          ? 'Acompte'
+                          : 'À crédit'}
                       </span>
                     </td>
                     <td className="px-6 py-4 text-right">
@@ -434,15 +479,24 @@ export default function VentesPage() {
                           <Eye className="w-3.5 h-3.5" />
                           <span>Voir</span>
                         </button>
-                        {canDeleteInvoice && (
-                          <button
-                            onClick={() => setVenteToDelete(v)}
-                            className="p-2 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-400 hover:bg-rose-500/20 hover:border-rose-500/50 transition-all inline-flex items-center gap-1.5 text-xs font-bold"
-                            title="Supprimer cette facture"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        )}
+                        {canCancelSale && v.statutPaiement !== 'ANNULEE' && (
+                        <button
+                          onClick={() => setVenteToCancel(v)}
+                          className="p-2 rounded-xl bg-orange-500/10 border border-orange-500/30 text-orange-400 hover:bg-orange-500/20 transition-colors"
+                          title="Annuler cette vente (stock restauré)"
+                        >
+                          <Ban className="w-4 h-4" />
+                        </button>
+                      )}
+                      {canDeleteInvoice && (
+                        <button
+                          onClick={() => setVenteToDelete(v)}
+                          className="p-2 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-400 hover:bg-rose-500/20 transition-colors"
+                          title="Supprimer cette facture"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )}
                       </div>
                     </td>
                   </tr>
@@ -615,15 +669,24 @@ export default function VentesPage() {
               Imprimer
             </button>
 
+            {canCancelSale && selectedVente && selectedVente.statutPaiement !== 'ANNULEE' && (
+              <button
+                onClick={() => setVenteToCancel(selectedVente)}
+                className="flex-1 py-2.5 px-4 rounded-xl bg-orange-500/10 hover:bg-orange-500/20 text-orange-400 border border-orange-500/30 text-sm font-bold flex items-center justify-center gap-2 transition-all"
+                title="Annuler cette vente"
+              >
+                <Ban className="w-4 h-4" />
+                <span>Annuler la vente</span>
+              </button>
+            )}
             {canDeleteInvoice && selectedVente && (
               <button
-                type="button"
                 onClick={() => setVenteToDelete(selectedVente)}
-                className="px-4 py-2 rounded-xl bg-rose-500/20 text-rose-400 border border-rose-500/40 hover:bg-rose-500/30 text-xs font-bold flex items-center gap-2 transition-colors cursor-pointer"
+                className="flex-1 py-2.5 px-4 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 text-sm font-bold flex items-center justify-center gap-2 transition-all"
                 title="Supprimer définitivement cette facture"
               >
                 <Trash2 className="w-4 h-4" />
-                Supprimer
+                <span>Supprimer</span>
               </button>
             )}
 
@@ -632,6 +695,49 @@ export default function VentesPage() {
               className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold cursor-pointer"
             >
               Fermer
+            </button>
+          </div>
+        </div>
+      </AnimatedModal>
+
+      {/* MODAL CONFIRMATION ANNULATION VENTE */}
+      <AnimatedModal
+        isOpen={Boolean(venteToCancel)}
+        onClose={() => !cancelling && setVenteToCancel(null)}
+        title="Annuler la Vente"
+        subtitle="La vente sera marquée comme annulée"
+      >
+        <div className="space-y-5">
+          <div className="flex items-start gap-3 p-4 rounded-2xl bg-orange-500/10 border border-orange-500/30">
+            <Ban className="w-6 h-6 text-orange-400 flex-shrink-0 mt-0.5" />
+            <div className="text-sm text-slate-300">
+              <p>
+                Voulez-vous annuler la vente{' '}
+                <strong className="text-white font-mono">{venteToCancel?.reference}</strong> ?
+              </p>
+              <ul className="mt-2 text-xs text-slate-400 space-y-1 list-disc list-inside">
+                <li>Le stock des produits vendus sera restauré.</li>
+                <li>La dette client liée à cette vente sera ajustée.</li>
+                <li>La vente restera visible dans l&apos;historique avec le statut <strong className="text-slate-200">Annulée</strong>.</li>
+                <li>Montant : <strong>{formatCurrency(venteToCancel?.total || 0)}</strong></li>
+                <li>Client : <strong>{venteToCancel?.nomClient || venteToCancel?.client?.nom || 'Client Comptant'}</strong></li>
+              </ul>
+            </div>
+          </div>
+          <div className="flex justify-end gap-3">
+            <button
+              disabled={cancelling}
+              onClick={() => setVenteToCancel(null)}
+              className="px-5 py-2.5 rounded-xl bg-slate-800 text-slate-300 text-sm font-semibold hover:bg-slate-700 disabled:opacity-50"
+            >
+              Retour
+            </button>
+            <button
+              disabled={cancelling}
+              onClick={handleConfirmCancel}
+              className="px-5 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-sm font-bold shadow-lg transition-colors disabled:opacity-50"
+            >
+              {cancelling ? 'Annulation en cours...' : 'Oui, annuler la vente'}
             </button>
           </div>
         </div>
