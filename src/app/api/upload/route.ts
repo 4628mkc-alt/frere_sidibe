@@ -1,188 +1,158 @@
-import { NextRequest, NextResponse } from "next/server";
-import { randomUUID } from "crypto";
-import fs from "fs";
-import path from "path";
-import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { NextRequest, NextResponse } from 'next/server';
+import fs from 'fs';
+import path from 'path';
+import { getFallbackUploadsDir, getPrimaryUploadsDir } from '@/lib/settingsStore';
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
+export const dynamic = 'force-dynamic';
 
-const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 Mo
-const STORAGE_BUCKET = process.env.SUPABASE_STORAGE_BUCKET || "produits";
-
-const MIME_TO_EXT: Record<string, string> = {
-  "image/jpeg": ".jpg",
-  "image/jpg": ".jpg",
-  "image/png": ".png",
-  "image/webp": ".webp",
-  "image/gif": ".gif",
-  "image/avif": ".avif",
+const ALLOWED_EXTENSIONS: Record<string, string> = {
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+  '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon',
+  '.bmp': 'image/bmp',
+  '.avif': 'image/avif',
 };
 
-function isVercel(): boolean {
-  return process.env.VERCEL === "1";
-}
+const MIME_TO_EXT: Record<string, string> = {
+  'image/png': '.png',
+  'image/jpeg': '.jpg',
+  'image/jpg': '.jpg',
+  'image/webp': '.webp',
+  'image/gif': '.gif',
+  'image/svg+xml': '.svg',
+  'image/x-icon': '.ico',
+  'image/bmp': '.bmp',
+  'image/avif': '.avif',
+};
 
-/** Écrit le fichier dans public/uploads pour les environnements locaux. */
-function writeLocalUpload(buffer: Buffer, ext: string): { url: string; fileName: string } {
-  const uploadsDir = path.join(process.cwd(), "public", "uploads");
-  if (!fs.existsSync(uploadsDir)) {
-    fs.mkdirSync(uploadsDir, { recursive: true });
-  }
-
-  const fileName = `${Date.now()}_${randomUUID()}${ext}`;
-  fs.writeFileSync(path.join(uploadsDir, fileName), buffer);
-
-  return { url: `/uploads/${fileName}`, fileName };
-}
-
-async function ensurePublicBucket(): Promise<void> {
-  if (!supabaseAdmin) {
-    throw new Error("Client Supabase serveur non configuré.");
-  }
-
-  const { data: bucket } = await supabaseAdmin.storage.getBucket(STORAGE_BUCKET);
-
-  if (!bucket) {
-    const { error } = await supabaseAdmin.storage.createBucket(STORAGE_BUCKET, {
-      public: true,
-    });
-    if (error && !/already exists/i.test(error.message)) {
-      throw error;
+/** Sert une image produit uploadée dynamiquement (fonctionne aussi en `next start`). */
+export async function GET(request: NextRequest) {
+  try {
+    const { searchParams } = new URL(request.url);
+    const rawFile = searchParams.get('file');
+    if (!rawFile) {
+      return NextResponse.json({ success: false, error: 'Paramètre file requis' }, { status: 400 });
     }
-    return;
-  }
 
-  if (!bucket.public) {
-    const { error } = await supabaseAdmin.storage.updateBucket(STORAGE_BUCKET, {
-      public: true,
-    });
-    if (error) {
-      throw error;
+    const safeName = path.basename(rawFile);
+    const ext = path.extname(safeName).toLowerCase();
+    const contentType = ALLOWED_EXTENSIONS[ext] || 'application/octet-stream';
+
+    const candidates = [
+      path.join(getPrimaryUploadsDir(), safeName),
+      path.join(getFallbackUploadsDir(), safeName),
+    ];
+
+    const foundPath = candidates.find((p) => fs.existsSync(p));
+    if (!foundPath) {
+      return NextResponse.json({ success: false, error: 'Image introuvable' }, { status: 404 });
     }
-  }
-}
 
-async function uploadToSupabase(buffer: Buffer, ext: string, contentType: string) {
-  if (!supabaseAdmin) {
-    throw new Error("Client Supabase serveur non configuré.");
-  }
-
-  await ensurePublicBucket();
-
-  const objectPath = `produits/${Date.now()}-${randomUUID()}${ext}`;
-  const { error: uploadError } = await supabaseAdmin.storage
-    .from(STORAGE_BUCKET)
-    .upload(objectPath, buffer, {
-      contentType,
-      cacheControl: "31536000",
-      upsert: false,
+    const fileBuffer = fs.readFileSync(foundPath);
+    return new NextResponse(fileBuffer, {
+      status: 200,
+      headers: {
+        'Content-Type': contentType,
+        'Cache-Control': 'public, max-age=31536000, immutable',
+      },
     });
-
-  if (uploadError) {
-    throw uploadError;
+  } catch (error) {
+    console.error('Erreur GET Image:', error);
+    return NextResponse.json({ success: false, error: 'Erreur lecture image' }, { status: 500 });
   }
-
-  const { data } = supabaseAdmin.storage
-    .from(STORAGE_BUCKET)
-    .getPublicUrl(objectPath);
-
-  return {
-    url: data.publicUrl,
-    fileName: path.basename(objectPath),
-  };
 }
 
 export async function POST(request: NextRequest) {
   try {
+    const contentTypeHeader = request.headers.get('content-type') || '';
+
+    // Support optionnel Data URL JSON
+    if (contentTypeHeader.includes('application/json')) {
+      const body = await request.json();
+      const imageDataUrl = typeof body?.imageDataUrl === 'string' ? body.imageDataUrl : '';
+      if (!imageDataUrl.startsWith('data:image/')) {
+        return NextResponse.json(
+          { success: false, error: 'Format Data URL image invalide' },
+          { status: 400 }
+        );
+      }
+      return NextResponse.json({
+        success: true,
+        url: imageDataUrl,
+        fileName: `inline_${Date.now()}.jpg`,
+      });
+    }
+
     const formData = await request.formData();
-    const file = formData.get("file") as File | null;
+    const file = formData.get('file') as File | null;
 
     if (!file) {
       return NextResponse.json(
-        { success: false, error: "Aucun fichier fourni" },
-        { status: 400 },
+        { success: false, error: 'Aucun fichier fourni' },
+        { status: 400 }
       );
     }
 
-    const ext = MIME_TO_EXT[file.type.toLowerCase()];
-    if (!ext) {
+    const mimeType = (file.type || '').toLowerCase();
+    const rawExt = path.extname(file.name || '').toLowerCase();
+    const isValidMime = mimeType.startsWith('image/');
+    const isValidExt = Boolean(ALLOWED_EXTENSIONS[rawExt]);
+
+    if (!isValidMime && !isValidExt) {
       return NextResponse.json(
-        {
-          success: false,
-          error: "Format non supporté. Utilisez une image JPG, PNG, WebP, GIF ou AVIF.",
-        },
-        { status: 400 },
+        { success: false, error: 'Le fichier doit être une image (JPG, PNG, WebP, GIF...)' },
+        { status: 400 }
       );
     }
 
-    if (file.size <= 0) {
+    const bytes = await file.arrayBuffer();
+    const buffer = Buffer.from(bytes);
+
+    if (buffer.length === 0) {
       return NextResponse.json(
-        { success: false, error: "Le fichier image est vide." },
-        { status: 400 },
+        { success: false, error: 'Le fichier image sélectionné est vide' },
+        { status: 400 }
       );
     }
 
-    if (file.size > MAX_FILE_SIZE) {
-      return NextResponse.json(
-        { success: false, error: "L'image ne doit pas dépasser 5 Mo." },
-        { status: 413 },
-      );
-    }
+    const originalName = (file.name || 'image').replace(/[^a-zA-Z0-9._-]/g, '_');
+    const ext = isValidExt ? rawExt : MIME_TO_EXT[mimeType] || '.jpg';
+    const baseName = path.basename(originalName, path.extname(originalName)) || 'image';
+    const fileName = `${Date.now()}_${baseName}${ext}`;
+    const resolvedMime = isValidMime ? mimeType : ALLOWED_EXTENSIONS[ext] || 'image/jpeg';
 
-    const buffer = Buffer.from(await file.arrayBuffer());
-
-    // Stockage principal : Supabase Storage (obligatoire sur Vercel, disque en lecture seule).
-    if (supabaseAdmin) {
-      try {
-        const uploaded = await uploadToSupabase(buffer, ext, file.type);
-        return NextResponse.json({
-          success: true,
-          ...uploaded,
-          storage: "supabase",
-        });
-      } catch (error) {
-        console.error("Erreur upload Supabase:", error);
-        return NextResponse.json(
-          {
-            success: false,
-            error:
-              "Impossible d'enregistrer l'image dans le stockage distant. Vérifiez la configuration Supabase Storage.",
-          },
-          { status: 502 },
-        );
+    // 1. Tenter d'écrire sur disque local (dev / VPS) et servir via /api/upload?file=...
+    try {
+      const uploadsDir = getPrimaryUploadsDir();
+      if (!fs.existsSync(uploadsDir)) {
+        fs.mkdirSync(uploadsDir, { recursive: true });
       }
+      fs.writeFileSync(path.join(uploadsDir, fileName), buffer);
+      return NextResponse.json({
+        success: true,
+        url: `/api/upload?file=${encodeURIComponent(fileName)}`,
+        fileName,
+      });
+    } catch {
+      // 2. Système de fichiers en lecture seule (ex: Vercel /var/task -> EROFS) :
+      //    retourner une Data URL directement stockable en base (PostgreSQL produits.image_url)
+      const dataUrl = `data:${resolvedMime};base64,${buffer.toString('base64')}`;
+      return NextResponse.json({
+        success: true,
+        url: dataUrl,
+        fileName,
+      });
     }
-
-    // Sans Supabase, le disque local reste utilisable en développement.
-    if (isVercel()) {
-      return NextResponse.json(
-        {
-          success: false,
-          error:
-            "Stockage d'images non configuré. Ajoutez SUPABASE_URL et SUPABASE_SECRET_KEY dans les variables d'environnement Vercel.",
-        },
-        { status: 503 },
-      );
-    }
-
-    const uploaded = writeLocalUpload(buffer, ext);
-    return NextResponse.json({
-      success: true,
-      ...uploaded,
-      storage: "local",
-    });
-  } catch (error) {
-    console.error("Erreur Upload Image:", error);
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : 'Erreur lors du téléchargement de l\'image';
+    console.error('Erreur Upload Image:', error);
     return NextResponse.json(
-      {
-        success: false,
-        error:
-          error instanceof Error
-            ? error.message
-            : "Erreur lors du téléchargement de l'image",
-      },
-      { status: 500 },
+      { success: false, error: message },
+      { status: 500 }
     );
   }
 }

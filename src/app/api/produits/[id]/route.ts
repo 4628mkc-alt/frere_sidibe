@@ -63,100 +63,177 @@ export async function PUT(
       taille,
       couleur,
       actif,
+      pointDeVenteId,
     } = body;
 
     if (!nom || !nom.trim()) {
       return NextResponse.json({ success: false, error: 'Le nom du produit est requis' }, { status: 400 });
     }
 
-    // 1. Mettre à jour le produit principal
-    const updateData: Record<string, unknown> = {
-      nom: nom.trim(),
-      description: description !== undefined ? description : '',
-    };
+    const requestedPdvId =
+      pointDeVenteId !== undefined && pointDeVenteId !== null && pointDeVenteId !== ''
+        ? parseInt(String(pointDeVenteId))
+        : null;
 
-    if (ref !== undefined) updateData.ref = ref;
-    if (imageUrl !== undefined) updateData.imageUrl = imageUrl || null;
-    if (categorieNom !== undefined) updateData.categorieNom = categorieNom;
-    if (categorieId !== undefined) updateData.categorieId = categorieId ? parseInt(categorieId) : null;
-    if (actif !== undefined) updateData.actif = Boolean(actif);
+    let lowStockAlertPayload: {
+      produitNom: string;
+      varianteInfo: string;
+      quantiteRestante: number;
+      boutiqueNom: string;
+    } | null = null;
 
-    const updatedProduit = await prisma.produit.update({
-      where: { id: produitId },
-      data: updateData,
-      include: {
-        variantes: true,
-      },
-    });
+    const finalProduit = await prisma.$transaction(async (tx) => {
+      // 1. Mettre à jour les informations générales du produit
+      const updateData: Record<string, unknown> = {
+        nom: nom.trim(),
+        description: description !== undefined ? description : '',
+      };
 
-    // 2. Mettre à jour la variante principale si des données de variante sont fournies
-    if (updatedProduit.variantes.length > 0) {
-      const firstVar = updatedProduit.variantes[0];
-      const varUpdateData: Record<string, unknown> = {};
+      if (ref !== undefined) updateData.ref = ref;
+      if (imageUrl !== undefined) updateData.imageUrl = imageUrl || null;
+      if (categorieNom !== undefined) updateData.categorieNom = categorieNom;
+      if (categorieId !== undefined) updateData.categorieId = categorieId ? parseInt(String(categorieId)) : null;
+      if (actif !== undefined) updateData.actif = Boolean(actif);
 
-      if (prix !== undefined) varUpdateData.prix = parseFloat(prix) || 0;
-      if (coutAchat !== undefined) varUpdateData.coutAchat = parseFloat(coutAchat) || 0;
-      if (quantiteStock !== undefined) {
-        const newStock = parseInt(quantiteStock) || 0;
-        varUpdateData.quantiteStock = newStock;
+      const updatedProduit = await tx.produit.update({
+        where: { id: produitId },
+        data: updateData,
+        include: {
+          variantes: {
+            include: {
+              stocksParPoint: true,
+            },
+          },
+        },
+      });
 
-        // Synchroniser le stock en boutique
-        const existingSpp = await prisma.stockParPoint.findFirst({
-          where: { varianteId: firstVar.id },
-        });
-        if (existingSpp) {
-          await prisma.stockParPoint.update({
-            where: { id: existingSpp.id },
-            data: { quantite: newStock },
+      // 2. Mettre à jour la variante principale et UNIQUEMENT le stock de la boutique ciblée
+      if (updatedProduit.variantes.length > 0) {
+        const firstVar = updatedProduit.variantes[0];
+        const varUpdateData: Record<string, unknown> = {};
+
+        if (prix !== undefined) varUpdateData.prix = parseFloat(String(prix)) || 0;
+        if (coutAchat !== undefined) varUpdateData.coutAchat = parseFloat(String(coutAchat)) || 0;
+        if (taille !== undefined) varUpdateData.taille = taille;
+        if (couleur !== undefined) varUpdateData.couleur = couleur;
+
+        if (quantiteStock !== undefined && quantiteStock !== '') {
+          const newStock = Math.max(0, parseInt(String(quantiteStock)) || 0);
+
+          // Déterminer avec précision quelle boutique est modifiée (ne jamais tomber aléatoirement sur une autre boutique)
+          let targetPdvId = requestedPdvId && !isNaN(requestedPdvId) ? requestedPdvId : null;
+          if (!targetPdvId) {
+            const positiveSpp = firstVar.stocksParPoint.filter((s) => s.quantite > 0);
+            if (positiveSpp.length === 1) {
+              targetPdvId = positiveSpp[0].pointDeVenteId;
+            } else if (firstVar.stocksParPoint.length === 1) {
+              targetPdvId = firstVar.stocksParPoint[0].pointDeVenteId;
+            } else {
+              throw new Error('BOUTIQUE_REQUIRED');
+            }
+          }
+
+          const existingSpp = await tx.stockParPoint.findUnique({
+            where: {
+              varianteId_pointDeVenteId: {
+                varianteId: firstVar.id,
+                pointDeVenteId: targetPdvId,
+              },
+            },
           });
-        } else {
-          const firstPdv = await prisma.pointDeVente.findFirst({ where: { active: true } });
-          if (firstPdv) {
-            await prisma.stockParPoint.create({
+          const stockAvant = existingSpp?.quantite ?? 0;
+
+          await tx.stockParPoint.upsert({
+            where: {
+              varianteId_pointDeVenteId: {
+                varianteId: firstVar.id,
+                pointDeVenteId: targetPdvId,
+              },
+            },
+            update: { quantite: newStock },
+            create: {
+              varianteId: firstVar.id,
+              pointDeVenteId: targetPdvId,
+              quantite: newStock,
+              stockMin: 3,
+            },
+          });
+
+          const delta = newStock - stockAvant;
+          if (delta !== 0) {
+            await tx.stockMouvement.create({
               data: {
                 varianteId: firstVar.id,
-                pointDeVenteId: firstPdv.id,
-                quantite: newStock,
+                pointDeVenteId: targetPdvId,
+                typeMouvement: 'AJUSTEMENT',
+                quantite: delta,
+                stockAvant,
+                stockApres: newStock,
+                motif: 'Modification manuelle du stock boutique',
+                referenceDoc: updatedProduit.ref || `PRD-${updatedProduit.id}`,
               },
             });
           }
+
+          // Recalculer le stock global réel comme somme de toutes les boutiques
+          const sumAgg = await tx.stockParPoint.aggregate({
+            where: { varianteId: firstVar.id },
+            _sum: { quantite: true },
+          });
+          varUpdateData.quantiteStock = sumAgg._sum.quantite ?? newStock;
+
+          if (newStock <= 10) {
+            const targetPdv = await tx.pointDeVente.findUnique({
+              where: { id: targetPdvId },
+              select: { nom: true },
+            });
+            lowStockAlertPayload = {
+              produitNom: updatedProduit.nom,
+              varianteInfo: `${taille ?? firstVar.taille ?? ''} ${couleur ?? firstVar.couleur ?? ''}`.trim(),
+              quantiteRestante: newStock,
+              boutiqueNom: targetPdv?.nom || `Boutique #${targetPdvId}`,
+            };
+          }
         }
 
-        if (newStock <= 10) {
-          notifyAdminLowStock({
-            produitNom: updatedProduit.nom,
-            varianteInfo: `${firstVar.taille || ''} ${firstVar.couleur || ''}`.trim(),
-            quantiteRestante: newStock,
-            boutiqueNom: 'Stock Principal',
-          }).catch((e) => console.error('Erreur SMS stock faible:', e));
+        if (Object.keys(varUpdateData).length > 0) {
+          await tx.produitVariante.update({
+            where: { id: firstVar.id },
+            data: varUpdateData,
+          });
         }
       }
-      if (taille !== undefined) varUpdateData.taille = taille;
-      if (couleur !== undefined) varUpdateData.couleur = couleur;
 
-      if (Object.keys(varUpdateData).length > 0) {
-        await prisma.produitVariante.update({
-          where: { id: firstVar.id },
-          data: varUpdateData,
-        });
-      }
-    }
-
-    // Récupérer le produit final complet
-    const finalProduit = await prisma.produit.findUnique({
-      where: { id: produitId },
-      include: {
-        categorie: true,
-        variantes: {
-          include: {
-            stocksParPoint: true,
+      return tx.produit.findUnique({
+        where: { id: produitId },
+        include: {
+          categorie: true,
+          variantes: {
+            include: {
+              stocksParPoint: true,
+            },
           },
         },
-      },
+      });
     });
 
+    if (lowStockAlertPayload) {
+      notifyAdminLowStock(lowStockAlertPayload).catch((e) =>
+        console.error('Erreur SMS stock faible:', e)
+      );
+    }
+
     return NextResponse.json({ success: true, produit: finalProduit });
-  } catch (error) {
+  } catch (error: unknown) {
+    if (error instanceof Error && error.message === 'BOUTIQUE_REQUIRED') {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'Veuillez sélectionner la boutique concernée avant de modifier le stock.',
+        },
+        { status: 400 }
+      );
+    }
     console.error('Erreur API Produit PUT:', error);
     return NextResponse.json({ success: false, error: 'Erreur lors de la modification du produit' }, { status: 500 });
   }
@@ -187,27 +264,20 @@ export async function DELETE(
     const varIds = variantes.map((v) => v.id);
 
     if (ventesCount > 0) {
-      // Le produit figure dans des factures de vente historiques.
-      // Pour satisfaire la demande : "supprimer toutes ses traces dans les boutiques, valeur stock, quantité...",
-      // on efface immédiatement TOUS ses stocks dans toutes les boutiques et on met le stock à 0 !
       await prisma.$transaction(async (tx) => {
         if (varIds.length > 0) {
-          // Supprimer tous les stocks en boutique
           await tx.stockParPoint.deleteMany({
             where: { varianteId: { in: varIds } },
           });
-          // Supprimer les mouvements de stock résiduels
           await tx.stockMouvement.deleteMany({
             where: { varianteId: { in: varIds } },
           });
-          // Remettre à 0 les stocks des variantes
           await tx.produitVariante.updateMany({
             where: { produitId },
             data: { quantiteStock: 0 },
           });
         }
 
-        // Désactiver le produit pour les archives comptables
         await tx.produit.update({
           where: { id: produitId },
           data: { actif: false },
@@ -222,43 +292,30 @@ export async function DELETE(
 
     await prisma.$transaction(async (tx) => {
       if (varIds.length > 0) {
-        // 2. Supprimer les mouvements de stock liés à ces variantes
         await tx.stockMouvement.deleteMany({
           where: { varianteId: { in: varIds } },
         });
-
-        // 3. Supprimer les stocks par point de vente (toutes boutiques)
         await tx.stockParPoint.deleteMany({
           where: { varianteId: { in: varIds } },
         });
-
-        // 4. Supprimer les lignes de transfert liées à ces variantes
         await tx.transfertLigne.deleteMany({
           where: { varianteId: { in: varIds } },
         });
-
-        // 5. Supprimer les lignes de facture liées
         await tx.factureLigne.deleteMany({
           where: { varianteId: { in: varIds } },
         });
-
-        // 6. Supprimer les lignes d'achat liées
         await tx.achatLigne.deleteMany({
           where: { varianteId: { in: varIds } },
         });
-
-        // 7. Supprimer les variantes elles-mêmes
         await tx.produitVariante.deleteMany({
           where: { produitId },
         });
       }
 
-      // 8. Supprimer les lignes de vente (s'il en reste sans produitId)
       await tx.venteLigne.deleteMany({
         where: { produitId },
       });
 
-      // 9. Supprimer le produit
       await tx.produit.delete({
         where: { id: produitId },
       });

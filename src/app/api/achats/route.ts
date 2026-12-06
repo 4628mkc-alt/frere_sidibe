@@ -40,13 +40,53 @@ export async function GET(req: NextRequest) {
       orderBy: { nom: 'asc' },
     });
 
-    const produits = await prisma.produit.findMany({
+    const rawProduits = await prisma.produit.findMany({
       where: { actif: true },
       include: {
-        variantes: { select: { id: true, taille: true, couleur: true, reference: true, prix: true, coutAchat: true } },
+        variantes: {
+          select: {
+            id: true,
+            taille: true,
+            couleur: true,
+            reference: true,
+            prix: true,
+            coutAchat: true,
+            stocksParPoint: { select: { pointDeVenteId: true, quantite: true } },
+            mouvementsStock: { select: { pointDeVenteId: true } },
+            venteLignes: { select: { vente: { select: { pointVenteId: true } } } },
+          },
+        },
       },
       orderBy: { nom: 'asc' },
-      take: 300,
+      take: 500,
+    });
+
+    const produits = rawProduits.map((prod) => {
+      const boutiqueSet = new Set<number>();
+      for (const v of prod.variantes) {
+        for (const sp of v.stocksParPoint) {
+          if (sp.quantite > 0) boutiqueSet.add(sp.pointDeVenteId);
+        }
+        for (const m of v.mouvementsStock) {
+          boutiqueSet.add(m.pointDeVenteId);
+        }
+        for (const vl of v.venteLignes) {
+          if (vl.vente?.pointVenteId) boutiqueSet.add(vl.vente.pointVenteId);
+        }
+      }
+      return {
+        ...prod,
+        boutiqueIds: Array.from(boutiqueSet),
+        variantes: prod.variantes.map((v) => ({
+          id: v.id,
+          taille: v.taille,
+          couleur: v.couleur,
+          reference: v.reference,
+          prix: v.prix,
+          coutAchat: v.coutAchat,
+          stocksParPoint: v.stocksParPoint,
+        })),
+      };
     });
 
     return NextResponse.json({ success: true, achats, pointsDeVente, fournisseurs, produits });
@@ -148,7 +188,8 @@ export async function POST(req: NextRequest) {
       });
 
       // Update stocks and prices for each line (catalogue ou nouveau produit)
-      for (const ligne of lignes) {
+      for (let idx = 0; idx < lignes.length; idx++) {
+        const ligne = lignes[idx];
         let varId = ligne.varianteId ? parseInt(String(ligne.varianteId)) : null;
         const qte = parseInt(String(ligne.quantite));
         const prixGros = parseFloat(String(ligne.prixUnitaireGros));
@@ -156,16 +197,31 @@ export async function POST(req: NextRequest) {
         const pdvId = parseInt(pointDeVenteId);
 
         // Si aucun varianteId (produit saisi manuellement chez le fournisseur),
-        // on cherche ou on crée le produit dans le catalogue pour que le stock soit parfaitement suivi !
+        // on cherche uniquement dans la boutique destination pdvId, sinon on crée un produit isolé pour cette boutique !
         if (!varId && ligne.produitNom && ligne.produitNom.trim()) {
           const nomClean = ligne.produitNom.trim();
           let existingProd = await tx.produit.findFirst({
-            where: { nom: { equals: nomClean }, actif: true },
+            where: {
+              nom: { equals: nomClean, mode: 'insensitive' },
+              actif: true,
+              OR: [
+                {
+                  variantes: {
+                    some: { stocksParPoint: { some: { pointDeVenteId: pdvId, quantite: { gt: 0 } } } },
+                  },
+                },
+                {
+                  variantes: {
+                    some: { mouvementsStock: { some: { pointDeVenteId: pdvId } } },
+                  },
+                },
+              ],
+            },
             include: { variantes: true },
           });
 
           if (!existingProd) {
-            const newRef = `PRD-${Date.now().toString().slice(-6)}`;
+            const newRef = `PRD-${Date.now().toString().slice(-6)}-${idx}-${Math.floor(Math.random() * 90 + 10)}`;
             existingProd = await tx.produit.create({
               data: {
                 nom: nomClean,

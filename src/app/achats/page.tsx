@@ -56,11 +56,13 @@ interface Variante {
   reference?: string;
   prix: number;
   coutAchat: number;
+  stocksParPoint?: Array<{ pointDeVenteId: number; quantite: number }>;
 }
 
 interface ProduitAvecVariantes {
   id: number;
   nom: string;
+  boutiqueIds?: number[];
   variantes: Variante[];
 }
 
@@ -419,7 +421,12 @@ export default function AchatsPage() {
       (a.fournisseurNom || '').toLowerCase().includes(searchTerm.toLowerCase())
   );
 
-  const filteredProduits = produits.filter((p) =>
+  const selectedPdvNum = pointDeVenteId ? parseInt(pointDeVenteId) : null;
+  const catalogProduitsBoutique = selectedPdvNum
+    ? produits.filter((p) => p.boutiqueIds?.includes(selectedPdvNum))
+    : produits;
+
+  const filteredProduits = catalogProduitsBoutique.filter((p) =>
     p.nom.toLowerCase().includes(produitSearch.toLowerCase())
   );
 
@@ -986,7 +993,14 @@ export default function AchatsPage() {
                     </label>
                     <select
                       value={pointDeVenteId}
-                      onChange={(e) => setPointDeVenteId(e.target.value)}
+                      onChange={(e) => {
+                        setPointDeVenteId(e.target.value);
+                        setSelectedCatalogProduitId('');
+                        setSelectedCatalogVarianteId('');
+                        setCatalogPrixGros('');
+                        setCatalogPrixDetail('');
+                        setProduitSearch('');
+                      }}
                       className="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-amber-400"
                     >
                       {pointsDeVente.map((pdv) => (
@@ -1048,10 +1062,10 @@ export default function AchatsPage() {
                       <div className="flex items-center justify-between">
                         <p className="text-xs font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
                           <Package className="w-3.5 h-3.5" />
-                          Choisir parmi les produits existants
+                          Choisir parmi les produits de la boutique
                         </p>
                         <span className="text-[11px] text-slate-400">
-                          {produits.length} produit(s) disponible(s)
+                          {catalogProduitsBoutique.length} produit(s) disponible(s)
                         </span>
                       </div>
 
@@ -1065,8 +1079,8 @@ export default function AchatsPage() {
                           onChange={(e) => handleSelectCatalogProduit(e.target.value)}
                           className="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-emerald-400"
                         >
-                          <option value="">-- Choisir un produit du catalogue --</option>
-                          {produits.map((p) => (
+                          <option value="">-- Choisir un produit de cette boutique --</option>
+                          {catalogProduitsBoutique.map((p) => (
                             <option key={p.id} value={p.id}>
                               {p.nom} {p.variantes.length > 0 ? `(${formatCurrency(p.variantes[0].coutAchat || 0)})` : ''}
                             </option>
@@ -1074,11 +1088,17 @@ export default function AchatsPage() {
                         </select>
                       </div>
 
+                      {catalogProduitsBoutique.length === 0 && (
+                        <p className="text-xs text-amber-300/90 bg-amber-500/10 border border-amber-500/20 rounded-xl px-3 py-2">
+                          Aucun produit n&apos;est encore enregistré dans cette boutique. Utilisez l&apos;option &laquo; Saisir un nouveau produit &raquo; pour l&apos;ajouter à cette boutique.
+                        </p>
+                      )}
+
                       {/* Si le produit sélectionné a des variantes */}
                       {selectedCatalogProduitId && (
                         <>
                           {(() => {
-                            const p = produits.find((x) => x.id === parseInt(selectedCatalogProduitId));
+                            const p = catalogProduitsBoutique.find((x) => x.id === parseInt(selectedCatalogProduitId));
                             if (!p || p.variantes.length <= 1) return null;
                             return (
                               <div>

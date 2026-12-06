@@ -30,6 +30,17 @@ export async function GET(request: NextRequest) {
         variantes: {
           include: {
             stocksParPoint: true,
+            mouvementsStock: {
+              select: {
+                id: true,
+                pointDeVenteId: true,
+                typeMouvement: true,
+                quantite: true,
+                stockAvant: true,
+                motif: true,
+              },
+              orderBy: { id: 'asc' },
+            },
           },
         },
         venteLignes: {
@@ -45,7 +56,7 @@ export async function GET(request: NextRequest) {
         },
       },
       orderBy: { id: 'desc' },
-      take: 200,
+      take: 500,
     });
 
     const categories = await prisma.categorie.findMany({
@@ -58,19 +69,74 @@ export async function GET(request: NextRequest) {
       orderBy: { nom: 'asc' },
     });
 
-    // Calcul précis des quantités ajoutées (entrées), vendues (sorties) et en stock
+    // Calcul précis des quantités par boutique (stock réel, ventes, mouvements)
     const enrichedProduits = produits.map((p) => {
       const totalVendu = p.venteLignes.reduce((sum, vl) => sum + vl.quantite, 0);
-      const totalStock = p.variantes.reduce((sum, v) => sum + v.quantiteStock, 0);
-      const totalAjoute = totalStock + totalVendu;
+      const totalStockFromPoints = p.variantes.reduce((sum, v) => {
+        if (v.stocksParPoint && v.stocksParPoint.length > 0) {
+          return sum + v.stocksParPoint.reduce((s, sp) => s + sp.quantite, 0);
+        }
+        return sum + v.quantiteStock;
+      }, 0);
+      const totalAjoute = totalStockFromPoints + totalVendu;
 
-      const statsParBoutique: Record<number, { stock: number; vendu: number; ajoute: number }> = {};
+      const statsParBoutique: Record<
+        number,
+        {
+          stock: number;
+          vendu: number;
+          ajoute: number;
+          qteAjoutee: number;
+          dernierAjout: number;
+          hasMovement: boolean;
+        }
+      > = {};
+
+      let totalQteAjoutee = 0;
+      let totalDernierAjout = 0;
+      let globalLastAjoutMovId = 0;
+
       for (const pdv of pointsDeVente) {
         let stockBoutique = 0;
+        let hasMovement = false;
+        let qteAjouteeBoutique = 0;
+        let dernierAjoutBoutique = 0;
+        let lastAjoutMovId = 0;
+
         for (const v of p.variantes) {
           const sp = v.stocksParPoint?.find((s) => s.pointDeVenteId === pdv.id);
           if (sp) stockBoutique += sp.quantite;
+
+          const varMovsPdv = (v.mouvementsStock ?? []).filter((m) => m.pointDeVenteId === pdv.id);
+          if (varMovsPdv.length > 0) {
+            hasMovement = true;
+          }
+
+          // Calculer uniquement les quantités ajoutées à un stock existant (hors stock initial de création)
+          varMovsPdv.forEach((m, idx) => {
+            if (m.quantite <= 0) return;
+
+            const motifLower = (m.motif || '').toLowerCase();
+            const isInitialEntry =
+              motifLower.includes('stock initial') ||
+              motifLower.startsWith('création produit') ||
+              (idx === 0 && m.stockAvant === 0 && m.typeMouvement !== 'AJUSTEMENT');
+
+            if (!isInitialEntry) {
+              qteAjouteeBoutique += m.quantite;
+              if (m.id >= lastAjoutMovId) {
+                lastAjoutMovId = m.id;
+                dernierAjoutBoutique = m.quantite;
+              }
+              if (m.id >= globalLastAjoutMovId) {
+                globalLastAjoutMovId = m.id;
+                totalDernierAjout = m.quantite;
+              }
+            }
+          });
         }
+
+        totalQteAjoutee += qteAjouteeBoutique;
 
         const venduBoutique = p.venteLignes
           .filter((vl) => vl.vente?.pointVenteId === pdv.id)
@@ -80,14 +146,26 @@ export async function GET(request: NextRequest) {
           stock: stockBoutique,
           vendu: venduBoutique,
           ajoute: stockBoutique + venduBoutique,
+          qteAjoutee: qteAjouteeBoutique,
+          dernierAjout: dernierAjoutBoutique,
+          hasMovement,
         };
       }
 
+      // Ne pas renvoyer les mouvements bruts pour garder le payload léger
+      const cleanVariantes = p.variantes.map(({ mouvementsStock: _m, ...rest }) => {
+        void _m;
+        return rest;
+      });
+
       return {
         ...p,
-        totalStock,
+        variantes: cleanVariantes,
+        totalStock: totalStockFromPoints,
         totalVendu,
         totalAjoute,
+        totalQteAjoutee,
+        totalDernierAjout,
         statsParBoutique,
       };
     });
@@ -126,54 +204,73 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'Le nom du produit est requis' }, { status: 400 });
     }
 
-    const newRef = ref || `PRD-${Date.now().toString().slice(-6)}`;
+    const parsedStock = Math.max(0, parseInt(String(quantiteStock ?? 0)) || 0);
+    const uniqueSuffix = `${Date.now().toString().slice(-6)}-${Math.floor(Math.random() * 90 + 10)}`;
+    const newRef = ref?.trim() || `PRD-${uniqueSuffix}`;
 
-    const produit = await prisma.produit.create({
-      data: {
-        nom,
-        ref: newRef,
-        description: description || '',
-        imageUrl: imageUrl || null,
-        categorieId: categorieId ? parseInt(categorieId) : null,
-        categorieNom: categorieNom || 'Général',
-        actif: true,
-        variantes: {
-          create: {
-            taille: taille || 'Standard',
-            couleur: couleur || 'Classique',
-            reference: `${newRef}-VAR1`,
-            prix: parseFloat(prix) || 25000,
-            coutAchat: parseFloat(coutAchat) || 15000,
-            quantiteStock: parseInt(quantiteStock) || 10,
+    const pointsDeVente = await prisma.pointDeVente.findMany({
+      where: { active: true },
+      orderBy: { id: 'asc' },
+    });
+    const selectedPdvId = pointDeVenteId
+      ? parseInt(String(pointDeVenteId))
+      : (pointsDeVente[0]?.id ?? null);
+
+    const produit = await prisma.$transaction(async (tx) => {
+      const created = await tx.produit.create({
+        data: {
+          nom: nom.trim(),
+          ref: newRef,
+          description: description || '',
+          imageUrl: imageUrl || null,
+          categorieId: categorieId ? parseInt(String(categorieId)) : null,
+          categorieNom: categorieNom || 'Général',
+          actif: true,
+          variantes: {
+            create: {
+              taille: taille || 'Standard',
+              couleur: couleur || 'Classique',
+              reference: `${newRef}-VAR1`,
+              prix: parseFloat(String(prix)) || 25000,
+              coutAchat: parseFloat(String(coutAchat)) || 15000,
+              quantiteStock: parsedStock,
+            },
           },
         },
-      },
-      include: {
-        variantes: true,
-        categorie: true,
-      },
-    });
+        include: {
+          variantes: true,
+          categorie: true,
+        },
+      });
 
-    // Créer les entrées de stock par point de vente pour chaque boutique
-    // Le stock initial est affecté à la boutique choisie par l'utilisateur
-    const pointsDeVente = await prisma.pointDeVente.findMany();
-    if (produit.variantes.length > 0 && pointsDeVente.length > 0) {
-      const v = produit.variantes[0];
-      const selectedPdvId = pointDeVenteId ? parseInt(pointDeVenteId) : pointsDeVente[0]?.id;
-
-      for (const pdv of pointsDeVente) {
-        // Le stock initial va à la boutique sélectionnée, 0 pour les autres
-        const qte = pdv.id === selectedPdvId ? v.quantiteStock : 0;
-        await prisma.stockParPoint.create({
+      // Créer le stock UNIQUEMENT pour la boutique sélectionnée (isolation stricte par boutique)
+      if (created.variantes.length > 0 && selectedPdvId) {
+        const v = created.variantes[0];
+        await tx.stockParPoint.create({
           data: {
             varianteId: v.id,
-            pointDeVenteId: pdv.id,
-            quantite: qte,
+            pointDeVenteId: selectedPdvId,
+            quantite: parsedStock,
             stockMin: 3,
           },
-        }).catch((err) => console.error('Erreur create StockParPoint:', err));
+        });
+
+        await tx.stockMouvement.create({
+          data: {
+            varianteId: v.id,
+            pointDeVenteId: selectedPdvId,
+            typeMouvement: 'AJUSTEMENT',
+            quantite: parsedStock,
+            stockAvant: 0,
+            stockApres: parsedStock,
+            motif: 'Création produit — Stock initial boutique',
+            referenceDoc: newRef,
+          },
+        });
       }
-    }
+
+      return created;
+    });
 
     return NextResponse.json({ success: true, produit });
   } catch (error) {

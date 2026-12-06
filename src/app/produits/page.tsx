@@ -62,7 +62,19 @@ interface Produit {
   totalStock?: number;
   totalVendu?: number;
   totalAjoute?: number;
-  statsParBoutique?: Record<number, { stock: number; vendu: number; ajoute: number }>;
+  totalQteAjoutee?: number;
+  totalDernierAjout?: number;
+  statsParBoutique?: Record<
+    number,
+    {
+      stock: number;
+      vendu: number;
+      ajoute: number;
+      qteAjoutee?: number;
+      dernierAjout?: number;
+      hasMovement?: boolean;
+    }
+  >;
 }
 
 export default function ProduitsPage() {
@@ -108,9 +120,12 @@ export default function ProduitsPage() {
   const [editImageUrl, setEditImageUrl] = useState('');
   const [editPrix, setEditPrix] = useState('');
   const [editCout, setEditCout] = useState('');
+  const [editBaseStock, setEditBaseStock] = useState(0);
+  const [editAjoutStock, setEditAjoutStock] = useState('');
   const [editStock, setEditStock] = useState('');
   const [editTaille, setEditTaille] = useState('');
   const [editCouleur, setEditCouleur] = useState('');
+  const [editPointDeVenteId, setEditPointDeVenteId] = useState('');
   const [updating, setUpdating] = useState(false);
 
   // Modal Delete Product
@@ -170,29 +185,115 @@ export default function ProduitsPage() {
     }
   }, [isAdmin, user?.pointVenteId, activePointVenteId]);
 
+  const optimizeProductImage = async (file: File): Promise<{ uploadFile: File; dataUrl: string }> => {
+    const rawDataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ''));
+      reader.onerror = () => reject(new Error('Lecture image impossible'));
+      reader.readAsDataURL(file);
+    });
+
+    const isSvgOrGif =
+      file.type === 'image/svg+xml' ||
+      file.type === 'image/gif' ||
+      /\.(svg|gif)$/i.test(file.name);
+
+    if (isSvgOrGif || file.size <= 350 * 1024) {
+      return { uploadFile: file, dataUrl: rawDataUrl };
+    }
+
+    try {
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const image = new Image();
+        image.onload = () => resolve(image);
+        image.onerror = () => reject(new Error('Décodage image impossible'));
+        image.src = rawDataUrl;
+      });
+
+      const maxDim = 800;
+      const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+      const width = Math.max(1, Math.round((img.width || 800) * scale));
+      const height = Math.max(1, Math.round((img.height || 800) * scale));
+
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return { uploadFile: file, dataUrl: rawDataUrl };
+      ctx.drawImage(img, 0, 0, width, height);
+
+      const isPng = file.type === 'image/png' || /\.png$/i.test(file.name);
+      const outputMime = isPng ? 'image/png' : 'image/jpeg';
+      const outputExt = isPng ? '.png' : '.jpg';
+      const optimizedDataUrl = canvas.toDataURL(outputMime, 0.85);
+
+      const blob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob((b) => resolve(b), outputMime, 0.85)
+      );
+      if (!blob) return { uploadFile: file, dataUrl: rawDataUrl };
+
+      const baseName = file.name.replace(/\.[^.]+$/, '') || 'produit';
+      const optimizedFile = new File([blob], `${baseName}${outputExt}`, { type: outputMime });
+      return { uploadFile: optimizedFile, dataUrl: optimizedDataUrl };
+    } catch {
+      return { uploadFile: file, dataUrl: rawDataUrl };
+    }
+  };
+
   const handleImageFileChange = async (e: React.ChangeEvent<HTMLInputElement>, isEdit = false) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
+
+    const isImageMime = file.type.startsWith('image/');
+    const isImageExt = /\.(png|jpe?g|webp|gif|svg|ico|bmp|avif)$/i.test(file.name);
+    if (!isImageMime && !isImageExt) {
+      showError('Veuillez sélectionner un fichier image valide (JPG, PNG, WEBP).', 'Fichier invalide');
+      return;
+    }
 
     try {
       setUploadingImage(true);
-      const fd = new FormData();
-      fd.append('file', file);
+      const { uploadFile, dataUrl } = await optimizeProductImage(file);
+      let json: { success?: boolean; url?: string; error?: string } | null = null;
 
-      const res = await fetch('/api/upload', {
-        method: 'POST',
-        body: fd,
-      });
+      try {
+        const fd = new FormData();
+        fd.append('file', uploadFile);
+        const res = await fetch('/api/upload', { method: 'POST', body: fd });
+        const raw = await res.text();
+        try {
+          json = JSON.parse(raw);
+        } catch {
+          json = null;
+        }
+      } catch {
+        json = null;
+      }
 
-      const json = await res.json();
-      if (json.success && json.url) {
+      // Repli JSON si l'envoi multipart échoue
+      if ((!json || !json.success) && dataUrl && dataUrl.length < 1_500_000) {
+        const resJson = await fetch('/api/upload', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ imageDataUrl: dataUrl }),
+        });
+        const rawJson = await resJson.text();
+        try {
+          json = JSON.parse(rawJson);
+        } catch {
+          json = null;
+        }
+      }
+
+      if (json?.success && json.url) {
         if (isEdit) {
           setEditImageUrl(json.url);
         } else {
           setFormImageUrl(json.url);
         }
       } else {
-        showError(json.error || 'Erreur lors du téléchargement de l\'image', 'Erreur image');
+        showError(json?.error || 'Erreur lors du téléchargement de l\'image', 'Erreur image');
       }
     } catch (err) {
       console.error('Erreur upload image:', err);
@@ -254,6 +355,16 @@ export default function ProduitsPage() {
     }
   };
 
+  // Récupère le stock réel d'un produit pour une boutique précise
+  const getProductBoutiqueStock = (product: Produit, pdvId: number | null): number => {
+    const mainVar = product.variantes[0];
+    if (!mainVar) return 0;
+    if (!pdvId) return mainVar.quantiteStock;
+    const sp = mainVar.stocksParPoint?.find((s) => s.pointDeVenteId === pdvId);
+    if (sp) return sp.quantite;
+    return product.statsParBoutique?.[pdvId]?.stock ?? 0;
+  };
+
   // Ouvrir modal édition
   const handleOpenEdit = (product: Produit) => {
     if (!canManageProducts) {
@@ -261,7 +372,16 @@ export default function ProduitsPage() {
       return;
     }
     const mainVar = product.variantes[0];
+    const targetPdvId =
+      effectivePointDeVenteId ??
+      mainVar?.stocksParPoint?.find((s) => s.quantite > 0)?.pointDeVenteId ??
+      pointsDeVente[0]?.id ??
+      null;
+
+    const initialStock = getProductBoutiqueStock(product, targetPdvId);
+
     setEditingProduct(product);
+    setEditPointDeVenteId(targetPdvId ? String(targetPdvId) : '');
     setEditNom(product.nom);
     setEditRef(product.ref || '');
     setEditCategorie(product.categorieNom || 'Tapis');
@@ -269,7 +389,9 @@ export default function ProduitsPage() {
     setEditImageUrl(product.imageUrl || '');
     setEditPrix(mainVar ? String(mainVar.prix) : '25000');
     setEditCout(mainVar?.coutAchat ? String(mainVar.coutAchat) : '15000');
-    setEditStock(mainVar ? String(mainVar.quantiteStock) : '10');
+    setEditBaseStock(initialStock);
+    setEditAjoutStock('');
+    setEditStock(String(initialStock));
     setEditTaille(mainVar?.taille || 'Standard');
     setEditCouleur(mainVar?.couleur || 'Doré / Or');
     setIsEditModalOpen(true);
@@ -300,6 +422,7 @@ export default function ProduitsPage() {
           quantiteStock: editStock,
           taille: editTaille,
           couleur: editCouleur,
+          pointDeVenteId: editPointDeVenteId || undefined,
         }),
       });
 
@@ -414,12 +537,12 @@ export default function ProduitsPage() {
     }
 
     // Filtre strict par boutique :
-    // Chaque boutique doit voir UNIQUEMENT ses propres produits (ayant du stock ou des mouvements dans cette boutique)
+    // Chaque boutique doit voir UNIQUEMENT ses propres produits (ayant du stock, des ventes ou un mouvement dans cette boutique)
     let matchBoutique = true;
     if (effectivePointDeVenteId) {
       const bStats = p.statsParBoutique?.[effectivePointDeVenteId];
       if (bStats) {
-        matchBoutique = bStats.stock > 0 || bStats.ajoute > 0;
+        matchBoutique = bStats.stock > 0 || bStats.ajoute > 0 || Boolean(bStats.hasMovement);
       } else {
         matchBoutique = p.variantes.some((v) =>
           v.stocksParPoint?.some((s) => s.pointDeVenteId === effectivePointDeVenteId && s.quantite > 0)
@@ -453,6 +576,7 @@ export default function ProduitsPage() {
           v.coutAchat ?? '',
           stockBoutique,
           bStats?.vendu ?? p.totalVendu ?? '',
+          bStats?.qteAjoutee ?? p.totalQteAjoutee ?? 0,
           bStats?.ajoute ?? p.totalAjoute ?? '',
           effectiveBoutique?.nom || 'Toutes boutiques',
         ]);
@@ -460,7 +584,7 @@ export default function ProduitsPage() {
     });
     downloadCsv(
       stampFilename('produits_stock'),
-      ['Produit', 'Référence', 'Catégorie', 'Taille', 'Couleur', 'Prix vente (GNF)', 'Coût achat (GNF)', 'Stock', 'Qté vendue', 'Qté ajoutée', 'Boutique'],
+      ['Produit', 'Référence', 'Catégorie', 'Taille', 'Couleur', 'Prix vente (GNF)', 'Coût achat (GNF)', 'Stock', 'Qté vendue', 'Qté ajoutée', 'Entrées totales', 'Boutique'],
       rows
     );
     showSuccess(`${rows.length} ligne(s) exportée(s).`, 'Export Excel');
@@ -617,7 +741,14 @@ export default function ProduitsPage() {
             <motion.button
               whileHover={{ scale: 1.03 }}
               whileTap={{ scale: 0.97 }}
-              onClick={() => setIsAddModalOpen(true)}
+              onClick={() => {
+                if (effectivePointDeVenteId) {
+                  setFormPointDeVente(String(effectivePointDeVenteId));
+                } else if (pointsDeVente.length > 0 && !formPointDeVente) {
+                  setFormPointDeVente(String(pointsDeVente[0].id));
+                }
+                setIsAddModalOpen(true);
+              }}
               className="btn-gold px-5 py-3 rounded-2xl flex items-center gap-2 text-sm font-bold shadow-lg"
             >
               <Plus className="w-4 h-4" />
@@ -827,9 +958,13 @@ export default function ProduitsPage() {
                             return sum + (sp ? sp.quantite : 0);
                           }, 0)
                         : totalStock);
-                  const qteAjoutee = boutiqueStats ? boutiqueStats.ajoute : (p.totalAjoute ?? (displayStock + qteVendue));
-                  // Qté ajoutée affiche le stock actuel + vendu (= total entré via appros)
-                  const entreesTotales = qteAjoutee;
+                  const entreesTotales = boutiqueStats ? boutiqueStats.ajoute : (p.totalAjoute ?? (displayStock + qteVendue));
+                  const qteAjoutee = boutiqueStats
+                    ? (boutiqueStats.qteAjoutee ?? 0)
+                    : (p.totalQteAjoutee ?? 0);
+                  const dernierAjout = boutiqueStats
+                    ? (boutiqueStats.dernierAjout ?? 0)
+                    : (p.totalDernierAjout ?? 0);
 
                   return (
                     <tr key={p.id} className="hover:bg-slate-800/40 transition-colors">
@@ -884,12 +1019,27 @@ export default function ProduitsPage() {
                         </span>
                       </td>
 
-                      {/* 5. Qté Ajoutée (stock actuel disponible en boutique) */}
+                      {/* 5. Qté Ajoutée (nombre ajouté à la quantité existante) */}
                       <td className="px-4 py-4 text-center">
-                        <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-purple-500/15 text-purple-400 border border-purple-500/30">
-                          <ArrowDownToLine className="w-3.5 h-3.5" />
-                          +{displayStock} en stock
-                        </span>
+                        <div className="space-y-0.5">
+                          <span
+                            className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold border ${
+                              qteAjoutee > 0
+                                ? 'bg-purple-500/15 text-purple-400 border-purple-500/30'
+                                : 'bg-slate-800/70 text-slate-400 border-slate-700'
+                            }`}
+                          >
+                            <ArrowDownToLine className="w-3.5 h-3.5" />
+                            {qteAjoutee > 0
+                              ? `+${qteAjoutee} ajoutée${qteAjoutee > 1 ? 's' : ''}`
+                              : '0 ajoutée'}
+                          </span>
+                          {dernierAjout > 0 && dernierAjout !== qteAjoutee && (
+                            <p className="text-[10px] text-purple-300/80">
+                              (Dernier: +{dernierAjout})
+                            </p>
+                          )}
+                        </div>
                       </td>
 
                       {/* 6. Quantité Vendue (Sorties) */}
@@ -1311,12 +1461,57 @@ export default function ProduitsPage() {
               />
             </div>
 
+            {/* Boutique concernée par la modification du stock */}
+            {pointsDeVente.length > 0 && (
+              <div className="p-3.5 rounded-2xl bg-amber-500/8 border border-amber-500/25 space-y-2">
+                <div className="flex items-center gap-2">
+                  <Store className="w-4 h-4 text-amber-400" />
+                  <p className="text-xs font-bold text-amber-400 uppercase tracking-wider">
+                    Boutique Concernée par le Stock
+                  </p>
+                </div>
+                {isAdmin ? (
+                  <select
+                    required
+                    value={editPointDeVenteId}
+                    onChange={(e) => {
+                      const nextPdvId = e.target.value;
+                      setEditPointDeVenteId(nextPdvId);
+                      if (editingProduct && nextPdvId) {
+                        const nextBase = getProductBoutiqueStock(editingProduct, Number(nextPdvId));
+                        setEditBaseStock(nextBase);
+                        setEditAjoutStock('');
+                        setEditStock(String(nextBase));
+                      }
+                    }}
+                    className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-amber-500/40 text-white text-xs font-semibold focus:outline-none focus:border-amber-400"
+                  >
+                    {pointsDeVente.map((pdv) => {
+                      const stk = editingProduct ? getProductBoutiqueStock(editingProduct, pdv.id) : 0;
+                      return (
+                        <option key={pdv.id} value={String(pdv.id)}>
+                          {pdv.nom}{pdv.ville ? ` (${pdv.ville})` : ''} — Stock actuel : {stk}
+                        </option>
+                      );
+                    })}
+                  </select>
+                ) : (
+                  <div className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-xs font-bold text-white">
+                    {pointsDeVente.find((p) => String(p.id) === editPointDeVenteId)?.nom || 'Ma Boutique'}
+                  </div>
+                )}
+                <p className="text-[11px] text-slate-400">
+                  La modification du stock s&apos;applique uniquement à cette boutique, sans affecter les autres boutiques.
+                </p>
+              </div>
+            )}
+
             {/* Variante principale */}
             <div className="p-3.5 rounded-2xl bg-slate-900/70 border border-slate-800 space-y-3">
               <p className="text-xs font-bold text-amber-400 uppercase tracking-wider">
                 Prix et Stock de la Variante Principale
               </p>
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 <div>
                   <label className="text-[11px] text-slate-400 block mb-1">Taille/Modèle</label>
                   <input
@@ -1333,15 +1528,6 @@ export default function ProduitsPage() {
                     value={editCouleur}
                     onChange={(e) => setEditCouleur(e.target.value)}
                     className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white"
-                  />
-                </div>
-                <div>
-                  <label className="text-[11px] text-slate-400 block mb-1">Stock Total</label>
-                  <input
-                    type="number"
-                    value={editStock}
-                    onChange={(e) => setEditStock(e.target.value)}
-                    className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white font-bold"
                   />
                 </div>
                 <div>
@@ -1362,6 +1548,78 @@ export default function ProduitsPage() {
                     className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-300"
                   />
                 </div>
+              </div>
+
+              {/* Ajout de stock ou modification directe du total */}
+              <div className="p-3 rounded-xl bg-slate-950/80 border border-slate-800 space-y-2">
+                <div className="grid grid-cols-3 gap-2 items-end">
+                  <div>
+                    <label className="text-[11px] text-slate-400 block mb-1">Stock Existant</label>
+                    <div className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-xs text-slate-300 font-bold">
+                      {editBaseStock}
+                    </div>
+                  </div>
+                  <div>
+                    <label className="text-[11px] text-purple-400 font-semibold block mb-1">
+                      Ajouter au Stock (+)
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      placeholder="Ex: 5"
+                      value={editAjoutStock}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setEditAjoutStock(val);
+                        const addNum = val.trim() === '' ? 0 : Math.max(0, parseInt(val, 10) || 0);
+                        setEditStock(String(editBaseStock + addNum));
+                      }}
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-purple-500/40 text-xs text-purple-300 font-bold focus:outline-none focus:border-purple-400"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] text-emerald-400 font-semibold block mb-1">
+                      Nouveau Stock Total
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={editStock}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setEditStock(val);
+                        const totalNum = val.trim() === '' ? editBaseStock : Math.max(0, parseInt(val, 10) || 0);
+                        const diff = totalNum - editBaseStock;
+                        setEditAjoutStock(diff > 0 ? String(diff) : '');
+                      }}
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-emerald-500/40 text-xs text-emerald-400 font-bold focus:outline-none focus:border-emerald-400"
+                    />
+                  </div>
+                </div>
+                {(() => {
+                  const parsedNewStock =
+                    editStock.trim() === '' ? editBaseStock : Math.max(0, parseInt(editStock, 10) || 0);
+                  const diff = parsedNewStock - editBaseStock;
+                  if (diff > 0) {
+                    return (
+                      <p className="text-[11px] text-purple-300 font-semibold">
+                        Calcul : {editBaseStock} (existant) + <span className="text-purple-400 font-black">{diff} (Qté Ajoutée)</span> = <span className="text-emerald-400 font-black">{parsedNewStock} au total</span>
+                      </p>
+                    );
+                  }
+                  if (diff < 0) {
+                    return (
+                      <p className="text-[11px] text-amber-300 font-semibold">
+                        Ajustement du stock : {editBaseStock} → {parsedNewStock} ({diff})
+                      </p>
+                    );
+                  }
+                  return (
+                    <p className="text-[11px] text-slate-500">
+                      Saisissez une quantité dans &laquo; Ajouter au Stock (+) &raquo; pour l&apos;additionner au stock existant ({editBaseStock}).
+                    </p>
+                  );
+                })()}
               </div>
             </div>
 
@@ -1478,15 +1736,22 @@ export default function ProduitsPage() {
           {(() => {
             const bStats = effectivePointDeVenteId && selectedProduct ? selectedProduct.statsParBoutique?.[effectivePointDeVenteId] : null;
             const stockArrive = bStats ? bStats.ajoute : (selectedProduct?.totalAjoute ?? ((selectedProduct?.totalStock ?? 0) + (selectedProduct?.totalVendu ?? 0)));
+            const stockAjoute = bStats ? (bStats.qteAjoutee ?? 0) : (selectedProduct?.totalQteAjoutee ?? 0);
             const stockVendu = bStats ? bStats.vendu : (selectedProduct?.totalVendu ?? 0);
             const stockRestant = bStats ? bStats.stock : (selectedProduct?.totalStock ?? selectedProduct?.variantes.reduce((s, v) => s + v.quantiteStock, 0));
 
             return (
-              <div className="grid grid-cols-3 gap-2.5 p-3.5 rounded-2xl bg-slate-900/90 border border-slate-800 text-center">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 p-3.5 rounded-2xl bg-slate-900/90 border border-slate-800 text-center">
                 <div className="p-2 rounded-xl bg-sky-500/10 border border-sky-500/20">
-                  <p className="text-[10px] text-sky-300 font-bold uppercase tracking-wider">Stocks Arrivés</p>
+                  <p className="text-[10px] text-sky-300 font-bold uppercase tracking-wider">Entrées Totales</p>
                   <p className="text-base font-black text-sky-400 mt-0.5">
                     {stockArrive}
+                  </p>
+                </div>
+                <div className="p-2 rounded-xl bg-purple-500/10 border border-purple-500/20">
+                  <p className="text-[10px] text-purple-300 font-bold uppercase tracking-wider">Qté Ajoutée</p>
+                  <p className="text-base font-black text-purple-400 mt-0.5">
+                    +{stockAjoute}
                   </p>
                 </div>
                 <div className="p-2 rounded-xl bg-amber-500/10 border border-amber-500/20">
