@@ -107,7 +107,7 @@ model ProduitVariante {
   codeBarre     String?  @map("code_barre")
   prix          Float    @default(0.0)
   coutAchat     Float    @default(0.0) @map("cout_achat")
-  quantiteStock Int      @default(0) @map("quantite_stock")
+  quantiteStock Float    @default(0) @map("quantite_stock")
   createdAt     DateTime @default(now()) @map("created_at")
   updatedAt     DateTime @updatedAt @map("updated_at")
 
@@ -126,7 +126,7 @@ model StockParPoint {
   id             Int      @id @default(autoincrement())
   varianteId     Int      @map("variante_id")
   pointDeVenteId Int      @map("point_de_vente_id")
-  quantite       Int      @default(0)
+  quantite       Float      @default(0)
   stockMin       Int      @default(3) @map("stock_min")
   updatedAt      DateTime @updatedAt @map("updated_at")
 
@@ -164,7 +164,7 @@ model TransfertLigne {
   transfertId Int   @map("transfert_id")
   varianteId  Int   @map("variante_id")
   nomArticle  String @map("nom_article")
-  quantite    Int   @default(1)
+  quantite    Float   @default(1)
 
   transfert TransfertStock  @relation(fields: [transfertId], references: [id], onDelete: Cascade)
   variante  ProduitVariante @relation(fields: [varianteId], references: [id])
@@ -292,7 +292,7 @@ model VenteLigne {
   varianteId   Int?     @map("variante_id")
   nomProduit   String   @map("nom_produit")
   varianteInfo String?  @map("variante_info")
-  quantite     Int      @default(1)
+  quantite     Float      @default(1)
   prixUnitaire Float    @default(0.0) @map("prix_unitaire")
   coutUnitaire Float    @default(0.0) @map("cout_unitaire")
   totalLigne   Float    @default(0.0) @map("total_ligne")
@@ -353,7 +353,7 @@ model FactureLigne {
   factureId    Int      @map("facture_id")
   varianteId   Int?     @map("variante_id")
   description  String?
-  quantite     Int      @default(1)
+  quantite     Float      @default(1)
   prixUnitaire Float    @default(0.0) @map("prix_unitaire")
   totalLigne   Float    @default(0.0) @map("total_ligne")
 
@@ -391,7 +391,7 @@ model AchatLigne {
   achatId      Int      @map("achat_id")
   varianteId   Int?     @map("variante_id")
   produitNom   String?  @map("produit_nom")
-  quantite     Int      @default(1)
+  quantite     Float      @default(1)
   prixUnitaire Float    @default(0.0) @map("prix_unitaire")
   totalLigne   Float    @default(0.0) @map("total_ligne")
 
@@ -406,7 +406,7 @@ model StockMouvement {
   varianteId     Int      @map("variante_id")
   pointDeVenteId Int      @map("point_de_vente_id")
   typeMouvement  String   @map("type_mouvement") // VENTE, ACHAT, TRANSFERT_ENTRANT, TRANSFERT_SORTANT, AJUSTEMENT
-  quantite       Int
+  quantite       Float
   stockAvant     Int      @default(0) @map("stock_avant")
   stockApres     Int      @default(0) @map("stock_apres")
   motif          String?

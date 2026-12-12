@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { formatCurrency } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
+import { useRecentValues } from '@/hooks/useRecentValues';
 import { useToast } from '@/contexts/ToastContext';
 import {
   downloadPurchaseInvoicePdf,
@@ -155,12 +156,54 @@ export default function AchatsPage() {
   // Mode d'ajout d'article : 'catalogue' (anciens produits) ou 'manuel' (nouveau produit)
   const [ajoutMode, setAjoutMode] = useState<'catalogue' | 'manuel'>('catalogue');
 
-  // Sélection produit existant (Catalogue)
-  const [selectedCatalogProduitId, setSelectedCatalogProduitId] = useState<string>('');
-  const [selectedCatalogVarianteId, setSelectedCatalogVarianteId] = useState<string>('');
-  const [catalogQte, setCatalogQte] = useState<string>('1');
-  const [catalogPrixGros, setCatalogPrixGros] = useState<string>('');
-  const [catalogPrixDetail, setCatalogPrixDetail] = useState<string>('');
+  // S?lection multiple produits existants (Catalogue)
+  type CatalogPick = {
+    key: string; varianteId: number; produitId: number; produitNom: string; varianteInfo: string;
+    selected: boolean; quantite: string; prixGros: string; prixDetail: string;
+  };
+  const [catalogPicks, setCatalogPicks] = useState<Record<string, CatalogPick>>({});
+
+  const toggleCatalogPick = (p: ProduitAvecVariantes, v: Variante) => {
+    const key = String(v.id);
+    setCatalogPicks((prev) => {
+      const existing = prev[key];
+      if (existing) return { ...prev, [key]: { ...existing, selected: !existing.selected } };
+      return { ...prev, [key]: { key, varianteId: v.id, produitId: p.id, produitNom: p.nom, varianteInfo: `${v.taille || 'Standard'} / ${v.couleur || 'Classique'}`.trim(), selected: true, quantite: '1', prixGros: String(v.coutAchat ?? ''), prixDetail: String(v.prix ?? '') } };
+    });
+  };
+
+  const updateCatalogPick = (key: string, field: 'quantite' | 'prixGros' | 'prixDetail' | 'selected', value: string | boolean) => {
+    setCatalogPicks((prev) => { const cur = prev[key]; if (!cur) return prev; return { ...prev, [key]: { ...cur, [field]: value } }; });
+  };
+
+  const addSelectedCatalogProducts = () => {
+    const selected = Object.values(catalogPicks).filter((x) => x.selected);
+    if (selected.length === 0) { showWarning('S?lectionnez au moins un produit dans la liste.'); return; }
+    const invalid = selected.find((x) => {
+      const q = parseFloat(String(x.quantite).replace(',', '.'));
+      const pg = parseFloat(String(x.prixGros).replace(',', '.'));
+      return isNaN(q) || q <= 0 || isNaN(pg) || pg < 0;
+    });
+    if (invalid) { showWarning(`V?rifiez la quantit?/prix pour "${invalid.produitNom}".`); return; }
+    setCartLignes((prev) => {
+      let next = [...prev];
+      for (const item of selected) {
+        const qte = parseFloat(String(item.quantite).replace(',', '.'));
+        const prixGros = parseFloat(String(item.prixGros).replace(',', '.'));
+        const prixDetail = parseFloat(String(item.prixDetail).replace(',', '.')) || 0;
+        const existingIdx = next.findIndex((l) => l.varianteId === item.varianteId);
+        if (existingIdx >= 0) {
+          const ex = next[existingIdx];
+          next[existingIdx] = { ...ex, quantite: ex.quantite + qte, prixUnitaireGros: prixGros, prixVenteDetail: prixDetail > 0 ? prixDetail : ex.prixVenteDetail };
+        } else {
+          next.push({ varianteId: item.varianteId, produitNom: item.produitNom, varianteInfo: item.varianteInfo, quantite: qte, prixUnitaireGros: prixGros, prixVenteDetail: prixDetail });
+        }
+      }
+      return next;
+    });
+    setCatalogPicks((prev) => { const copy = { ...prev }; for (const k of Object.keys(copy)) { if (copy[k].selected) copy[k] = { ...copy[k], selected: false, quantite: '1' }; } return copy; });
+    showSuccess(`${selected.length} produit(s) ajout?(s) au bon d'achat.`);
+  };
 
   // Manual line (si produit pas encore dans le catalogue)
   const [manualNom, setManualNom] = useState('');
@@ -168,6 +211,11 @@ export default function AchatsPage() {
   const [manualPrixGros, setManualPrixGros] = useState('');
   const [manualPrixDetail, setManualPrixDetail] = useState('');
 
+  // Suggestions / m?moire de saisie (localStorage)
+  const recentFournisseurNom = useRecentValues('achats_fournisseur_nom');
+  const recentFournisseurTel = useRecentValues('achats_fournisseur_tel');
+  const recentFournisseurAdresse = useRecentValues('achats_fournisseur_adresse');
+  const recentProduitNom = useRecentValues('achats_produit_nom');
   const fetchData = async () => {
     try {
       setLoading(true);
@@ -209,84 +257,6 @@ export default function AchatsPage() {
     }
   };
 
-  // Sélection d'un ancien produit du catalogue
-  const handleSelectCatalogProduit = (produitIdStr: string) => {
-    setSelectedCatalogProduitId(produitIdStr);
-    const p = produits.find((x) => x.id === parseInt(produitIdStr));
-    if (p && p.variantes.length > 0) {
-      const v = p.variantes[0];
-      setSelectedCatalogVarianteId(String(v.id));
-      setCatalogPrixGros(String(v.coutAchat || ''));
-      setCatalogPrixDetail(String(v.prix || ''));
-    } else {
-      setSelectedCatalogVarianteId('');
-      setCatalogPrixGros('');
-      setCatalogPrixDetail('');
-    }
-  };
-
-  const handleSelectCatalogVariante = (varianteIdStr: string) => {
-    setSelectedCatalogVarianteId(varianteIdStr);
-    const p = produits.find((x) => x.id === parseInt(selectedCatalogProduitId));
-    const v = p?.variantes.find((x) => x.id === parseInt(varianteIdStr));
-    if (v) {
-      setCatalogPrixGros(String(v.coutAchat || ''));
-      setCatalogPrixDetail(String(v.prix || ''));
-    }
-  };
-
-  const handleAddCatalogProduct = () => {
-    if (!selectedCatalogProduitId || !selectedCatalogVarianteId) {
-      showWarning('Veuillez sélectionner un produit et sa variante.');
-      return;
-    }
-    const qte = parseInt(catalogQte);
-    if (isNaN(qte) || qte <= 0) {
-      showWarning('Veuillez saisir une quantité valide (au moins 1).');
-      return;
-    }
-    const prixGros = parseFloat(catalogPrixGros);
-    if (isNaN(prixGros) || prixGros < 0) {
-      showWarning('Veuillez renseigner un prix de gros valide.');
-      return;
-    }
-    const prixDetail = parseFloat(catalogPrixDetail) || 0;
-
-    const p = produits.find((x) => x.id === parseInt(selectedCatalogProduitId));
-    const v = p?.variantes.find((x) => x.id === parseInt(selectedCatalogVarianteId));
-    if (!p || !v) return;
-
-    setCartLignes((prev) => {
-      const existing = prev.find((l) => l.varianteId === v.id);
-      if (existing) {
-        return prev.map((l) =>
-          l.varianteId === v.id
-            ? {
-                ...l,
-                quantite: l.quantite + qte,
-                prixUnitaireGros: prixGros,
-                prixVenteDetail: prixDetail > 0 ? prixDetail : l.prixVenteDetail,
-              }
-            : l
-        );
-      }
-      return [
-        ...prev,
-        {
-          varianteId: v.id,
-          produitNom: p.nom,
-          varianteInfo: `${v.taille || 'Standard'} / ${v.couleur || 'Classique'}`.trim(),
-          quantite: qte,
-          prixUnitaireGros: prixGros,
-          prixVenteDetail: prixDetail,
-        },
-      ];
-    });
-
-    setCatalogQte('1');
-    showSuccess(`Article "${p.nom}" ajouté au bon d'achat.`);
-  };
-
   const addProduitToCart = (produit: ProduitAvecVariantes, variante: Variante) => {
     setCartLignes((prev) => {
       const existing = prev.find((l) => l.varianteId === variante.id);
@@ -311,33 +281,26 @@ export default function AchatsPage() {
   };
 
   const addManualLine = () => {
-    if (!manualNom || !manualQte || !manualPrixGros) {
-      showWarning('Renseignez le nom, la quantité et le prix de gros.');
-      return;
-    }
-    setCartLignes((prev) => [
-      ...prev,
-      {
-        produitNom: manualNom,
-        varianteInfo: 'Nouveau produit fournisseur',
-        quantite: parseInt(manualQte),
-        prixUnitaireGros: parseFloat(manualPrixGros),
-        prixVenteDetail: parseFloat(manualPrixDetail) || 0,
-      },
-    ]);
-    setManualNom('');
-    setManualQte('');
-    setManualPrixGros('');
-    setManualPrixDetail('');
-    showSuccess(`Article "${manualNom}" ajouté au bon d'achat.`);
+    if (!manualNom || !manualQte || !manualPrixGros) { showWarning('Renseignez le nom, la quantit? et le prix de gros.'); return; }
+    const qte = parseFloat(String(manualQte).replace(',', '.'));
+    const prixGros = parseFloat(String(manualPrixGros).replace(',', '.'));
+    const prixDetail = parseFloat(String(manualPrixDetail).replace(',', '.')) || 0;
+    if (isNaN(qte) || qte <= 0) { showWarning('Quantit? invalide (ex: 2 ou 2,6).'); return; }
+    if (isNaN(prixGros) || prixGros < 0) { showWarning('Prix de gros invalide.'); return; }
+    recentProduitNom.remember(manualNom);
+    setCartLignes((prev) => [...prev, { produitNom: manualNom, varianteInfo: 'Nouveau produit fournisseur', quantite: qte, prixUnitaireGros: prixGros, prixVenteDetail: prixDetail }]);
+    setManualNom(''); setManualQte(''); setManualPrixGros(''); setManualPrixDetail('');
+    showSuccess(`Article "${manualNom}" ajout? au bon d'achat.`);
   };
 
   const updateCartLine = (index: number, field: keyof CartLigne, value: string | number) => {
-    setCartLignes((prev) =>
-      prev.map((l, i) =>
-        i === index ? { ...l, [field]: typeof value === 'string' ? parseFloat(value) || 0 : value } : l
-      )
-    );
+    setCartLignes((prev) => prev.map((l, i) => {
+      if (i !== index) return l;
+      if (typeof value === 'number') return { ...l, [field]: value };
+      const normalized = value.replace(',', '.');
+      const parsed = parseFloat(normalized);
+      return { ...l, [field]: isNaN(parsed) ? 0 : parsed };
+    }));
   };
 
   const removeLine = (index: number) => {
@@ -387,11 +350,15 @@ export default function AchatsPage() {
         json = { success: false, error: 'Réponse serveur invalide ou délai d\'attente dépassé' };
       }
       if (json.success) {
+        recentFournisseurNom.remember(fournisseurNom);
+        recentFournisseurTel.remember(fournisseurTelephone);
+        recentFournisseurAdresse.remember(fournisseurAdresse);
+        cartLignes.forEach((l) => recentProduitNom.remember(l.produitNom));
         setIsModalOpen(false);
         resetForm();
         fetchData();
         showSuccess(
-          `L'achat a été enregistré${json.facture?.numeroFacture ? ` avec la facture ${json.facture.numeroFacture}` : ''} et le stock mis à jour.`,
+          `L'achat a été enregistré${json.facture?.numeroFacture ? ` avec la facture ${json.facture.numeroFacture}` : ''} et le stock mise à jour.`,
           'Achat créé'
         );
       } else {
@@ -443,17 +410,17 @@ export default function AchatsPage() {
     const lignes =
       factureLignes.length > 0
         ? factureLignes.map((l) => ({
-            designation: l.description || 'Article',
-            quantite: l.quantite,
-            prixUnitaire: l.prixUnitaire,
-            totalLigne: l.totalLigne,
-          }))
+          designation: l.description || 'Article',
+          quantite: l.quantite,
+          prixUnitaire: l.prixUnitaire,
+          totalLigne: l.totalLigne,
+        }))
         : achat.lignes.map((l) => ({
-            designation: l.variante?.produit?.nom || l.produitNom || 'Article',
-            quantite: l.quantite,
-            prixUnitaire: l.prixUnitaire,
-            totalLigne: l.totalLigne,
-          }));
+          designation: l.variante?.produit?.nom || l.produitNom || 'Article',
+          quantite: l.quantite,
+          prixUnitaire: l.prixUnitaire,
+          totalLigne: l.totalLigne,
+        }));
 
     const sousTotal =
       factureLignes.length > 0
@@ -601,7 +568,7 @@ export default function AchatsPage() {
         <div className="glass-panel p-4 rounded-2xl border border-slate-800 text-center">
           <p className="text-[10px] font-bold text-slate-400 uppercase">Dernier Achat</p>
           <p className="text-sm font-bold text-slate-300 mt-1">
-            {achats[0] ? new Date(achats[0].dateAchat).toLocaleDateString('fr-FR') : '—'}
+            {achats[0] ? new Date(achats[0].dateAchat).toLocaleDateString('fr-FR') : ''}
           </p>
         </div>
       </div>
@@ -676,19 +643,22 @@ export default function AchatsPage() {
                     </div>
                     <div className="flex items-center gap-2 text-xs text-slate-300 mt-1 flex-wrap">
                       {a.fournisseurNom && (
-                        <span className="font-semibold text-white">{a.fournisseurNom}</span>
+                        <>
+                          <span className="text-slate-500">Fournisseur : </span>
+                          <span className="font-semibold text-white">{a.fournisseurNom}</span>
+                        </>
                       )}
                       {a.pointDeVente && (
                         <>
-                          <span className="text-slate-500">→</span>
+                          <span className="text-slate-500">Point de vente : </span>
                           <span className="text-slate-300">{a.pointDeVente.nom}</span>
                         </>
                       )}
-                      <span className="text-slate-500">•</span>
+                      <span className="text-slate-500">Date : </span>
                       <span className="text-slate-400">
                         {new Date(a.dateAchat).toLocaleDateString('fr-FR')}
                       </span>
-                      <span className="text-slate-500">•</span>
+                      <span className="text-slate-500">Produit : </span>
                       <span className="text-slate-400">{a.lignes.length} article(s)</span>
                     </div>
                   </div>
@@ -789,7 +759,7 @@ export default function AchatsPage() {
                           </p>
                           <p className="text-[11px] text-slate-400 mt-0.5">
                             {a.facture
-                              ? `Enregistrée le ${new Date(a.facture.dateFacture).toLocaleDateString('fr-FR')} • Téléchargeable et imprimable en PDF`
+                              ? `Enregistrée le ${new Date(a.facture.dateFacture).toLocaleDateString('fr-FR')} ÔÇó Téléchargeable et imprimable en PDF`
                               : 'Cet achat a été enregistré avant la génération automatique des factures fournisseur.'}
                           </p>
                         </div>
@@ -858,7 +828,7 @@ export default function AchatsPage() {
                   <p className="text-sm font-black text-white">Supprimer l&apos;achat fournisseur</p>
                   <p className="text-xs text-slate-400 font-mono mt-0.5">
                     {achatToDelete.reference || `ACH-${achatToDelete.id}`}
-                    {achatToDelete.facture ? ` · ${achatToDelete.facture.numeroFacture}` : ''}
+                    {achatToDelete.facture ? ` ┬À ${achatToDelete.facture.numeroFacture}` : ''}
                   </p>
                 </div>
               </div>
@@ -995,10 +965,7 @@ export default function AchatsPage() {
                       value={pointDeVenteId}
                       onChange={(e) => {
                         setPointDeVenteId(e.target.value);
-                        setSelectedCatalogProduitId('');
-                        setSelectedCatalogVarianteId('');
-                        setCatalogPrixGros('');
-                        setCatalogPrixDetail('');
+                        setCatalogPicks({});
                         setProduitSearch('');
                       }}
                       className="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-amber-400"
@@ -1033,11 +1000,10 @@ export default function AchatsPage() {
                     <button
                       type="button"
                       onClick={() => setAjoutMode('catalogue')}
-                      className={`flex-1 py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all ${
-                        ajoutMode === 'catalogue'
-                          ? 'bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/20'
-                          : 'text-slate-400 hover:text-white'
-                      }`}
+                      className={`flex-1 py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all ${ajoutMode === 'catalogue'
+                        ? 'bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/20'
+                        : 'text-slate-400 hover:text-white'
+                        }`}
                     >
                       <Package className="w-4 h-4" />
                       <span>Sélectionner un ancien produit (Catalogue)</span>
@@ -1045,47 +1011,73 @@ export default function AchatsPage() {
                     <button
                       type="button"
                       onClick={() => setAjoutMode('manuel')}
-                      className={`flex-1 py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all ${
-                        ajoutMode === 'manuel'
-                          ? 'bg-sky-500 text-slate-950 shadow-md shadow-sky-500/20'
-                          : 'text-slate-400 hover:text-white'
-                      }`}
+                      className={`flex-1 py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all ${ajoutMode === 'manuel'
+                        ? 'bg-sky-500 text-slate-950 shadow-md shadow-sky-500/20'
+                        : 'text-slate-400 hover:text-white'
+                        }`}
                     >
                       <Plus className="w-4 h-4" />
                       <span>Saisir un nouveau produit</span>
                     </button>
                   </div>
 
-                  {/* OPTION 1 : SÉLECTIONNER UN ANCIEN PRODUIT DU CATALOGUE */}
+                  {/* OPTION 1 : S?LECTIONNER PLUSIEURS ANCIENS PRODUITS DU CATALOGUE */}
                   {ajoutMode === 'catalogue' && (
                     <div className="p-4 rounded-2xl bg-emerald-500/5 border border-emerald-500/30 space-y-3">
-                      <div className="flex items-center justify-between">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
                         <p className="text-xs font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
                           <Package className="w-3.5 h-3.5" />
-                          Choisir parmi les produits de la boutique
+                          Sélectionner des anciens produits (plusieurs à la fois)
                         </p>
                         <span className="text-[11px] text-slate-400">
                           {catalogProduitsBoutique.length} produit(s) disponible(s)
                         </span>
                       </div>
 
-                      {/* Sélecteur de produit déroulant */}
-                      <div>
-                        <label className="text-xs text-slate-300 block mb-1 font-semibold">
-                          Produit existant *
-                        </label>
-                        <select
-                          value={selectedCatalogProduitId}
-                          onChange={(e) => handleSelectCatalogProduit(e.target.value)}
-                          className="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-emerald-400"
-                        >
-                          <option value="">-- Choisir un produit de cette boutique --</option>
-                          {catalogProduitsBoutique.map((p) => (
-                            <option key={p.id} value={p.id}>
-                              {p.nom} {p.variantes.length > 0 ? `(${formatCurrency(p.variantes[0].coutAchat || 0)})` : ''}
-                            </option>
-                          ))}
-                        </select>
+                      <div className="flex flex-col sm:flex-row gap-2">
+                        <div className="relative flex-1">
+                          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
+                          <input
+                            type="text"
+                            placeholder="Rechercher un ancien produit..."
+                            value={produitSearch}
+                            onChange={(e) => setProduitSearch(e.target.value)}
+                            className="w-full pl-9 pr-4 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400"
+                          />
+                        </div>
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const list = filteredProduits.flatMap((p) => p.variantes.map((v) => ({ p, v })));
+                              setCatalogPicks((prev) => {
+                                const next = { ...prev };
+                                for (const { p, v } of list) {
+                                  const key = String(v.id);
+                                  const existing = next[key];
+                                  next[key] = existing
+                                    ? { ...existing, selected: true }
+                                    : { key, varianteId: v.id, produitId: p.id, produitNom: p.nom, varianteInfo: `${v.taille || 'Standard'} / ${v.couleur || 'Classique'}`.trim(), selected: true, quantite: '1', prixGros: String(v.coutAchat ?? ''), prixDetail: String(v.prix ?? '') };
+                                }
+                                return next;
+                              });
+                            }}
+                            className="px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-[11px] text-slate-200 hover:border-emerald-400/50"
+                          >
+                            Tout sélectionner
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setCatalogPicks((prev) => {
+                              const next = { ...prev };
+                              for (const k of Object.keys(next)) next[k] = { ...next[k], selected: false };
+                              return next;
+                            })}
+                            className="px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-[11px] text-slate-200 hover:border-slate-500"
+                          >
+                            Vider
+                          </button>
+                        </div>
                       </div>
 
                       {catalogProduitsBoutique.length === 0 && (
@@ -1094,122 +1086,89 @@ export default function AchatsPage() {
                         </p>
                       )}
 
-                      {/* Si le produit sélectionné a des variantes */}
-                      {selectedCatalogProduitId && (
-                        <>
-                          {(() => {
-                            const p = catalogProduitsBoutique.find((x) => x.id === parseInt(selectedCatalogProduitId));
-                            if (!p || p.variantes.length <= 1) return null;
+                      <div className="max-h-72 overflow-y-auto rounded-xl border border-slate-800 divide-y divide-slate-800/80">
+                        {filteredProduits.length === 0 ? (
+                          <p className="text-xs text-slate-500 p-3 text-center">Aucun produit trouvé.</p>
+                        ) : (
+                          filteredProduits.flatMap((p) => p.variantes.map((v) => ({ p, v }))).map(({ p, v }) => {
+                            const key = String(v.id);
+                            const pick = catalogPicks[key];
+                            const checked = !!pick?.selected;
                             return (
-                              <div>
-                                <label className="text-xs text-slate-300 block mb-1 font-semibold">
-                                  Variante / Modèle *
-                                </label>
-                                <select
-                                  value={selectedCatalogVarianteId}
-                                  onChange={(e) => handleSelectCatalogVariante(e.target.value)}
-                                  className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-emerald-400"
-                                >
-                                  {p.variantes.map((v) => (
-                                    <option key={v.id} value={v.id}>
-                                      {v.taille || 'Standard'} / {v.couleur || 'Classique'} • Prix gros : {formatCurrency(v.coutAchat)}
-                                    </option>
-                                  ))}
-                                </select>
+                              <div key={key} className={`p-2.5 ${checked ? 'bg-emerald-500/10' : 'bg-slate-900/40'}`}>
+                                <div className="flex items-start gap-2">
+                                  <input
+                                    type="checkbox"
+                                    checked={checked}
+                                    onChange={() => toggleCatalogPick(p, v)}
+                                    className="mt-1 h-4 w-4 rounded border-slate-600 bg-slate-900 text-emerald-500 focus:ring-emerald-500"
+                                  />
+                                  <div className="flex-1 min-w-0">
+                                    <div className="flex items-center justify-between gap-2">
+                                      <div className="min-w-0">
+                                        <p className="text-xs font-semibold text-white truncate">{p.nom}</p>
+                                        <p className="text-[11px] text-slate-400 truncate">{v.taille || 'Standard'} / {v.couleur || 'Classique'} ? Stock: {(v.stocksParPoint?.find(sp => sp.pointDeVenteId === (selectedPdvNum || 0))?.quantite ?? 0)}</p>
+                                      </div>
+                                      <span className="text-[11px] text-emerald-400 font-semibold whitespace-nowrap">Achat: {formatCurrency(v.coutAchat || 0)}</span>
+                                    </div>
+
+                                    {checked && (
+                                      <div className="grid grid-cols-3 gap-2 mt-2">
+                                        <div>
+                                          <label className="text-[10px] text-slate-400 block mb-0.5">Qté (décimal)</label>
+                                          <input
+                                            type="text"
+                                            inputMode="decimal"
+                                            value={pick?.quantite ?? '1'}
+                                            onChange={(e) => updateCatalogPick(key, 'quantite', e.target.value)}
+                                            placeholder="Ex: 2.6"
+                                            className="w-full px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white font-bold focus:outline-none focus:border-emerald-400"
+                                          />
+                                        </div>
+                                        <div>
+                                          <label className="text-[10px] text-slate-400 block mb-0.5">Prix achat (GNF)</label>
+                                          <input
+                                            type="text"
+                                            inputMode="decimal"
+                                            value={pick?.prixGros ?? ''}
+                                            onChange={(e) => updateCatalogPick(key, 'prixGros', e.target.value)}
+                                            placeholder="Prix achat"
+                                            className="w-full px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-amber-400 font-bold focus:outline-none focus:border-emerald-400"
+                                          />
+                                        </div>
+                                        <div>
+                                          <label className="text-[10px] text-slate-400 block mb-0.5">Prix vente (GNF)</label>
+                                          <input
+                                            type="text"
+                                            inputMode="decimal"
+                                            value={pick?.prixDetail ?? ''}
+                                            onChange={(e) => updateCatalogPick(key, 'prixDetail', e.target.value)}
+                                            placeholder="Prix vente"
+                                            className="w-full px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-emerald-400"
+                                          />
+                                        </div>
+                                      </div>
+                                    )}
+                                  </div>
+                                </div>
                               </div>
                             );
-                          })()}
-
-                          {/* Champs quantité et prix pour ce produit sélectionné */}
-                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
-                            <div>
-                              <label className="text-xs text-slate-400 block mb-1 font-medium">
-                                Quantité reçue *
-                              </label>
-                              <input
-                                type="number"
-                                min="1"
-                                value={catalogQte}
-                                onChange={(e) => setCatalogQte(e.target.value)}
-                                placeholder="1"
-                                className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white font-bold focus:outline-none focus:border-emerald-400"
-                              />
-                            </div>
-                            <div>
-                              <label className="text-xs text-slate-400 block mb-1 font-medium">
-                                Prix Achat Gros unitaire (GNF) *
-                              </label>
-                              <input
-                                type="number"
-                                min="0"
-                                value={catalogPrixGros}
-                                onChange={(e) => setCatalogPrixGros(e.target.value)}
-                                placeholder="Prix d'achat fournisseur"
-                                className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-amber-400 font-bold focus:outline-none focus:border-emerald-400"
-                              />
-                            </div>
-                            <div>
-                              <label className="text-xs text-slate-400 block mb-1 font-medium">
-                                Prix Vente Détail (Optionnel)
-                              </label>
-                              <input
-                                type="number"
-                                min="0"
-                                value={catalogPrixDetail}
-                                onChange={(e) => setCatalogPrixDetail(e.target.value)}
-                                placeholder="Prix boutique"
-                                className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-emerald-400"
-                              />
-                            </div>
-                          </div>
-
-                          <button
-                            type="button"
-                            onClick={handleAddCatalogProduct}
-                            className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black shadow-lg shadow-emerald-500/20 flex items-center justify-center gap-1.5 transition-all mt-2"
-                          >
-                            <Plus className="w-4 h-4" />
-                            <span>Ajouter cet article au bon d&apos;achat</span>
-                          </button>
-                        </>
-                      )}
-
-                      {/* Recherche rapide textuelle facultative */}
-                      <div className="pt-2 border-t border-slate-800">
-                        <div className="relative">
-                          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
-                          <input
-                            type="text"
-                            placeholder="Ou taper un nom pour filtrer rapidement le catalogue..."
-                            value={produitSearch}
-                            onChange={(e) => setProduitSearch(e.target.value)}
-                            className="w-full pl-9 pr-4 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400"
-                          />
-                        </div>
-                        {produitSearch.length > 0 && (
-                          <div className="max-h-32 overflow-y-auto space-y-1 mt-2">
-                            {filteredProduits.slice(0, 10).map((p) =>
-                              p.variantes.map((v) => (
-                                <button
-                                  key={v.id}
-                                  type="button"
-                                  onClick={() => addProduitToCart(p, v)}
-                                  className="w-full text-left px-3 py-1.5 rounded-xl bg-slate-900/90 border border-slate-700 hover:border-emerald-400/50 text-xs flex items-center justify-between"
-                                >
-                                  <div>
-                                    <span className="font-semibold text-white">{p.nom}</span>
-                                    <span className="text-slate-400 ml-1">
-                                      ({v.taille || 'Std'} / {v.couleur || 'Classique'})
-                                    </span>
-                                  </div>
-                                  <span className="text-emerald-400 font-bold">
-                                    +1 ({formatCurrency(v.coutAchat)})
-                                  </span>
-                                </button>
-                              ))
-                            )}
-                          </div>
+                          })
                         )}
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <p className="text-[11px] text-slate-400">
+                          {Object.values(catalogPicks).filter(x => x.selected).length} produit(s) sélectionné(s). Les quantités acceptent les décimales (ex: 2,6).
+                        </p>
+                        <button
+                          type="button"
+                          onClick={addSelectedCatalogProducts}
+                          className="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black shadow-lg shadow-emerald-500/20 flex items-center justify-center gap-1.5 transition-all"
+                        >
+                          <Plus className="w-4 h-4" />
+                          <span>Ajouter les produits sélectionnés au bon d&apos;achat</span>
+                        </button>
                       </div>
                     </div>
                   )}
@@ -1226,18 +1185,22 @@ export default function AchatsPage() {
                           <label className="text-[11px] text-slate-400 block mb-1">Nom du produit *</label>
                           <input
                             type="text"
+                            list="recent-produit-nom"
                             placeholder="Ex: Tapis Royal 3x4"
                             value={manualNom}
                             onChange={(e) => setManualNom(e.target.value)}
                             className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-sky-400"
                           />
+                          <datalist id="recent-produit-nom">
+                            {recentProduitNom.suggestions.map((v) => <option key={v} value={v} />)}
+                          </datalist>
                         </div>
                         <div>
-                          <label className="text-[11px] text-slate-400 block mb-1">Quantité reçue *</label>
+                          <label className="text-[11px] text-slate-400 block mb-1">Quantité * (décimal)</label>
                           <input
-                            type="number"
-                            min="1"
-                            placeholder="Ex: 10"
+                            type="text"
+                            inputMode="decimal"
+                            placeholder="Ex: 10 ou 2,6"
                             value={manualQte}
                             onChange={(e) => setManualQte(e.target.value)}
                             className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-sky-400"
@@ -1308,10 +1271,12 @@ export default function AchatsPage() {
                               <td className="py-1.5 px-1">
                                 <input
                                   type="number"
-                                  min="1"
+                                  step="any"
+                                  min="0"
+                                  inputMode="decimal"
                                   value={l.quantite}
                                   onChange={(e) => updateCartLine(idx, 'quantite', e.target.value)}
-                                  className="w-14 px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white text-right focus:outline-none focus:border-amber-400"
+                                  className="w-20 px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white text-right focus:outline-none focus:border-amber-400"
                                 />
                               </td>
                               <td className="py-1.5 px-1">

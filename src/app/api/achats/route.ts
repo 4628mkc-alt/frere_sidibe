@@ -120,7 +120,7 @@ export async function POST(req: NextRequest) {
     const frais = parseFloat(fraisTransport ?? '0') || 0;
     const totalLignes = lignes.reduce(
       (sum: number, l: { prixUnitaireGros: string | number; quantite: string | number }) =>
-        sum + parseFloat(String(l.prixUnitaireGros)) * parseInt(String(l.quantite)),
+        sum + (parseFloat(String(l.prixUnitaireGros)) || 0) * (parseFloat(String(l.quantite)) || 0),
       0
     );
     const totalAchat = totalLignes + frais;
@@ -175,9 +175,9 @@ export async function POST(req: NextRequest) {
             }) => ({
               varianteId: l.varianteId ? parseInt(String(l.varianteId)) : null,
               produitNom: l.produitNom || null,
-              quantite: parseInt(String(l.quantite)),
+              quantite: parseFloat(String(l.quantite)),
               prixUnitaire: parseFloat(String(l.prixUnitaireGros)),
-              totalLigne: parseFloat(String(l.prixUnitaireGros)) * parseInt(String(l.quantite)),
+              totalLigne: (parseFloat(String(l.prixUnitaireGros)) || 0) * (parseFloat(String(l.quantite)) || 0),
             })),
           },
         },
@@ -191,7 +191,8 @@ export async function POST(req: NextRequest) {
       for (let idx = 0; idx < lignes.length; idx++) {
         const ligne = lignes[idx];
         let varId = ligne.varianteId ? parseInt(String(ligne.varianteId)) : null;
-        const qte = parseInt(String(ligne.quantite));
+        const qteRaw = parseFloat(String(ligne.quantite));
+        const qte = Number.isFinite(qteRaw) && qteRaw > 0 ? qteRaw : 0;
         const prixGros = parseFloat(String(ligne.prixUnitaireGros));
         const prixVente = ligne.prixVenteDetail ? parseFloat(String(ligne.prixVenteDetail)) : null;
         const pdvId = parseInt(pointDeVenteId);
@@ -300,7 +301,7 @@ export async function POST(req: NextRequest) {
           sum: number,
           l: { quantite: string | number; prixUnitaireGros: string | number; prixVenteDetail?: string | number }
         ) => {
-          const qte = parseInt(String(l.quantite));
+          const qte = parseFloat(String(l.quantite));
           const prixAchat = parseFloat(String(l.prixUnitaireGros));
           const prixVente = parseFloat(String(l.prixVenteDetail ?? '0')) || prixAchat;
           return sum + prixVente * qte;
@@ -328,7 +329,7 @@ export async function POST(req: NextRequest) {
                 prixUnitaireGros: string | number;
                 prixVenteDetail?: string | number;
               }) => {
-                const qte = parseInt(String(l.quantite));
+                const qte = parseFloat(String(l.quantite));
                 const prixAchat = parseFloat(String(l.prixUnitaireGros));
                 const prixVente = parseFloat(String(l.prixVenteDetail ?? '0')) || prixAchat;
                 return {
@@ -369,8 +370,8 @@ export async function POST(req: NextRequest) {
       totalAchat,
       articles: lignes.map((l: { produitNom?: string; quantite: string | number; prixUnitaireGros: string | number }) => ({
         nom: l.produitNom || 'Article',
-        quantite: parseInt(String(l.quantite || 1)),
-        prixUnitaire: parseFloat(String(l.prixUnitaireGros || 0)),
+        quantite: Number.isFinite(parseFloat(String(l.quantite))) ? parseFloat(String(l.quantite)) : 1,
+        prixUnitaire: parseFloat(String(l.prixUnitaireGros || 0)) || 0,
       })),
     }).catch((e) => console.error('Erreur SMS Achat:', e));
 
