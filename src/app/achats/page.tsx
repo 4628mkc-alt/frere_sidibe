@@ -156,7 +156,7 @@ export default function AchatsPage() {
   // Mode d'ajout d'article : 'catalogue' (anciens produits) ou 'manuel' (nouveau produit)
   const [ajoutMode, setAjoutMode] = useState<'catalogue' | 'manuel'>('catalogue');
 
-  // S?lection multiple produits existants (Catalogue)
+  // Sélection multiple produits existants (Catalogue)
   type CatalogPick = {
     key: string; varianteId: number; produitId: number; produitNom: string; varianteInfo: string;
     selected: boolean; quantite: string; prixGros: string; prixDetail: string;
@@ -178,13 +178,13 @@ export default function AchatsPage() {
 
   const addSelectedCatalogProducts = () => {
     const selected = Object.values(catalogPicks).filter((x) => x.selected);
-    if (selected.length === 0) { showWarning('S?lectionnez au moins un produit dans la liste.'); return; }
+    if (selected.length === 0) { showWarning('Sélectionnez au moins un produit dans la liste.'); return; }
     const invalid = selected.find((x) => {
       const q = parseFloat(String(x.quantite).replace(',', '.'));
       const pg = parseFloat(String(x.prixGros).replace(',', '.'));
       return isNaN(q) || q <= 0 || isNaN(pg) || pg < 0;
     });
-    if (invalid) { showWarning(`V?rifiez la quantit?/prix pour "${invalid.produitNom}".`); return; }
+    if (invalid) { showWarning(`Vérifiez la quantité/prix pour "${invalid.produitNom}".`); return; }
     setCartLignes((prev) => {
       let next = [...prev];
       for (const item of selected) {
@@ -1021,7 +1021,7 @@ export default function AchatsPage() {
                     </button>
                   </div>
 
-                  {/* OPTION 1 : S?LECTIONNER PLUSIEURS ANCIENS PRODUITS DU CATALOGUE */}
+                  {/* OPTION 1 : SELECTIONNER PLUSIEURS ANCIENS PRODUITS DU CATALOGUE */}
                   {ajoutMode === 'catalogue' && (
                     <div className="p-4 rounded-2xl bg-emerald-500/5 border border-emerald-500/30 space-y-3">
                       <div className="flex items-center justify-between gap-2 flex-wrap">

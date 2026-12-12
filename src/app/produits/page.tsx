@@ -540,12 +540,12 @@ export default function ProduitsPage() {
     // Chaque boutique doit voir UNIQUEMENT ses propres produits (ayant du stock, des ventes ou un mouvement dans cette boutique)
     let matchBoutique = true;
     if (effectivePointDeVenteId) {
-      const bStats = p.statsParBoutique?.[effectivePointDeVenteId];
+      const bStats = (p.statsParBoutique?.[effectivePointDeVenteId] ?? (p.statsParBoutique as any)?.[String(effectivePointDeVenteId)] ?? (p.statsParBoutique as any)?.[Number(effectivePointDeVenteId)]);
       if (bStats) {
         matchBoutique = bStats.stock > 0 || bStats.ajoute > 0 || Boolean(bStats.hasMovement);
       } else {
         matchBoutique = p.variantes.some((v) =>
-          v.stocksParPoint?.some((s) => s.pointDeVenteId === effectivePointDeVenteId && s.quantite > 0)
+          v.stocksParPoint?.some((s) => Number(s.pointDeVenteId) === Number(effectivePointDeVenteId) && s.quantite > 0)
         );
       }
     }
@@ -563,9 +563,9 @@ export default function ProduitsPage() {
       const variants = p.variantes.length > 0 ? p.variantes : [{ id: 0, prix: 0, quantiteStock: p.totalStock || 0 } as Variante];
       variants.forEach((v) => {
         const stockBoutique = effectivePointDeVenteId
-          ? v.stocksParPoint?.find((s) => s.pointDeVenteId === effectivePointDeVenteId)?.quantite ?? 0
+          ? v.stocksParPoint?.find((s) => Number(s.pointDeVenteId) === Number(effectivePointDeVenteId))?.quantite ?? 0
           : v.quantiteStock;
-        const bStats = effectivePointDeVenteId ? p.statsParBoutique?.[effectivePointDeVenteId] : undefined;
+        const bStats = effectivePointDeVenteId ? (p.statsParBoutique?.[effectivePointDeVenteId] ?? (p.statsParBoutique as any)?.[String(effectivePointDeVenteId)] ?? (p.statsParBoutique as any)?.[Number(effectivePointDeVenteId)]) : undefined;
         rows.push([
           p.nom,
           p.ref || '',
@@ -605,14 +605,14 @@ export default function ProduitsPage() {
           p.variantes.length > 0
             ? p.variantes
             : ([{ id: 0, prix: 0, quantiteStock: p.totalStock || 0 }] as Variante[]);
-        const bStats = effectivePointDeVenteId ? p.statsParBoutique?.[effectivePointDeVenteId] : undefined;
+        const bStats = effectivePointDeVenteId ? (p.statsParBoutique?.[effectivePointDeVenteId] ?? (p.statsParBoutique as any)?.[String(effectivePointDeVenteId)] ?? (p.statsParBoutique as any)?.[Number(effectivePointDeVenteId)]) : undefined;
         const prodVendu = bStats ? bStats.vendu : (p.totalVendu ?? 0);
         const prodTotalStock = bStats
           ? bStats.stock
           : effectivePointDeVenteId
             ? variants.reduce(
                 (sum, v) =>
-                  sum + (v.stocksParPoint?.find((s) => s.pointDeVenteId === effectivePointDeVenteId)?.quantite ?? 0),
+                  sum + (v.stocksParPoint?.find((s) => Number(s.pointDeVenteId) === Number(effectivePointDeVenteId))?.quantite ?? 0),
                 0
               )
             : (p.totalStock ?? variants.reduce((sum, v) => sum + v.quantiteStock, 0));
@@ -620,7 +620,7 @@ export default function ProduitsPage() {
 
         variants.forEach((v, vIdx) => {
           const stockBoutique = effectivePointDeVenteId
-            ? v.stocksParPoint?.find((s) => s.pointDeVenteId === effectivePointDeVenteId)?.quantite ?? 0
+            ? v.stocksParPoint?.find((s) => Number(s.pointDeVenteId) === Number(effectivePointDeVenteId))?.quantite ?? 0
             : v.quantiteStock;
 
           pdfRows.push({
@@ -947,14 +947,14 @@ export default function ProduitsPage() {
                   const totalStock = p.variantes.reduce((sum, v) => sum + v.quantiteStock, 0);
 
                   // Calcul selon la boutique filtrée ou global
-                  const boutiqueStats = effectivePointDeVenteId ? p.statsParBoutique?.[effectivePointDeVenteId] : null;
+                  const boutiqueStats = effectivePointDeVenteId ? (p.statsParBoutique?.[effectivePointDeVenteId] ?? (p.statsParBoutique as any)?.[String(effectivePointDeVenteId)] ?? (p.statsParBoutique as any)?.[Number(effectivePointDeVenteId)]) : null;
 
                   const qteVendue = boutiqueStats ? boutiqueStats.vendu : (p.totalVendu ?? 0);
                   const displayStock = boutiqueStats
                     ? boutiqueStats.stock
                     : (effectivePointDeVenteId
                         ? p.variantes.reduce((sum, v) => {
-                            const sp = v.stocksParPoint?.find((s) => s.pointDeVenteId === effectivePointDeVenteId);
+                            const sp = v.stocksParPoint?.find((s) => Number(s.pointDeVenteId) === Number(effectivePointDeVenteId));
                             return sum + (sp ? sp.quantite : 0);
                           }, 0)
                         : totalStock);
@@ -1776,7 +1776,7 @@ export default function ProduitsPage() {
 
           <div className="space-y-3">
             {selectedProduct?.variantes.map((v) => {
-              const sp = effectivePointDeVenteId ? v.stocksParPoint?.find((s) => s.pointDeVenteId === effectivePointDeVenteId) : null;
+              const sp = effectivePointDeVenteId ? v.stocksParPoint?.find((s) => Number(s.pointDeVenteId) === Number(effectivePointDeVenteId)) : null;
               const stockVarAffiche = effectivePointDeVenteId ? (sp?.quantite ?? 0) : v.quantiteStock;
 
               return (

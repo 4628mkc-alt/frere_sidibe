@@ -43,15 +43,18 @@ export async function POST(request: NextRequest) {
       notes = '',
       pointVenteId = 1,
       vendeurId,
+      offlineId,
+      reference: clientReference,
     } = body;
 
     if (!cartItems || cartItems.length === 0) {
       return NextResponse.json({ success: false, error: 'Le panier est vide' }, { status: 400 });
     }
 
-    // Normaliser les lignes puis calculer les montants de façon autoritative côté serveur.
+    // Normaliser les lignes puis calculer les montants de fa?on autoritative c?t? serveur.
     const lignesVente: LigneVente[] = (cartItems as CheckoutItem[]).map((item) => {
-      const quantite = Math.max(1, parseInt(String(item.quantite)) || 0);
+      const qRaw = parseFloat(String(item.quantite));
+      const quantite = Number.isFinite(qRaw) && qRaw > 0 ? qRaw : 0;
       const prix = Math.max(0, parseAmount(item.prix));
       return {
         ...item,
@@ -60,7 +63,7 @@ export async function POST(request: NextRequest) {
         coutAchat: Math.max(0, parseAmount(item.coutAchat)),
         totalLigne: Math.round(prix * quantite),
       };
-    });
+    }).filter((l) => l.quantite > 0);
 
     const sousTotal = lignesVente.reduce((sum, item) => sum + item.totalLigne, 0);
 
@@ -71,9 +74,27 @@ export async function POST(request: NextRequest) {
     const paye = Math.max(0, parseAmount(montantPaye));
     const restant = Math.max(0, totalVente - paye);
     const statutPaiement = restant <= 0 ? 'PAYE' : paye > 0 ? 'PARTIEL' : 'IMPAYE';
-    const referenceVente = `VTE-${Date.now().toString().slice(-6)}`;
+    const referenceVente = (typeof clientReference === 'string' && clientReference.trim())
+      ? clientReference.trim()
+      : (typeof offlineId === 'string' && offlineId.trim() ? `VTE-OFF-${offlineId.trim().slice(-12)}` : `VTE-${Date.now().toString().slice(-6)}`);
     const numeroFacture = `FAC-${Date.now().toString().slice(-6)}`;
     const pvId = parseInt(String(pointVenteId)) || 1;
+
+    // Idempotence: si une vente avec cette r?f?rence existe d?j? (rejeu offline), on la renvoie.
+    const existingVente = await prisma.vente.findUnique({
+      where: { reference: referenceVente },
+      include: { factures: true, pointVente: true, client: true, lignes: true },
+    });
+    if (existingVente) {
+      return NextResponse.json({
+        success: true,
+        vente: existingVente,
+        facture: existingVente.factures?.[0] || null,
+        pointDeVente: existingVente.pointVente || null,
+        message: 'Vente d?j? synchronis?e',
+        deduped: true,
+      });
+    }
 
     // Récupérer le point de vente avec tous ses détails d'adresse et ville
     const pdv = await prisma.pointDeVente.findUnique({

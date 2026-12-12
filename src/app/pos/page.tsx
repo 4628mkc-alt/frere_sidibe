@@ -28,6 +28,7 @@ import {
 import { formatCurrency } from '@/lib/utils';
 import AnimatedModal from '@/components/AnimatedModal';
 import { useAuth } from '@/contexts/AuthContext';
+import { enqueuePendingSale, getPendingSalesCount, makeOfflineId, syncPendingSales } from '@/lib/offlineSalesQueue';
 import { useToast } from '@/contexts/ToastContext';
 import { useSettings } from '@/contexts/SettingsContext';
 import {
@@ -85,7 +86,51 @@ interface Client {
 
 export default function PosPage() {
   const { showSuccess, showError, showWarning } = useToast();
-  const { user, activePointVenteId, activePointVenteNom, isVendeur } = useAuth();
+
+  // Offline / sync ventes
+  const [pendingSalesCount, setPendingSalesCount] = useState(0);
+  const [isSyncingSales, setIsSyncingSales] = useState(false);
+  const [isOnline, setIsOnline] = useState(true);
+
+  const refreshPendingSalesCount = () => setPendingSalesCount(getPendingSalesCount());
+
+  const runSalesSync = async (silent = false) => {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      setIsOnline(false);
+      refreshPendingSalesCount();
+      return;
+    }
+    setIsOnline(true);
+    setIsSyncingSales(true);
+    try {
+      const result = await syncPendingSales();
+      refreshPendingSalesCount();
+      if (result.synced > 0 && !silent) {
+        showSuccess(`${result.synced} vente(s) hors ligne synchronis?e(s).`, 'Synchronisation');
+      }
+    } finally {
+      setIsSyncingSales(false);
+    }
+  };
+
+  useEffect(() => {
+    refreshPendingSalesCount();
+    setIsOnline(typeof navigator === 'undefined' ? true : navigator.onLine);
+    runSalesSync(true);
+    const onOnline = () => { setIsOnline(true); runSalesSync(false); };
+    const onOffline = () => { setIsOnline(false); refreshPendingSalesCount(); };
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    const interval = setInterval(() => { runSalesSync(true); }, 15000);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+      clearInterval(interval);
+    };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const { user, activePointVenteId, activePointVenteNom, isVendeur, isAdmin, isGerant, setActivePointVente } = useAuth();
+  const [pointsDeVente, setPointsDeVente] = useState<Array<{ id: number; nom: string; ville?: string }>>([]);
   const { settings } = useSettings();
 
   const targetPointVenteId = isVendeur
@@ -151,23 +196,28 @@ export default function PosPage() {
     async function loadData() {
       try {
         setLoading(true);
-        const [prodRes, clientRes] = await Promise.all([
+        const [prodRes, clientsRes, pdvRes] = await Promise.all([
           fetch('/api/produits'),
           fetch('/api/clients'),
+          fetch('/api/points-de-vente'),
         ]);
         const prodData = await prodRes.json();
-        const clientData = await clientRes.json();
-
+        const clientsData = await clientsRes.json();
+        const pdvData = await pdvRes.json().catch(() => ({}));
         if (prodData.success) {
           setProduits(prodData.produits || []);
           setCategories(prodData.categories || []);
         }
-        if (clientData.success) {
-          setClients(clientData.clients || []);
+        if (clientsData.success) {
+          setClients(clientsData.clients || []);
+        }
+        const pdvList = Array.isArray(pdvData) ? pdvData : (pdvData.pointsDeVente || pdvData.data || []);
+        if (Array.isArray(pdvList)) {
+          setPointsDeVente(pdvList.map((p: any) => ({ id: p.id, nom: p.nom, ville: p.ville })));
         }
       } catch (err) {
         console.error('Erreur chargement POS:', err);
-        showError('Impossible de charger le catalogue de la caisse.', 'Erreur réseau');
+        showError('Impossible de charger le catalogue de la caisse.', 'Erreur r?seau');
       } finally {
         setLoading(false);
       }
@@ -201,11 +251,11 @@ export default function PosPage() {
 
     // Si une boutique spécifique est connectée, afficher UNIQUEMENT les produits disponibles dans cette boutique
     if (targetPointVenteId) {
-      const bStats = p.statsParBoutique?.[targetPointVenteId];
+      const bStats = ((p.statsParBoutique as any)?.[targetPointVenteId] ?? (p.statsParBoutique as any)?.[String(targetPointVenteId)]);
       const stockBoutique = bStats
         ? bStats.stock
         : p.variantes.reduce((sum, v) => {
-            const sp = v.stocksParPoint?.find((s) => s.pointDeVenteId === targetPointVenteId);
+            const sp = v.stocksParPoint?.find((s) => Number(s.pointDeVenteId) === Number(targetPointVenteId));
             return sum + (sp?.quantite ?? 0);
           }, 0);
       if (stockBoutique <= 0) return false;
@@ -235,9 +285,9 @@ export default function PosPage() {
     if (!selectedVar) return;
 
     // Détermination du stock réel disponible pour cette boutique
-    const sp = targetPointVenteId ? selectedVar.stocksParPoint?.find((s) => s.pointDeVenteId === targetPointVenteId) : null;
+    const sp = targetPointVenteId ? selectedVar.stocksParPoint?.find((s) => Number(s.pointDeVenteId) === Number(targetPointVenteId)) : null;
     const stockReel = targetPointVenteId
-      ? (sp ? sp.quantite : (produit.statsParBoutique?.[targetPointVenteId]?.stock ?? 0))
+      ? (sp ? sp.quantite : ((produit.statsParBoutique?.[targetPointVenteId] ?? (produit.statsParBoutique as any)?.[String(targetPointVenteId)] ?? (produit.statsParBoutique as any)?.[Number(targetPointVenteId)])?.stock ?? 0))
       : selectedVar.quantiteStock;
 
     if (stockReel <= 0) {
@@ -355,42 +405,101 @@ export default function PosPage() {
       return;
     }
     if (!telFinal) {
-      showWarning('Veuillez renseigner le numéro de téléphone du client.');
+      showWarning('Veuillez renseigner le num?ro de t?l?phone du client.');
+      return;
+    }
+    if (!targetPointVenteId) {
+      showWarning('Sélectionnez la boutique de vente avant de valider.');
       return;
     }
 
+    const payload = {
+      cartItems: cart,
+      clientId: selectedClient?.id,
+      nomClient: nomFinal,
+      telephoneClient: telFinal,
+      adresseClient: adrFinal,
+      emailClient: emailFinal,
+      modePaiement: modePaiement === 'ORANGE_MONEY' && orangeMoneyRef ? `ORANGE_MONEY (R?f: ${orangeMoneyRef})` : modePaiement,
+      montantPaye: modePaiement === 'CREDIT' ? 0 : montantPayeNumerique,
+      remise: remiseMontant,
+      pointVenteId: targetPointVenteId,
+      vendeurId: user?.id,
+      notes: orangeMoneyRef ? `R?f Orange Money: ${orangeMoneyRef}` : undefined,
+    };
+
+    const makeLocalReceipt = (offlineId: string) => {
+      const bVille = user?.boutiqueVille || user?.ville || 'Guin?e';
+      const bNom = activePointVenteNom || user?.pointVenteNom || 'Sidibe Services Boutique';
+      const bAdresse = user?.boutiqueAdresse || '';
+      const bTel = user?.boutiqueTelephone || '+224 622 48 81 61';
+      const ref = `VTE-OFF-${offlineId.slice(-8).toUpperCase()}`;
+      return {
+        reference: ref,
+        numeroFacture: `FAC-${offlineId.slice(-8).toUpperCase()}`,
+        sousTotal: subtotal,
+        remise: remiseMontant,
+        total: totalNet,
+        montantPaye: modePaiement === 'CREDIT' ? 0 : montantPayeNumerique,
+        montantRestant: modePaiement === 'CREDIT' ? totalNet : Math.max(0, totalNet - montantPayeNumerique),
+        modePaiement: payload.modePaiement,
+        nomClient: nomFinal,
+        telephoneClient: telFinal,
+        adresseClient: adrFinal,
+        emailClient: emailFinal,
+        dateVente: new Date().toISOString(),
+        boutiqueNom: bNom,
+        boutiqueVille: bVille,
+        boutiqueAdresse: bAdresse,
+        boutiqueTelephone: bTel,
+        lignes: cart.map((c) => ({
+          nomProduit: c.nom,
+          varianteInfo: `${c.taille || ''} ${c.couleur || ''}`.trim(),
+          quantite: c.quantite,
+          prixUnitaire: c.prix,
+          totalLigne: c.prix * c.quantite,
+        })),
+        pendingSync: true,
+      };
+    };
+
+    const queueOfflineSale = () => {
+      const offlineId = makeOfflineId();
+      const receipt = makeLocalReceipt(offlineId);
+      enqueuePendingSale({ offlineId, createdAt: new Date().toISOString(), payload, receipt });
+      refreshPendingSalesCount();
+      setCompletedSale(receipt);
+      setIsCheckoutModalOpen(false);
+      setIsReceiptModalOpen(true);
+      clearCart();
+      showWarning('Connexion faible/absente : vente enregistr?e hors ligne. Elle sera synchronis?e automatiquement.', 'Vente en attente de synchro');
+    };
+
     try {
       setCheckoutLoading(true);
+
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        queueOfflineSale();
+        return;
+      }
+
       const res = await fetch('/api/pos/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          cartItems: cart,
-          clientId: selectedClient?.id,
-          nomClient: nomFinal,
-          telephoneClient: telFinal,
-          adresseClient: adrFinal,
-          emailClient: emailFinal,
-          modePaiement: modePaiement === 'ORANGE_MONEY' && orangeMoneyRef ? `ORANGE_MONEY (Réf: ${orangeMoneyRef})` : modePaiement,
-          montantPaye: modePaiement === 'CREDIT' ? 0 : montantPayeNumerique,
-          remise: remiseMontant,
-          pointVenteId: user?.pointVenteId || activePointVenteId || 1,
-          vendeurId: user?.id,
-          notes: orangeMoneyRef ? `Réf Orange Money: ${orangeMoneyRef}` : undefined,
-        }),
+        body: JSON.stringify(payload),
       });
 
       let json: any = {};
       try {
         json = await res.json();
       } catch (parseError) {
-        console.error('Erreur lecture réponse JSON checkout:', parseError);
-        showError('Le serveur n\'a pas renvoyé de réponse valide.', 'Erreur serveur');
+        console.error('Erreur lecture r?ponse JSON checkout:', parseError);
+        showError("Le serveur n'a pas renvoy? de r?ponse valide.", 'Erreur serveur');
         return;
       }
       if (json.success) {
         const pdvSale = json.vente?.pointVente || json.pointDeVente;
-        const bVille = pdvSale?.ville || user?.boutiqueVille || user?.ville || 'Guinée';
+        const bVille = pdvSale?.ville || user?.boutiqueVille || user?.ville || 'Guin?e';
         const bNom = pdvSale?.nom || activePointVenteNom || user?.pointVenteNom || 'Sidibe Services Boutique';
         const bAdresse = pdvSale?.adresse || user?.boutiqueAdresse || '';
         const bTel = pdvSale?.telephone || user?.boutiqueTelephone || '+224 622 48 81 61';
@@ -425,13 +534,14 @@ export default function PosPage() {
         setIsCheckoutModalOpen(false);
         setIsReceiptModalOpen(true);
         clearCart();
-        showSuccess('La vente a été enregistrée.', 'Vente validée');
+        showSuccess(json.deduped ? 'Vente d?j? synchronis?e.' : 'La vente a ?t? enregistr?e.', 'Vente valid?e');
       } else {
         showError(json.error || 'Erreur lors de la vente', 'Erreur vente');
       }
     } catch (err) {
       console.error(err);
-      showError('Erreur réseau', 'Erreur réseau');
+      // Erreur r?seau / connexion faible : on met la vente en file d'attente locale
+      queueOfflineSale();
     } finally {
       setCheckoutLoading(false);
     }
@@ -475,7 +585,7 @@ export default function PosPage() {
   return (
     <div className="space-y-6">
       {/* Top Title & Quick Action */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl sm:text-3xl font-black text-white flex items-center gap-3">
             <span className="p-2 rounded-2xl bg-amber-500/20 text-amber-400 border border-amber-500/30">
@@ -484,8 +594,60 @@ export default function PosPage() {
             Caisse & Point de Vente (POS)
           </h1>
           <p className="text-slate-400 text-sm mt-1">
-            Recherche instantanée des articles, panier direct, modes de règlement et impression de ticket/facture.
+            Recherche instantanée des articles, panier direct, modes de réglement et impression de ticket/facture.
           </p>
+        </div>
+
+        {(isAdmin || isGerant) && (
+          <div className="min-w-[260px]">
+            {/*<label className="text-xs font-bold text-amber-400 uppercase tracking-wider block mb-1">Boutique de vente</label>*/}
+            <select
+              value={targetPointVenteId ?? ''}
+              onChange={(e) => {
+                const val = e.target.value ? Number(e.target.value) : null;
+                const pdv = pointsDeVente.find((p) => p.id === val);
+                setActivePointVente(val, pdv ? `${pdv.nom}${pdv.ville ? ` (${pdv.ville})` : ''}` : undefined);
+              }}
+              className="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-amber-400 text-yellow-600"
+            >
+              <option value="">Sélectionner une boutique...</option>
+              {pointsDeVente.map((pdv) => (
+                <option key={pdv.id} value={pdv.id}>
+                  {pdv.nom}{pdv.ville ? ` (${pdv.ville})` : ''}
+                </option>
+              ))}
+            </select>
+            {!targetPointVenteId && (
+              <p className="text-[11px] text-amber-300 mt-1">Sélectionnez la boutique où la vente sera enregistrée.</p>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Statut connexion / synchronisation */}
+      <div className={`rounded-2xl border px-4 py-3 text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${!isOnline ? 'bg-amber-500/10 border-amber-500/30 text-amber-200' : pendingSalesCount > 0 ? 'bg-sky-500/10 border-sky-500/30 text-sky-200' : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200'}`}>
+        <div className="flex items-center gap-2">
+          <span className={`inline-block w-2.5 h-2.5 rounded-full ${!isOnline ? 'bg-amber-400' : 'bg-emerald-400'}`} />
+          <span className="font-semibold">
+            {!isOnline ? 'Mode hors ligne / connexion faible' : 'Connecté'}
+          </span>
+          <span className="text-xs opacity-80">
+            {pendingSalesCount > 0
+              ? `${pendingSalesCount} vente(s) en attente de synchronisation`
+              : 'Aucune vente en attente'}
+          </span>
+        </div>
+        <div className="flex items-center gap-2">
+          {isSyncingSales && <span className="text-xs opacity-80">Synchronisation...</span>}
+          {pendingSalesCount > 0 && isOnline && !isSyncingSales && (
+            <button
+              type="button"
+              onClick={() => runSalesSync(false)}
+              className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-xs font-semibold"
+            >
+              Synchroniser maintenant
+            </button>
+          )}
         </div>
       </div>
 
@@ -553,9 +715,9 @@ export default function PosPage() {
             ) : (
               filteredProducts.map((p) => {
                 const mainVar = p.variantes[0];
-                const sp = targetPointVenteId ? mainVar?.stocksParPoint?.find((s) => s.pointDeVenteId === targetPointVenteId) : null;
+                const sp = targetPointVenteId ? mainVar?.stocksParPoint?.find((s) => Number(s.pointDeVenteId) === Number(targetPointVenteId)) : null;
                 const stock = targetPointVenteId
-                  ? (sp ? sp.quantite : (p.statsParBoutique?.[targetPointVenteId]?.stock ?? 0))
+                  ? (sp ? sp.quantite : (((p.statsParBoutique as any)?.[targetPointVenteId] ?? (p.statsParBoutique as any)?.[String(targetPointVenteId)])?.stock ?? 0))
                   : (mainVar ? mainVar.quantiteStock : 0);
                 const prix = mainVar ? mainVar.prix : 0;
 
