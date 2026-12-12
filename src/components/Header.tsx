@@ -138,8 +138,8 @@ export default function Header({ onMenuClick }: HeaderProps) {
           </motion.button>
         </Link>
 
-        {/* PWA Install Button */}
-        <InstallAppButton variant="header" />
+        {/* PWA Install Button 
+        <InstallAppButton variant="header" />*/}
 
         {/* Notification Bell with Dropdown */}
         <div className="relative" ref={dropdownRef}>

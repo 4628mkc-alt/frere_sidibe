@@ -464,8 +464,8 @@ export default function BoutiqueVitrinePage() {
 
           {/* Actions Droite : Bouton Installer PWA, Panier & BOUTON LOGIN DANS L'ONGLET */}
           <div className="flex items-center gap-2.5 sm:gap-3">
-            {/* Bouton Installer l'application Sidibe Multi-Services */}
-            <InstallAppButton variant="header" />
+            {/* Bouton Installer l'application Sidibe Multi-Services
+            <InstallAppButton variant="header" /> */}
 
             {/* Bouton Panier Interactif */}
             <button
