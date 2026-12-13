@@ -2,6 +2,13 @@ import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { notifyAdminLowStock } from '@/lib/sms';
 
+/** Quantité de stock sûre : ignore NaN/Infini et les valeurs dénormalisées corrompues. */
+function toSafeQty(value: unknown): number {
+  const n = typeof value === 'number' ? value : parseFloat(String(value ?? 0).replace(',', '.'));
+  if (!Number.isFinite(n) || Math.abs(n) < 0.001) return 0;
+  return Math.round(n * 1000) / 1000;
+}
+
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -118,7 +125,7 @@ export async function PUT(
         if (couleur !== undefined) varUpdateData.couleur = couleur;
 
         if (quantiteStock !== undefined && quantiteStock !== '') {
-          const newStock = Math.max(0, parseInt(String(quantiteStock)) || 0);
+          const newStock = toSafeQty(quantiteStock);
 
           // Déterminer avec précision quelle boutique est modifiée (ne jamais tomber aléatoirement sur une autre boutique)
           let targetPdvId = requestedPdvId && !isNaN(requestedPdvId) ? requestedPdvId : null;
@@ -141,7 +148,7 @@ export async function PUT(
               },
             },
           });
-          const stockAvant = existingSpp?.quantite ?? 0;
+          const stockAvant = existingSpp ? toSafeQty(existingSpp.quantite) : 0;
 
           await tx.stockParPoint.upsert({
             where: {
@@ -180,7 +187,7 @@ export async function PUT(
             where: { varianteId: firstVar.id },
             _sum: { quantite: true },
           });
-          varUpdateData.quantiteStock = sumAgg._sum.quantite ?? newStock;
+          varUpdateData.quantiteStock = toSafeQty(sumAgg._sum.quantite ?? newStock);
 
           if (newStock <= 10) {
             const targetPdv = await tx.pointDeVente.findUnique({
@@ -215,6 +222,9 @@ export async function PUT(
           },
         },
       });
+    }, {
+      maxWait: 20000,
+      timeout: 60000,
     });
 
     if (lowStockAlertPayload) {

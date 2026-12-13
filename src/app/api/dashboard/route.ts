@@ -13,6 +13,7 @@ export async function GET(request: NextRequest) {
       // =========================================================================
       const realVenteFilterBoutique = {
         pointVenteId,
+        statutPaiement: { not: 'SUPPRIMEE' },
         OR: [
           { typeVente: { not: 'COMMANDE_EN_LIGNE' } },
           { typeVente: 'COMMANDE_EN_LIGNE', statutPaiement: 'PAYE' },
@@ -239,6 +240,7 @@ export async function GET(request: NextRequest) {
     // VUE GLOBALE CONSOLIDÉE (Pour l'ADMIN - Toutes les Boutiques)
     // =========================================================================
     const realVenteFilterGlobal = {
+      statutPaiement: { not: 'SUPPRIMEE' },
       OR: [
         { typeVente: { not: 'COMMANDE_EN_LIGNE' } },
         { typeVente: 'COMMANDE_EN_LIGNE', statutPaiement: 'PAYE' },

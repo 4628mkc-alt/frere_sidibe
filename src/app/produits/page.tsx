@@ -121,8 +121,8 @@ export default function ProduitsPage() {
   const [editPrix, setEditPrix] = useState('');
   const [editCout, setEditCout] = useState('');
   const [editBaseStock, setEditBaseStock] = useState(0);
+  const [editStockBase, setEditStockBase] = useState('');
   const [editAjoutStock, setEditAjoutStock] = useState('');
-  const [editStock, setEditStock] = useState('');
   const [editTaille, setEditTaille] = useState('');
   const [editCouleur, setEditCouleur] = useState('');
   const [editPointDeVenteId, setEditPointDeVenteId] = useState('');
@@ -135,6 +135,14 @@ export default function ProduitsPage() {
 
   // Modal View Product Details
   const [selectedProduct, setSelectedProduct] = useState<Produit | null>(null);
+
+  // Nettoie une quantité de stock : ignore NaN/Infini et les valeurs dénormalisées
+  // corrompues (ex: 4.185e-321) qui viennent d'anciennes écritures invalides.
+  const sanitizeQty = (value: number | string | null | undefined): number => {
+    const n = typeof value === 'number' ? value : parseFloat(String(value ?? 0).replace(',', '.'));
+    if (!Number.isFinite(n) || Math.abs(n) < 0.001) return 0;
+    return Math.round(n * 1000) / 1000;
+  };
 
   const fetchProduits = async () => {
     try {
@@ -359,10 +367,10 @@ export default function ProduitsPage() {
   const getProductBoutiqueStock = (product: Produit, pdvId: number | null): number => {
     const mainVar = product.variantes[0];
     if (!mainVar) return 0;
-    if (!pdvId) return mainVar.quantiteStock;
+    if (!pdvId) return sanitizeQty(mainVar.quantiteStock);
     const sp = mainVar.stocksParPoint?.find((s) => s.pointDeVenteId === pdvId);
-    if (sp) return sp.quantite;
-    return product.statsParBoutique?.[pdvId]?.stock ?? 0;
+    if (sp) return sanitizeQty(sp.quantite);
+    return sanitizeQty(product.statsParBoutique?.[pdvId]?.stock ?? 0);
   };
 
   // Ouvrir modal édition
@@ -390,8 +398,8 @@ export default function ProduitsPage() {
     setEditPrix(mainVar ? String(mainVar.prix) : '25000');
     setEditCout(mainVar?.coutAchat ? String(mainVar.coutAchat) : '15000');
     setEditBaseStock(initialStock);
+    setEditStockBase(String(initialStock));
     setEditAjoutStock('');
-    setEditStock(String(initialStock));
     setEditTaille(mainVar?.taille || 'Standard');
     setEditCouleur(mainVar?.couleur || 'Doré / Or');
     setIsEditModalOpen(true);
@@ -408,6 +416,15 @@ export default function ProduitsPage() {
 
     try {
       setUpdating(true);
+      const baseNum =
+        editStockBase.trim() === '' ? 0 : Math.max(0, sanitizeQty(editStockBase));
+      const addNum =
+        editAjoutStock.trim() === '' ? 0 : Math.max(0, sanitizeQty(editAjoutStock));
+      const finalStock =
+        editStockBase.trim() === '' && editAjoutStock.trim() === ''
+          ? editBaseStock
+          : sanitizeQty(baseNum + addNum);
+
       const res = await fetch(`/api/produits/${editingProduct.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
@@ -419,7 +436,7 @@ export default function ProduitsPage() {
           categorieNom: editCategorie,
           prix: editPrix,
           coutAchat: editCout,
-          quantiteStock: editStock,
+          quantiteStock: finalStock,
           taille: editTaille,
           couleur: editCouleur,
           pointDeVenteId: editPointDeVenteId || undefined,
@@ -1481,7 +1498,7 @@ export default function ProduitsPage() {
                         const nextBase = getProductBoutiqueStock(editingProduct, Number(nextPdvId));
                         setEditBaseStock(nextBase);
                         setEditAjoutStock('');
-                        setEditStock(String(nextBase));
+                        setEditStockBase(String(nextBase));
                       }
                     }}
                     className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-amber-500/40 text-white text-xs font-semibold focus:outline-none focus:border-amber-400"
@@ -1550,74 +1567,82 @@ export default function ProduitsPage() {
                 </div>
               </div>
 
-              {/* Ajout de stock ou modification directe du total */}
+              {/* Modification directe du stock de la boutique */}
               <div className="p-3 rounded-xl bg-slate-950/80 border border-slate-800 space-y-2">
-                <div className="grid grid-cols-3 gap-2 items-end">
-                  <div>
-                    <label className="text-[11px] text-slate-400 block mb-1">Stock Existant</label>
-                    <div className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-xs text-slate-300 font-bold">
-                      {editBaseStock}
-                    </div>
-                  </div>
-                  <div>
-                    <label className="text-[11px] text-purple-400 font-semibold block mb-1">
-                      Ajouter au Stock (+)
-                    </label>
-                    <input
-                      type="number"
-                      min="0"
-                      placeholder="Ex: 5"
-                      value={editAjoutStock}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        setEditAjoutStock(val);
-                        const addNum = val.trim() === '' ? 0 : Math.max(0, parseInt(val, 10) || 0);
-                        setEditStock(String(editBaseStock + addNum));
-                      }}
-                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-purple-500/40 text-xs text-purple-300 font-bold focus:outline-none focus:border-purple-400"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-[11px] text-emerald-400 font-semibold block mb-1">
-                      Nouveau Stock Total
-                    </label>
-                    <input
-                      type="number"
-                      min="0"
-                      value={editStock}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        setEditStock(val);
-                        const totalNum = val.trim() === '' ? editBaseStock : Math.max(0, parseInt(val, 10) || 0);
-                        const diff = totalNum - editBaseStock;
-                        setEditAjoutStock(diff > 0 ? String(diff) : '');
-                      }}
-                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-emerald-500/40 text-xs text-emerald-400 font-bold focus:outline-none focus:border-emerald-400"
-                    />
-                  </div>
-                </div>
                 {(() => {
-                  const parsedNewStock =
-                    editStock.trim() === '' ? editBaseStock : Math.max(0, parseInt(editStock, 10) || 0);
-                  const diff = parsedNewStock - editBaseStock;
-                  if (diff > 0) {
-                    return (
-                      <p className="text-[11px] text-purple-300 font-semibold">
-                        Calcul : {editBaseStock} (existant) + <span className="text-purple-400 font-black">{diff} (Qté Ajoutée)</span> = <span className="text-emerald-400 font-black">{parsedNewStock} au total</span>
-                      </p>
-                    );
-                  }
-                  if (diff < 0) {
-                    return (
-                      <p className="text-[11px] text-amber-300 font-semibold">
-                        Ajustement du stock : {editBaseStock} → {parsedNewStock} ({diff})
-                      </p>
-                    );
-                  }
+                  const baseNum =
+                    editStockBase.trim() === '' ? 0 : Math.max(0, sanitizeQty(editStockBase));
+                  const addNum =
+                    editAjoutStock.trim() === '' ? 0 : Math.max(0, sanitizeQty(editAjoutStock));
+                  const finalStock =
+                    editStockBase.trim() === '' && editAjoutStock.trim() === ''
+                      ? editBaseStock
+                      : sanitizeQty(baseNum + addNum);
+                  const diff = sanitizeQty(finalStock - editBaseStock);
+
                   return (
-                    <p className="text-[11px] text-slate-500">
-                      Saisissez une quantité dans &laquo; Ajouter au Stock (+) &raquo; pour l&apos;additionner au stock existant ({editBaseStock}).
-                    </p>
+                    <>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-end">
+                        <div>
+                          <label className="text-[11px] text-amber-300 font-semibold block mb-1">
+                            Stock Actuel (modifiable)
+                          </label>
+                          <input
+                            type="number"
+                            step="any"
+                            min="0"
+                            placeholder="Ex: 19.4"
+                            value={editStockBase}
+                            onChange={(e) => setEditStockBase(e.target.value)}
+                            className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-amber-500/40 text-xs text-amber-300 font-bold focus:outline-none focus:border-amber-400"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[11px] text-purple-400 font-semibold block mb-1">
+                            Ajouter au Stock (+)
+                          </label>
+                          <input
+                            type="number"
+                            step="any"
+                            min="0"
+                            placeholder="Ex: 5"
+                            value={editAjoutStock}
+                            onChange={(e) => setEditAjoutStock(e.target.value)}
+                            className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-purple-500/40 text-xs text-purple-300 font-bold focus:outline-none focus:border-purple-400"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[11px] text-emerald-400 font-semibold block mb-1">
+                            Nouveau Stock Total
+                          </label>
+                          <div className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-emerald-500/40 text-xs text-emerald-400 font-black">
+                            {finalStock}
+                          </div>
+                        </div>
+                      </div>
+
+                      {addNum > 0 ? (
+                        <p className="text-[11px] text-purple-300 font-semibold">
+                          Calcul : <span className="text-amber-300 font-black">{baseNum}</span> (stock actuel) +{' '}
+                          <span className="text-purple-400 font-black">{addNum}</span> (ajout) ={' '}
+                          <span className="text-emerald-400 font-black">{finalStock} au total</span>
+                        </p>
+                      ) : diff > 0 ? (
+                        <p className="text-[11px] text-emerald-300 font-semibold">
+                          Stock corrigé : {editBaseStock} → <span className="font-black">{finalStock}</span> (+{diff})
+                        </p>
+                      ) : diff < 0 ? (
+                        <p className="text-[11px] text-amber-300 font-semibold">
+                          Ajustement du stock : {editBaseStock} →{' '}
+                          <span className="font-black">{finalStock}</span> ({diff})
+                        </p>
+                      ) : (
+                        <p className="text-[11px] text-slate-500">
+                          Modifiez directement le champ &laquo; Stock Actuel &raquo; pour corriger la quantité de
+                          cette boutique, ou utilisez &laquo; Ajouter au Stock &raquo; pour une entrée supplémentaire.
+                        </p>
+                      )}
+                    </>
                   );
                 })()}
               </div>

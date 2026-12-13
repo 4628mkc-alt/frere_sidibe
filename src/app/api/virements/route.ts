@@ -24,6 +24,7 @@ export async function GET(req: NextRequest) {
     const ventes = await prisma.vente.findMany({
       where: {
         ...(pvId ? { pointVenteId: pvId } : {}),
+        statutPaiement: { not: 'SUPPRIMEE' },
       },
       select: {
         id: true,
@@ -214,7 +215,7 @@ export async function POST(req: NextRequest) {
     // Calcul rapide des ventes, dépenses et précédents virements de cette boutique
     const [ventesAgg, depensesAgg, prevVirementsAgg] = await Promise.all([
       prisma.vente.aggregate({
-        where: { pointVenteId: pdvId, modePaiement: 'ESPECES' },
+        where: { pointVenteId: pdvId, modePaiement: 'ESPECES', statutPaiement: { not: 'SUPPRIMEE' } },
         _sum: { montantPaye: true },
       }),
       prisma.depense.aggregate({

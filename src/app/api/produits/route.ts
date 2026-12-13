@@ -50,6 +50,7 @@ export async function GET(request: NextRequest) {
             vente: {
               select: {
                 pointVenteId: true,
+                statutPaiement: true,
               },
             },
           },
@@ -71,7 +72,16 @@ export async function GET(request: NextRequest) {
 
     // Calcul précis des quantités par boutique (stock réel, ventes, mouvements)
     const enrichedProduits = produits.map((p) => {
-      const totalVendu = p.venteLignes.reduce((sum, vl) => sum + vl.quantite, 0);
+      // Une vente annulée ou mise à la corbeille a déjà restitué son stock :
+      // elle ne doit donc jamais entrer dans les quantités vendues / arrivées.
+      const venteLignesValides = p.venteLignes.filter(
+        (vl) =>
+          vl.vente &&
+          vl.vente.statutPaiement !== 'ANNULEE' &&
+          vl.vente.statutPaiement !== 'SUPPRIMEE'
+      );
+
+      const totalVendu = venteLignesValides.reduce((sum, vl) => sum + vl.quantite, 0);
       const totalStockFromPoints = p.variantes.reduce((sum, v) => {
         if (v.stocksParPoint && v.stocksParPoint.length > 0) {
           return sum + v.stocksParPoint.reduce((s, sp) => s + sp.quantite, 0);
@@ -138,7 +148,7 @@ export async function GET(request: NextRequest) {
 
         totalQteAjoutee += qteAjouteeBoutique;
 
-        const venduBoutique = p.venteLignes
+        const venduBoutique = venteLignesValides
           .filter((vl) => vl.vente?.pointVenteId === pdv.id)
           .reduce((sum, vl) => sum + vl.quantite, 0);
 
@@ -204,7 +214,11 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'Le nom du produit est requis' }, { status: 400 });
     }
 
-    const parsedStock = Math.max(0, parseInt(String(quantiteStock ?? 0)) || 0);
+    const parsedStockRaw = parseFloat(String(quantiteStock ?? 0).replace(',', '.'));
+    const parsedStock =
+      Number.isFinite(parsedStockRaw) && Math.abs(parsedStockRaw) >= 0.001
+        ? Math.round(Math.max(0, parsedStockRaw) * 1000) / 1000
+        : 0;
     const uniqueSuffix = `${Date.now().toString().slice(-6)}-${Math.floor(Math.random() * 90 + 10)}`;
     const newRef = ref?.trim() || `PRD-${uniqueSuffix}`;
 
@@ -270,6 +284,9 @@ export async function POST(request: NextRequest) {
       }
 
       return created;
+    }, {
+      maxWait: 20000,
+      timeout: 60000,
     });
 
     return NextResponse.json({ success: true, produit });

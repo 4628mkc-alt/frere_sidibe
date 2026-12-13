@@ -19,6 +19,7 @@ import {
   Trash2,
   Ban,
   AlertTriangle,
+  RotateCcw,
 } from 'lucide-react';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import AnimatedModal from '@/components/AnimatedModal';
@@ -102,6 +103,8 @@ export default function VentesPage() {
   const [deleting, setDeleting] = useState(false);
   const [venteToCancel, setVenteToCancel] = useState<Vente | null>(null);
   const [cancelling, setCancelling] = useState(false);
+  const [venteToRestore, setVenteToRestore] = useState<Vente | null>(null);
+  const [restoring, setRestoring] = useState(false);
 
   const canDeleteInvoice = isAdmin || isGerant;
   const canCancelSale = isAdmin || isGerant;
@@ -161,6 +164,38 @@ export default function VentesPage() {
       showError("Erreur réseau lors de l'annulation de la vente.", 'Erreur réseau');
     } finally {
       setCancelling(false);
+    }
+  };
+
+  const handleConfirmRestore = async () => {
+    if (!venteToRestore) return;
+    try {
+      setRestoring(true);
+      const res = await fetch('/api/ventes', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: venteToRestore.id, action: 'RESTAURER' }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        showSuccess(data.message || 'Facture restaurée.', 'Facture restaurée');
+        if (statutFilter === 'SUPPRIMEE') {
+          setVentes((prev) => prev.filter((v) => v.id !== venteToRestore.id));
+        } else {
+          await fetchVentes();
+        }
+        if (selectedVente?.id === venteToRestore.id) {
+          setSelectedVente(null);
+        }
+        setVenteToRestore(null);
+      } else {
+        showError(data.error || 'Erreur lors de la restauration de la facture.', 'Erreur');
+      }
+    } catch (err) {
+      console.error('Erreur restauration vente:', err);
+      showError('Erreur réseau lors de la restauration de la facture.', 'Erreur réseau');
+    } finally {
+      setRestoring(false);
     }
   };
 
@@ -380,6 +415,7 @@ export default function VentesPage() {
             { id: 'PARTIEL', label: 'Acomptes' },
             { id: 'IMPAYE', label: 'À Crédit' },
             { id: 'ANNULEE', label: 'Annulées' },
+            { id: 'SUPPRIMEE', label: 'Supprimées' },
           ].map((s) => (
             <button
               key={s.id}
@@ -451,7 +487,9 @@ export default function VentesPage() {
                     <td className="px-6 py-4">
                       <span
                         className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold ${
-                          v.statutPaiement === 'ANNULEE'
+                          v.statutPaiement === 'SUPPRIMEE'
+                            ? 'bg-rose-500/15 text-rose-400 border border-rose-500/30'
+                            : v.statutPaiement === 'ANNULEE'
                             ? 'bg-slate-500/20 text-slate-300 border border-slate-500/30'
                             : v.statutPaiement === 'PAYE'
                             ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
@@ -460,7 +498,9 @@ export default function VentesPage() {
                             : 'bg-rose-500/15 text-rose-400 border border-rose-500/30'
                         }`}
                       >
-                        {v.statutPaiement === 'ANNULEE'
+                        {v.statutPaiement === 'SUPPRIMEE'
+                          ? 'Supprimée'
+                          : v.statutPaiement === 'ANNULEE'
                           ? 'Annulée'
                           : v.statutPaiement === 'PAYE'
                           ? 'Payé'
@@ -479,24 +519,39 @@ export default function VentesPage() {
                           <Eye className="w-3.5 h-3.5" />
                           <span>Voir</span>
                         </button>
-                        {canCancelSale && v.statutPaiement !== 'ANNULEE' && (
-                        <button
-                          onClick={() => setVenteToCancel(v)}
-                          className="p-2 rounded-xl bg-orange-500/10 border border-orange-500/30 text-orange-400 hover:bg-orange-500/20 transition-colors"
-                          title="Annuler cette vente (stock restauré)"
-                        >
-                          <Ban className="w-4 h-4" />
-                        </button>
-                      )}
-                      {canDeleteInvoice && (
-                        <button
-                          onClick={() => setVenteToDelete(v)}
-                          className="p-2 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-400 hover:bg-rose-500/20 transition-colors"
-                          title="Supprimer cette facture"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      )}
+                        {v.statutPaiement === 'SUPPRIMEE' ? (
+                          canDeleteInvoice && (
+                            <button
+                              onClick={() => setVenteToRestore(v)}
+                              className="p-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/20 transition-colors inline-flex items-center gap-1.5 text-xs font-bold"
+                              title="Restaurer cette facture"
+                            >
+                              <RotateCcw className="w-3.5 h-3.5" />
+                              <span>Restaurer</span>
+                            </button>
+                          )
+                        ) : (
+                          <>
+                            {canCancelSale && v.statutPaiement !== 'ANNULEE' && (
+                              <button
+                                onClick={() => setVenteToCancel(v)}
+                                className="p-2 rounded-xl bg-orange-500/10 border border-orange-500/30 text-orange-400 hover:bg-orange-500/20 transition-colors"
+                                title="Annuler cette vente (stock restauré)"
+                              >
+                                <Ban className="w-4 h-4" />
+                              </button>
+                            )}
+                            {canDeleteInvoice && (
+                              <button
+                                onClick={() => setVenteToDelete(v)}
+                                className="p-2 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-400 hover:bg-rose-500/20 transition-colors"
+                                title="Mettre cette facture à la corbeille"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            )}
+                          </>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -539,9 +594,21 @@ export default function VentesPage() {
               </div>
               <div className="text-right">
                 <span className={`text-xs px-2.5 py-1 rounded font-black uppercase ${
-                  (selectedVente?.montantRestant || 0) <= 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
+                  selectedVente?.statutPaiement === 'SUPPRIMEE'
+                    ? 'bg-rose-100 text-rose-800'
+                    : selectedVente?.statutPaiement === 'ANNULEE'
+                    ? 'bg-slate-200 text-slate-700'
+                    : (selectedVente?.montantRestant || 0) <= 0
+                    ? 'bg-emerald-100 text-emerald-800'
+                    : 'bg-amber-100 text-amber-800'
                 }`}>
-                  {(selectedVente?.montantRestant || 0) <= 0 ? 'FACTURE PAYÉE' : 'AVOIR / CRÉDIT'}
+                  {selectedVente?.statutPaiement === 'SUPPRIMEE'
+                    ? 'FACTURE SUPPRIMÉE'
+                    : selectedVente?.statutPaiement === 'ANNULEE'
+                    ? 'FACTURE ANNULÉE'
+                    : (selectedVente?.montantRestant || 0) <= 0
+                    ? 'FACTURE PAYÉE'
+                    : 'AVOIR / CRÉDIT'}
                 </span>
                 <p className="text-xs font-bold text-slate-900 mt-1">{selectedVente?.reference}</p>
                 <p className="text-[11px] text-slate-500">{formatDate(selectedVente?.dateVente)}</p>
@@ -669,25 +736,40 @@ export default function VentesPage() {
               Imprimer
             </button>
 
-            {canCancelSale && selectedVente && selectedVente.statutPaiement !== 'ANNULEE' && (
-              <button
-                onClick={() => setVenteToCancel(selectedVente)}
-                className="flex-1 py-2.5 px-4 rounded-xl bg-orange-500/10 hover:bg-orange-500/20 text-orange-400 border border-orange-500/30 text-sm font-bold flex items-center justify-center gap-2 transition-all"
-                title="Annuler cette vente"
-              >
-                <Ban className="w-4 h-4" />
-                <span>Annuler la vente</span>
-              </button>
-            )}
-            {canDeleteInvoice && selectedVente && (
-              <button
-                onClick={() => setVenteToDelete(selectedVente)}
-                className="flex-1 py-2.5 px-4 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 text-sm font-bold flex items-center justify-center gap-2 transition-all"
-                title="Supprimer définitivement cette facture"
-              >
-                <Trash2 className="w-4 h-4" />
-                <span>Supprimer</span>
-              </button>
+            {selectedVente?.statutPaiement === 'SUPPRIMEE' ? (
+              canDeleteInvoice && (
+                <button
+                  onClick={() => setVenteToRestore(selectedVente)}
+                  className="flex-1 py-2.5 px-4 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-sm font-bold flex items-center justify-center gap-2 transition-all"
+                  title="Restaurer cette facture"
+                >
+                  <RotateCcw className="w-4 h-4" />
+                  <span>Restaurer la facture</span>
+                </button>
+              )
+            ) : (
+              <>
+                {canCancelSale && selectedVente && selectedVente.statutPaiement !== 'ANNULEE' && (
+                  <button
+                    onClick={() => setVenteToCancel(selectedVente)}
+                    className="flex-1 py-2.5 px-4 rounded-xl bg-orange-500/10 hover:bg-orange-500/20 text-orange-400 border border-orange-500/30 text-sm font-bold flex items-center justify-center gap-2 transition-all"
+                    title="Annuler cette vente"
+                  >
+                    <Ban className="w-4 h-4" />
+                    <span>Annuler la vente</span>
+                  </button>
+                )}
+                {canDeleteInvoice && selectedVente && (
+                  <button
+                    onClick={() => setVenteToDelete(selectedVente)}
+                    className="flex-1 py-2.5 px-4 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 text-sm font-bold flex items-center justify-center gap-2 transition-all"
+                    title="Mettre cette facture à la corbeille"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                    <span>Supprimer</span>
+                  </button>
+                )}
+              </>
             )}
 
             <button
@@ -747,16 +829,16 @@ export default function VentesPage() {
       <AnimatedModal
         isOpen={Boolean(venteToDelete)}
         onClose={() => !deleting && setVenteToDelete(null)}
-        title="Supprimer la Facture"
-        subtitle={`Confirmation d'annulation définitive`}
+        title="Mettre la Facture à la Corbeille"
+        subtitle="La facture pourra être restaurée depuis l'onglet Supprimées"
       >
         <div className="space-y-4">
           <div className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/30 flex items-start gap-3 text-rose-300 text-sm">
             <AlertTriangle className="w-5 h-5 text-rose-400 flex-shrink-0 mt-0.5" />
             <div>
-              <p className="font-bold text-white">Attention : Action irréversible</p>
+              <p className="font-bold text-white">Mise à la corbeille</p>
               <p className="text-xs text-rose-200/90 mt-1">
-                Êtes-vous sûr de vouloir supprimer définitivement la facture{' '}
+                Êtes-vous sûr de vouloir mettre à la corbeille la facture{' '}
                 <strong className="text-white font-mono">{venteToDelete?.reference}</strong> ?
               </p>
               <ul className="text-xs text-slate-300 list-disc list-inside mt-2 space-y-1">
@@ -764,6 +846,7 @@ export default function VentesPage() {
                 <li>Client : <strong>{venteToDelete?.nomClient || venteToDelete?.client?.nom || 'Client Comptant'}</strong></li>
                 <li>Les articles de cette vente seront automatiquement réintégrés dans le stock de la boutique.</li>
                 <li>Si ce client avait une créance sur cette vente, elle sera également déduite de son solde dette.</li>
+                <li className="text-emerald-300">La facture restera visible dans l&apos;onglet <strong>« Supprimées »</strong> et pourra être restaurée à tout moment.</li>
               </ul>
             </div>
           </div>
@@ -784,7 +867,55 @@ export default function VentesPage() {
               className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-black shadow-lg shadow-rose-600/30 flex items-center gap-2 transition-all disabled:opacity-50"
             >
               <Trash2 className="w-4 h-4" />
-              {deleting ? 'Suppression en cours...' : 'Oui, supprimer la facture'}
+              {deleting ? 'Mise à la corbeille...' : 'Oui, mettre à la corbeille'}
+            </button>
+          </div>
+        </div>
+      </AnimatedModal>
+
+      {/* MODAL CONFIRMATION RESTAURATION FACTURE */}
+      <AnimatedModal
+        isOpen={Boolean(venteToRestore)}
+        onClose={() => !restoring && setVenteToRestore(null)}
+        title="Restaurer la Facture"
+        subtitle="La facture sera retirée de la corbeille"
+      >
+        <div className="space-y-4">
+          <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-start gap-3 text-emerald-200 text-sm">
+            <RotateCcw className="w-5 h-5 text-emerald-400 flex-shrink-0 mt-0.5" />
+            <div>
+              <p className="font-bold text-white">Restaurer cette facture</p>
+              <p className="text-xs text-emerald-100/90 mt-1">
+                Voulez-vous restaurer la facture{' '}
+                <strong className="text-white font-mono">{venteToRestore?.reference}</strong> ?
+              </p>
+              <ul className="text-xs text-slate-300 list-disc list-inside mt-2 space-y-1">
+                <li>Montant : <strong>{formatCurrency(venteToRestore?.total || 0)}</strong></li>
+                <li>Client : <strong>{venteToRestore?.nomClient || venteToRestore?.client?.nom || 'Client Comptant'}</strong></li>
+                <li>Les articles vendus seront de nouveau déduits du stock de la boutique.</li>
+                <li>La créance éventuelle du client sera de nouveau enregistrée.</li>
+                <li>La facture réapparaîtra dans l&apos;historique normal.</li>
+              </ul>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-800">
+            <button
+              type="button"
+              disabled={restoring}
+              onClick={() => setVenteToRestore(null)}
+              className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition-colors disabled:opacity-50"
+            >
+              Annuler
+            </button>
+            <button
+              type="button"
+              disabled={restoring}
+              onClick={handleConfirmRestore}
+              className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black shadow-lg shadow-emerald-600/30 flex items-center gap-2 transition-all disabled:opacity-50"
+            >
+              <RotateCcw className="w-4 h-4" />
+              {restoring ? 'Restauration en cours...' : 'Oui, restaurer la facture'}
             </button>
           </div>
         </div>

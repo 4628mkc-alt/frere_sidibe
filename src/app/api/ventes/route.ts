@@ -1,6 +1,41 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 
+// Marqueur stocké dans les notes d'une vente mise à la corbeille.
+// Il permet de restaurer exactement l'état précédent (statut, stock, dette).
+const SOFT_DELETE_MARKER = '[CORBEILLE]';
+
+type SoftDeleteMeta = {
+  previousStatus?: string;
+  stockRestored?: boolean;
+  debtRemoved?: number;
+  previousMontantRestant?: number;
+};
+
+function parseSoftDeleteMeta(notes?: string | null): SoftDeleteMeta | null {
+  if (!notes) return null;
+  const index = notes.lastIndexOf(SOFT_DELETE_MARKER);
+  if (index < 0) return null;
+  const raw = notes.slice(index + SOFT_DELETE_MARKER.length).split('\n')[0];
+  try {
+    return JSON.parse(raw) as SoftDeleteMeta;
+  } catch {
+    return null;
+  }
+}
+
+function stripSoftDeleteMeta(notes?: string | null): string {
+  if (!notes) return '';
+  const index = notes.lastIndexOf(SOFT_DELETE_MARKER);
+  if (index < 0) return notes;
+  return notes.slice(0, index).trimEnd();
+}
+
+function deriveVenteStatus(montantPaye: number, montantRestant: number): string {
+  if (montantRestant <= 0) return 'PAYE';
+  return montantPaye > 0 ? 'PARTIEL' : 'IMPAYE';
+}
+
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
@@ -25,8 +60,13 @@ export async function GET(request: NextRequest) {
       ];
     }
 
-    if (statut) {
+    if (statut === 'SUPPRIMEE') {
+      whereClause.statutPaiement = 'SUPPRIMEE';
+    } else if (statut) {
       whereClause.statutPaiement = statut;
+    } else {
+      // Par défaut, les factures mises à la corbeille ne sont pas affichées.
+      whereClause.statutPaiement = { not: 'SUPPRIMEE' };
     }
 
     const ventes = await prisma.vente.findMany({
@@ -62,7 +102,7 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'ID de la vente requis' }, { status: 400 });
     }
 
-    if (action !== 'ANNULER') {
+    if (!['ANNULER', 'RESTAURER'].includes(action)) {
       return NextResponse.json({ success: false, error: 'Action invalide' }, { status: 400 });
     }
 
@@ -82,8 +122,131 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'Vente introuvable' }, { status: 404 });
     }
 
+    if (action === 'RESTAURER') {
+      if (vente.statutPaiement !== 'SUPPRIMEE') {
+        return NextResponse.json(
+          { success: false, error: "Cette facture n'est pas dans la corbeille" },
+          { status: 400 }
+        );
+      }
+
+      const meta = parseSoftDeleteMeta(vente.notes);
+      const previousStatus =
+        meta?.previousStatus && ['PAYE', 'PARTIEL', 'IMPAYE', 'ANNULEE'].includes(meta.previousStatus)
+          ? meta.previousStatus
+          : deriveVenteStatus(vente.montantPaye, vente.montantRestant);
+      const stockWasRestored = meta?.stockRestored === true;
+      const debtRemoved = Math.max(0, Number(meta?.debtRemoved) || 0);
+      const restoredMontantRestant = Math.max(
+        0,
+        Number(meta?.previousMontantRestant ?? vente.montantRestant) || 0
+      );
+      // Une facture déjà annulée avait déjà rendu son stock : à la restauration
+      // on la remet simplement en "Annulée" sans re-toucher au stock ni à la dette.
+      const shouldAdjustStock = stockWasRestored && previousStatus !== 'ANNULEE';
+      const shouldAdjustDebt = previousStatus !== 'ANNULEE' && debtRemoved > 0;
+
+      await prisma.$transaction(async (tx) => {
+        // 1. Re-déduire le stock qui avait été restitué à la suppression
+        if (shouldAdjustStock) {
+          for (const ligne of vente.lignes) {
+            if (!ligne.varianteId || !(ligne.quantite > 0) || !ligne.variante?.produit?.actif) continue;
+
+            const stockPoint = await tx.stockParPoint.findUnique({
+              where: {
+                varianteId_pointDeVenteId: {
+                  varianteId: ligne.varianteId,
+                  pointDeVenteId: vente.pointVenteId,
+                },
+              },
+            });
+
+            if (stockPoint) {
+              await tx.stockParPoint.update({
+                where: { id: stockPoint.id },
+                data: { quantite: Math.max(0, stockPoint.quantite - ligne.quantite) },
+              });
+            }
+
+            const variante = await tx.produitVariante.findUnique({
+              where: { id: ligne.varianteId },
+              select: { quantiteStock: true },
+            });
+            if (variante) {
+              await tx.produitVariante.update({
+                where: { id: ligne.varianteId },
+                data: { quantiteStock: Math.max(0, variante.quantiteStock - ligne.quantite) },
+              });
+            }
+
+            const stockAvant = stockPoint?.quantite ?? 0;
+            await tx.stockMouvement.create({
+              data: {
+                varianteId: ligne.varianteId,
+                pointDeVenteId: vente.pointVenteId,
+                typeMouvement: 'VENTE',
+                quantite: -ligne.quantite,
+                stockAvant,
+                stockApres: Math.max(0, stockAvant - ligne.quantite),
+                motif: `Restauration facture ${vente.reference}`,
+                referenceDoc: vente.reference,
+              },
+            });
+          }
+        }
+
+        // 2. Ré-appliquer la dette client retirée lors de la suppression
+        if (vente.clientId && shouldAdjustDebt) {
+          await tx.client.update({
+            where: { id: vente.clientId },
+            data: { soldeDette: { increment: debtRemoved } },
+          });
+        }
+
+        // 3. Restaurer le statut des factures
+        const factureIds = vente.factures.map((f) => f.id);
+        if (factureIds.length > 0) {
+          const factureStatut =
+            previousStatus === 'ANNULEE'
+              ? 'ANNULEE'
+              : restoredMontantRestant <= 0
+              ? 'PAYEE'
+              : 'IMPAYEE';
+          await tx.facture.updateMany({
+            where: { id: { in: factureIds } },
+            data: { statut: factureStatut },
+          });
+        }
+
+        // 4. Restaurer la vente et retirer le marqueur de corbeille
+        await tx.vente.update({
+          where: { id },
+          data: {
+            statutPaiement: previousStatus,
+            montantRestant: restoredMontantRestant,
+            notes: stripSoftDeleteMeta(vente.notes) || null,
+          },
+        });
+      }, {
+        maxWait: 20000,
+        timeout: 45000,
+      });
+
+      return NextResponse.json({
+        success: true,
+        message: `La facture ${vente.reference} a été restaurée.`,
+      });
+    }
+
     if (vente.statutPaiement === 'ANNULEE') {
       return NextResponse.json({ success: false, error: 'Cette vente est déjà annulée' }, { status: 400 });
+    }
+
+    if (vente.statutPaiement === 'SUPPRIMEE') {
+      return NextResponse.json(
+        { success: false, error: "Cette facture est dans la corbeille. Restaurez-la avant de l'annuler." },
+        { status: 400 }
+      );
     }
 
     await prisma.$transaction(async (tx) => {
@@ -221,79 +384,105 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'Facture / vente introuvable' }, { status: 404 });
     }
 
+    if (vente.statutPaiement === 'SUPPRIMEE') {
+      return NextResponse.json(
+        { success: false, error: 'Cette facture est déjà dans la corbeille' },
+        { status: 400 }
+      );
+    }
+
+    const previousStatus = vente.statutPaiement;
+    // Une vente déjà annulée a déjà restitué son stock et sa dette : on ne les touche pas une 2e fois.
+    const alreadyCancelled = previousStatus === 'ANNULEE';
+    let stockRestored = false;
+    let debtRemoved = 0;
+
     await prisma.$transaction(async (tx) => {
-      // 1. Restaurer le stock si les variantes existent et sont actives
-      for (const ligne of vente.lignes) {
-        if (ligne.varianteId && ligne.quantite > 0) {
-          // Si la variante et son produit sont encore actifs, on restaure le stock
-          if (ligne.variante?.produit?.actif) {
-            await tx.stockParPoint.updateMany({
+      if (!alreadyCancelled) {
+        // 1. Restaurer le stock si les variantes existent et sont actives
+        for (const ligne of vente.lignes) {
+          if (ligne.varianteId && ligne.quantite > 0 && ligne.variante?.produit?.actif) {
+            const stockPoint = await tx.stockParPoint.findUnique({
               where: {
-                pointDeVenteId: vente.pointVenteId,
-                varianteId: ligne.varianteId,
-              },
-              data: {
-                quantite: { increment: ligne.quantite },
+                varianteId_pointDeVenteId: {
+                  varianteId: ligne.varianteId,
+                  pointDeVenteId: vente.pointVenteId,
+                },
               },
             });
+
+            if (stockPoint) {
+              await tx.stockParPoint.update({
+                where: { id: stockPoint.id },
+                data: { quantite: { increment: ligne.quantite } },
+              });
+            } else {
+              await tx.stockParPoint.create({
+                data: {
+                  varianteId: ligne.varianteId,
+                  pointDeVenteId: vente.pointVenteId,
+                  quantite: ligne.quantite,
+                },
+              });
+            }
 
             await tx.produitVariante.updateMany({
               where: { id: ligne.varianteId },
-              data: {
-                quantiteStock: { increment: ligne.quantite },
-              },
+              data: { quantiteStock: { increment: ligne.quantite } },
             });
           }
         }
-      }
 
-      // 2. Mouvement de stock lié à la référence de la vente
-      await tx.stockMouvement.deleteMany({
-        where: { referenceDoc: vente.reference },
-      });
-
-      // 3. Ajuster la dette du client si un montant restait dû (sans jamais passer en négatif)
-      if (vente.clientId && vente.montantRestant > 0) {
-        const clientActuel = await tx.client.findUnique({
-          where: { id: vente.clientId },
-          select: { soldeDette: true },
+        // 2. Retirer les mouvements de stock liés à la vente
+        await tx.stockMouvement.deleteMany({
+          where: { referenceDoc: vente.reference },
         });
-        const detteActuelle = clientActuel?.soldeDette || 0;
-        if (detteActuelle > 0) {
-          const detteADeduire = Math.min(vente.montantRestant, detteActuelle);
-          await tx.client.update({
+
+        // 3. Ajuster la dette du client si un montant restait dû (sans jamais passer en négatif)
+        if (vente.clientId && vente.montantRestant > 0) {
+          const clientActuel = await tx.client.findUnique({
             where: { id: vente.clientId },
-            data: {
-              soldeDette: { decrement: detteADeduire },
-            },
+            select: { soldeDette: true },
           });
+          const detteActuelle = clientActuel?.soldeDette || 0;
+          if (detteActuelle > 0) {
+            debtRemoved = Math.min(vente.montantRestant, detteActuelle);
+            if (debtRemoved > 0) {
+              await tx.client.update({
+                where: { id: vente.clientId },
+                data: { soldeDette: { decrement: debtRemoved } },
+              });
+            }
+          }
         }
+
+        stockRestored = true;
       }
 
-      // 4. Supprimer les paiements de dette enregistrés pour cette vente
-      await tx.paiementDette.deleteMany({
-        where: { venteId: id },
-      });
-
-      // 5. Supprimer les factures et leurs lignes
+      // 4. Marquer les factures comme supprimées (on conserve la trace)
       const factureIds = vente.factures.map((f) => f.id);
       if (factureIds.length > 0) {
-        await tx.factureLigne.deleteMany({
-          where: { factureId: { in: factureIds } },
-        });
-        await tx.facture.deleteMany({
+        await tx.facture.updateMany({
           where: { id: { in: factureIds } },
+          data: { statut: 'SUPPRIMEE' },
         });
       }
 
-      // 6. Supprimer les lignes de vente
-      await tx.venteLigne.deleteMany({
-        where: { venteId: id },
+      // 5. Mettre la vente à la corbeille (sans la supprimer définitivement)
+      const meta = JSON.stringify({
+        previousStatus,
+        stockRestored,
+        debtRemoved,
+        previousMontantRestant: vente.montantRestant,
       });
-
-      // 7. Supprimer la vente
-      await tx.vente.delete({
+      const baseNotes = vente.notes && vente.notes.trim() ? `${vente.notes.trimEnd()}\n` : '';
+      await tx.vente.update({
         where: { id },
+        data: {
+          statutPaiement: 'SUPPRIMEE',
+          montantRestant: 0,
+          notes: `${baseNotes}${SOFT_DELETE_MARKER}${meta}`,
+        },
       });
     }, {
       maxWait: 20000,
@@ -302,7 +491,7 @@ export async function DELETE(request: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      message: `La facture ${vente.reference} a été définitivement supprimée.`,
+      message: `La facture ${vente.reference} a été mise à la corbeille. Elle peut être restaurée depuis l'onglet « Supprimées ».`,
     });
   } catch (error) {
     console.error('Erreur API Ventes DELETE:', error);

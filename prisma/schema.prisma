@@ -407,8 +407,8 @@ model StockMouvement {
   pointDeVenteId Int      @map("point_de_vente_id")
   typeMouvement  String   @map("type_mouvement") // VENTE, ACHAT, TRANSFERT_ENTRANT, TRANSFERT_SORTANT, AJUSTEMENT
   quantite       Float
-  stockAvant     Int      @default(0) @map("stock_avant")
-  stockApres     Int      @default(0) @map("stock_apres")
+  stockAvant     Float    @default(0) @map("stock_avant")
+  stockApres     Float    @default(0) @map("stock_apres")
   motif          String?
   referenceDoc   String?  @map("reference_doc")
   utilisateurId  Int?     @map("utilisateur_id")

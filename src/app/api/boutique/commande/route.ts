@@ -21,6 +21,8 @@ export async function GET(request: NextRequest) {
 
     if (!all) {
       whereClause.statutPaiement = statut;
+    } else {
+      whereClause.statutPaiement = { not: 'SUPPRIMEE' };
     }
 
     const commandes = await prisma.vente.findMany({

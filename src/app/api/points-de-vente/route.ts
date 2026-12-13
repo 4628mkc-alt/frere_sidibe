@@ -32,7 +32,7 @@ export async function GET() {
     ] = await Promise.all([
       prisma.vente.groupBy({
         by: ['pointVenteId'],
-        where: { dateVente: { gte: trente } },
+        where: { dateVente: { gte: trente }, statutPaiement: { not: 'SUPPRIMEE' } },
         _sum: { total: true, montantPaye: true },
         _count: { _all: true },
       }),
@@ -58,6 +58,7 @@ export async function GET() {
         by: ['pointVenteId'],
         where: {
           modePaiement: 'ESPECES',
+          statutPaiement: { not: 'SUPPRIMEE' },
           OR: [
             { typeVente: { not: 'COMMANDE_EN_LIGNE' } },
             { typeVente: 'COMMANDE_EN_LIGNE', statutPaiement: 'PAYE' },

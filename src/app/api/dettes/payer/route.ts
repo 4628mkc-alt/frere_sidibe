@@ -40,6 +40,7 @@ export async function POST(request: NextRequest) {
         where: {
           clientId: client.id,
           typeVente: { not: 'COMMANDE_EN_LIGNE' },
+          statutPaiement: { not: 'SUPPRIMEE' },
           montantRestant: { gt: 0 },
         },
         orderBy: { dateVente: 'asc' },
