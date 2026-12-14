@@ -13,7 +13,7 @@ export async function GET(request: NextRequest) {
       // =========================================================================
       const realVenteFilterBoutique = {
         pointVenteId,
-        statutPaiement: { not: 'SUPPRIMEE' },
+        statutPaiement: { notIn: ['SUPPRIMEE', 'ANNULEE'] },
         OR: [
           { typeVente: { not: 'COMMANDE_EN_LIGNE' } },
           { typeVente: 'COMMANDE_EN_LIGNE', statutPaiement: 'PAYE' },
@@ -212,6 +212,41 @@ export async function GET(request: NextRequest) {
       const totalVirementsAttenteBoutique = virementsAttenteAgg._sum.soldeReel || 0;
       const tresorerieCaisse = Math.max(0, (ventesAgg._sum.montantPaye || 0) - totalDepensesBoutique - totalVirementsBoutique);
 
+      // Bénéfices (boutique)
+      const lignesVentesBoutique = await prisma.venteLigne.findMany({
+        where: { vente: realVenteFilterBoutique },
+        select: { quantite: true, prixUnitaire: true, coutUnitaire: true },
+      });
+      const beneficeVentes = lignesVentesBoutique.reduce((sum, l) => {
+        const qte = Number(l.quantite) || 0;
+        return sum + ((Number(l.prixUnitaire) || 0) - (Number(l.coutUnitaire) || 0)) * qte;
+      }, 0);
+      const beneficeVentesNet = beneficeVentes - totalDepensesBoutique;
+
+      let beneficeStock = 0;
+      let valeurStockAchat = 0;
+      for (const sp of stockParPointList) {
+        const qte = Number(sp.quantite) || 0;
+        const prix = Number(sp.variante?.prix) || 0;
+        const cout = Number(sp.variante?.coutAchat) || 0;
+        valeurStockAchat += cout * qte;
+        beneficeStock += (prix - cout) * qte;
+      }
+      if (stockParPointList.length === 0 && pointVenteId === 1) {
+        const allVarsForProfit = await prisma.produitVariante.findMany({
+          where: { produit: { actif: true }, quantiteStock: { gt: 0 } },
+          select: { quantiteStock: true, prix: true, coutAchat: true },
+        });
+        beneficeStock = 0;
+        valeurStockAchat = 0;
+        for (const v of allVarsForProfit) {
+          const qte = Number(v.quantiteStock) || 0;
+          beneficeStock += ((Number(v.prix) || 0) - (Number(v.coutAchat) || 0)) * qte;
+          valeurStockAchat += (Number(v.coutAchat) || 0) * qte;
+        }
+      }
+      const beneficeGlobal = beneficeStock + beneficeVentesNet;
+
       return NextResponse.json({
         success: true,
         isFiltered: true,
@@ -230,6 +265,14 @@ export async function GET(request: NextRequest) {
           totalVirementsRecus: totalVirementsRecusBoutique,
           totalVirementsAttente: totalVirementsAttenteBoutique,
         },
+        benefices: {
+          beneficeVentes,
+          beneficeVentesNet,
+          beneficeStock,
+          valeurStockVente: montantTotalStockBoutique,
+          valeurStockAchat,
+          beneficeGlobal,
+        },
         recentVentes,
         lowStockVariantes,
         clientsDebiteurs,
@@ -240,7 +283,7 @@ export async function GET(request: NextRequest) {
     // VUE GLOBALE CONSOLIDÉE (Pour l'ADMIN - Toutes les Boutiques)
     // =========================================================================
     const realVenteFilterGlobal = {
-      statutPaiement: { not: 'SUPPRIMEE' },
+      statutPaiement: { notIn: ['SUPPRIMEE', 'ANNULEE'] },
       OR: [
         { typeVente: { not: 'COMMANDE_EN_LIGNE' } },
         { typeVente: 'COMMANDE_EN_LIGNE', statutPaiement: 'PAYE' },
@@ -477,6 +520,38 @@ export async function GET(request: NextRequest) {
       soldeDette: c.soldeDette,
     }));
 
+    // Bénéfices (global)
+    const lignesVentesGlobal = await prisma.venteLigne.findMany({
+      where: { vente: realVenteFilterGlobal },
+      select: { quantite: true, prixUnitaire: true, coutUnitaire: true },
+    });
+    const beneficeVentes = lignesVentesGlobal.reduce((sum, l) => {
+      const qte = Number(l.quantite) || 0;
+      return sum + ((Number(l.prixUnitaire) || 0) - (Number(l.coutUnitaire) || 0)) * qte;
+    }, 0);
+    const beneficeVentesNet = beneficeVentes - totalDepensesGlobal;
+
+    let beneficeStock = 0;
+    let valeurStockAchat = 0;
+    if (allStocksParPoint.length > 0) {
+      for (const sp of allStocksParPoint) {
+        const qte = Number(sp.quantite) || 0;
+        const prix = Number(sp.variante?.prix) || 0;
+        const cout = Number(sp.variante?.coutAchat) || 0;
+        valeurStockAchat += cout * qte;
+        beneficeStock += (prix - cout) * qte;
+      }
+    } else {
+      for (const v of allVariantes) {
+        const qte = Number(v.quantiteStock) || 0;
+        const prix = Number(v.prix) || 0;
+        const cout = Number(v.coutAchat) || 0;
+        valeurStockAchat += cout * qte;
+        beneficeStock += (prix - cout) * qte;
+      }
+    }
+    const beneficeGlobal = beneficeStock + beneficeVentesNet;
+
     return NextResponse.json({
       success: true,
       isFiltered: false,
@@ -493,6 +568,14 @@ export async function GET(request: NextRequest) {
         totalVirements: totalVirementsGlobal,
         totalVirementsRecus: totalVirementsRecusGlobal,
         totalVirementsAttente: totalVirementsAttenteGlobal,
+      },
+      benefices: {
+        beneficeVentes,
+        beneficeVentesNet,
+        beneficeStock,
+        valeurStockVente: montantTotalStockGlobal,
+        valeurStockAchat,
+        beneficeGlobal,
       },
       recentVentes,
       lowStockVariantes,

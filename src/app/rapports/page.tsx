@@ -74,11 +74,29 @@ interface EvolutionItem {
   depenses: number;
 }
 
+interface Benefices {
+  beneficeVentes: number;
+  beneficeVentesNet?: number;
+  coutVentes: number;
+  beneficeStock: number;
+  valeurStockVente: number;
+  valeurStockAchat: number;
+  beneficeGlobal: number;
+}
+
+interface PointDeVenteOption {
+  id: number;
+  nom: string;
+  ville: string | null;
+}
+
 interface RapportData {
   period: string;
   dateDebut: string;
   dateFin: string;
   kpis: KPIs;
+  benefices?: Benefices;
+  pointsDeVente?: PointDeVenteOption[];
   ventesParMode: VenteParMode[];
   depensesParCategorie: DepenseParCategorie[];
   topProduits: TopProduit[];
@@ -181,13 +199,35 @@ export default function RapportsPage() {
   const [data, setData] = useState<RapportData | null>(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'overview' | 'ventes' | 'depenses' | 'produits' | 'boutiques'>('overview');
+  const [selectedBoutiqueId, setSelectedBoutiqueId] = useState<string>('');
+
+  useEffect(() => {
+    // Initialise le filtre avec la boutique active du contexte
+    if (isVendeur) {
+      const id = user?.pointVenteId ?? activePointVenteId;
+      setSelectedBoutiqueId(id ? String(id) : '');
+    } else if (isAdmin) {
+      setSelectedBoutiqueId(activePointVenteId ? String(activePointVenteId) : '');
+    } else {
+      const id = user?.pointVenteId ?? activePointVenteId;
+      setSelectedBoutiqueId(id ? String(id) : '');
+    }
+  }, [isVendeur, isAdmin, user?.pointVenteId, activePointVenteId]);
 
   const boutiqueId = isVendeur
     ? (user?.pointVenteId ?? activePointVenteId)
-    : (isAdmin ? activePointVenteId : (user?.pointVenteId ?? activePointVenteId));
+    : (selectedBoutiqueId ? parseInt(selectedBoutiqueId, 10) : null);
+
+  const selectedBoutiqueNom = (() => {
+    if (selectedBoutiqueId) {
+      const found = data?.pointsDeVente?.find((p) => String(p.id) === selectedBoutiqueId);
+      if (found) return `${found.nom}${found.ville ? ` (${found.ville})` : ''}`;
+    }
+    return isAdmin ? 'Toutes les boutiques' : (user?.pointVenteNom || activePointVenteNom || 'Ma Boutique');
+  })();
   const boutiqueNom = isVendeur
     ? (user?.pointVenteNom || activePointVenteNom || 'Ma Boutique')
-    : (isAdmin ? (activePointVenteNom || 'Toutes les boutiques') : (user?.pointVenteNom || activePointVenteNom || 'Ma Boutique'));
+    : selectedBoutiqueNom;
 
   const fetchRapport = useCallback(async () => {
     if (isVendeur && !boutiqueId) {
@@ -342,22 +382,46 @@ export default function RapportsPage() {
         </div>
       </div>
 
-      {/* Period Selector */}
-      <div className="flex gap-2 p-1 bg-slate-900/80 rounded-2xl border border-slate-800 w-fit">
-        {(Object.entries(PERIOD_LABELS) as [Period, string][]).map(([key, label]) => (
-          <button
-            key={key}
-            onClick={() => setPeriod(key)}
-            data-ui-tab={period === key ? 'active' : 'idle'}
-            className={`px-4 py-2 rounded-xl text-sm font-bold transition-all duration-200 ${
-              period === key
-                ? 'bg-amber-500 text-black shadow-lg shadow-amber-500/20'
-                : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            {label}
-          </button>
-        ))}
+      {/* Period + Boutique Filters */}
+      <div className="flex flex-col lg:flex-row gap-3 lg:items-center lg:justify-between">
+        <div className="flex gap-2 p-1 bg-slate-900/80 rounded-2xl border border-slate-800 w-fit flex-wrap">
+          {(Object.entries(PERIOD_LABELS) as [Period, string][]).map(([key, label]) => (
+            <button
+              key={key}
+              onClick={() => setPeriod(key)}
+              data-ui-tab={period === key ? 'active' : 'idle'}
+              className={`px-4 py-2 rounded-xl text-sm font-bold transition-all duration-200 ${
+                period === key
+                  ? 'bg-amber-500 text-black shadow-lg shadow-amber-500/20'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-900/80 border border-slate-800">
+            <Building2 className="w-4 h-4 text-amber-400" />
+            {isVendeur ? (
+              <span className="text-sm font-semibold text-slate-200">{boutiqueNom}</span>
+            ) : (
+              <select
+                value={selectedBoutiqueId}
+                onChange={(e) => setSelectedBoutiqueId(e.target.value)}
+                className="bg-transparent text-sm font-semibold text-slate-200 outline-none min-w-[180px]"
+              >
+                <option value="" className="bg-slate-900">Toutes les boutiques</option>
+                {(data?.pointsDeVente || []).map((pv) => (
+                  <option key={pv.id} value={String(pv.id)} className="bg-slate-900">
+                    {pv.nom}{pv.ville ? ` (${pv.ville})` : ''}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+        </div>
       </div>
 
       {/* KPI Cards */}
@@ -381,6 +445,76 @@ export default function RapportsPage() {
             )}
           </motion.div>
         ))}
+      </div>
+
+      {/* Bénéfices */}
+      <div className="glass-card p-5 rounded-2xl border border-slate-800">
+        <div className="flex items-center justify-between gap-3 mb-4 flex-wrap">
+          <div>
+            <h2 className="text-base font-bold text-white flex items-center gap-2">
+              <TrendingUp className="w-4 h-4 text-emerald-400" />
+              Bénéfices
+            </h2>
+            <p className="text-xs text-slate-500 mt-1">
+              Vue séparée du bénéfice vendu, du bénéfice du stock et du gain global estimé.
+            </p>
+          </div>
+          <span className="text-[11px] px-2 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+            {selectedBoutiqueId ? `Boutique filtrée` : 'Toutes les boutiques'}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="rounded-2xl border border-blue-500/20 bg-blue-500/5 p-4">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-blue-300">Bénéfice des produits vendus (reste après dépenses)</p>
+            {loading ? (
+              <div className="h-8 w-2/3 rounded bg-slate-800 animate-pulse mt-2" />
+            ) : (
+              <p className={`text-2xl font-black mt-2 ${(data?.benefices?.beneficeVentesNet ?? 0) >= 0 ? 'text-blue-400' : 'text-rose-400'}`}>
+                {formatCurrency(data?.benefices?.beneficeVentesNet ?? 0)}
+              </p>
+            )}
+            <p className="text-[11px] text-slate-400 mt-2">
+              (CA ventes - coût d'achat des produits vendus) - dépenses de la période.
+            </p>
+            {!loading && (
+              <p className="text-[11px] text-slate-500 mt-1">
+                Bénéfice brut ventes: {formatCurrency(data?.benefices?.beneficeVentes ?? 0)} • Dépenses: {formatCurrency(data?.kpis?.totalDepenses ?? 0)}
+              </p>
+            )}
+          </div>
+
+          <div className="rounded-2xl border border-amber-500/20 bg-amber-500/5 p-4">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-amber-300">Bénéfice des produits en stock</p>
+            {loading ? (
+              <div className="h-8 w-2/3 rounded bg-slate-800 animate-pulse mt-2" />
+            ) : (
+              <p className="text-2xl font-black text-amber-400 mt-2">{formatCurrency(data?.benefices?.beneficeStock ?? 0)}</p>
+            )}
+            <p className="text-[11px] text-slate-400 mt-2">
+              Profit potentiel si le stock actuel est vendu (prix vente - coût achat).
+            </p>
+            {!loading && (
+              <p className="text-[11px] text-slate-500 mt-1">
+                Valeur stock: {formatCurrency(data?.benefices?.valeurStockVente ?? 0)} • Coût: {formatCurrency(data?.benefices?.valeurStockAchat ?? 0)}
+              </p>
+            )}
+          </div>
+
+          <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-4">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-emerald-300">Bénéfice global (à gagner)</p>
+            {loading ? (
+              <div className="h-8 w-2/3 rounded bg-slate-800 animate-pulse mt-2" />
+            ) : (
+              <p className={`text-2xl font-black mt-2 ${(data?.benefices?.beneficeGlobal ?? 0) >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                {formatCurrency(data?.benefices?.beneficeGlobal ?? 0)}
+              </p>
+            )}
+            <p className="text-[11px] text-slate-400 mt-2">
+              Bénéfice produits en stock + bénéfice net des produits vendus (dépenses déjà déduites).
+            </p>
+          </div>
+        </div>
       </div>
 
       {/* Tabs */}

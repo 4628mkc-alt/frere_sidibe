@@ -107,6 +107,14 @@ export default function DashboardPage() {
       telephone?: string;
       soldeDette: number;
     }>;
+    benefices?: {
+      beneficeVentes: number;
+      beneficeVentesNet: number;
+      beneficeStock: number;
+      valeurStockVente: number;
+      valeurStockAchat: number;
+      beneficeGlobal: number;
+    };
     boutiquesBreakdown?: BoutiqueBreakdown[];
   } | null>(null);
 
@@ -406,6 +414,73 @@ export default function DashboardPage() {
             </div>
           </div>
         </motion.div>
+      </div>
+
+      {/* Bénéfices */}
+      <div className="glass-card p-5 rounded-2xl border border-slate-800">
+        <div className="flex items-center justify-between gap-3 mb-4 flex-wrap">
+          <div>
+            <h2 className="text-base font-bold text-white flex items-center gap-2">
+              <TrendingUp className="w-4 h-4 text-emerald-400" />
+              Bénéfices
+            </h2>
+            <p className="text-xs text-slate-500 mt-1">
+              Bénéfice des ventes (après dépenses), bénéfice du stock actuel et gain global estimé.
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="rounded-2xl border border-blue-500/20 bg-blue-500/5 p-4">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-blue-300">Bénéfice des produits vendus (reste après dépenses)</p>
+            {loading ? (
+              <div className="h-8 w-2/3 rounded bg-slate-800 animate-pulse mt-2" />
+            ) : (
+              <p className={`text-2xl font-black mt-2 ${(data?.benefices?.beneficeVentesNet ?? 0) >= 0 ? 'text-blue-400' : 'text-rose-400'}`}>
+                {formatCurrency(data?.benefices?.beneficeVentesNet ?? 0)}
+              </p>
+            )}
+            <p className="text-[11px] text-slate-400 mt-2">
+              (Ventes - coût d'achat) - dépenses.
+            </p>
+            {!loading && (
+              <p className="text-[11px] text-slate-500 mt-1">
+                Brut ventes: {formatCurrency(data?.benefices?.beneficeVentes ?? 0)} • Dépenses: {formatCurrency(data?.stats.totalDepenses ?? 0)}
+              </p>
+            )}
+          </div>
+
+          <div className="rounded-2xl border border-amber-500/20 bg-amber-500/5 p-4">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-amber-300">Bénéfice des produits en stock</p>
+            {loading ? (
+              <div className="h-8 w-2/3 rounded bg-slate-800 animate-pulse mt-2" />
+            ) : (
+              <p className="text-2xl font-black text-amber-400 mt-2">{formatCurrency(data?.benefices?.beneficeStock ?? 0)}</p>
+            )}
+            <p className="text-[11px] text-slate-400 mt-2">
+              Profit potentiel si le stock actuel est vendu.
+            </p>
+            {!loading && (
+              <p className="text-[11px] text-slate-500 mt-1">
+                Valeur stock: {formatCurrency(data?.benefices?.valeurStockVente ?? data?.stats.montantTotalStock ?? 0)} • Coût: {formatCurrency(data?.benefices?.valeurStockAchat ?? 0)}
+              </p>
+            )}
+          </div>
+
+          <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-4">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-emerald-300">Bénéfice global (à gagner)</p>
+            {loading ? (
+              <div className="h-8 w-2/3 rounded bg-slate-800 animate-pulse mt-2" />
+            ) : (
+              <p className={`text-2xl font-black mt-2 ${(data?.benefices?.beneficeGlobal ?? 0) >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                {formatCurrency(data?.benefices?.beneficeGlobal ?? 0)}
+              </p>
+            )}
+            <p className="text-[11px] text-slate-400 mt-2">
+              Bénéfice stock + bénéfice net des produits vendus (dépenses déjà déduites).
+            </p>
+          </div>
+        </div>
       </div>
 
       {/* =========================================================================
