@@ -348,6 +348,7 @@ export default function RapportsPage() {
           <button
             key={key}
             onClick={() => setPeriod(key)}
+            data-ui-tab={period === key ? 'active' : 'idle'}
             className={`px-4 py-2 rounded-xl text-sm font-bold transition-all duration-200 ${
               period === key
                 ? 'bg-amber-500 text-black shadow-lg shadow-amber-500/20'
@@ -388,6 +389,7 @@ export default function RapportsPage() {
           <button
             key={tab.id}
             onClick={() => setActiveTab(tab.id as typeof activeTab)}
+            data-ui-tab={activeTab === tab.id ? 'soft-active' : 'idle'}
             className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold whitespace-nowrap transition-all ${
               activeTab === tab.id
                 ? 'bg-amber-500/20 text-amber-400 border border-amber-500/40'

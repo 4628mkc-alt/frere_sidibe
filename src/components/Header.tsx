@@ -130,7 +130,7 @@ export default function Header({ onMenuClick }: HeaderProps) {
           <motion.button
             whileHover={{ scale: 1.04 }}
             whileTap={{ scale: 0.96 }}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 font-bold text-xs sm:text-sm shadow-lg shadow-amber-500/20 hover:from-amber-400 hover:to-amber-500 transition-all"
+            className="flex items-center gap-2 px-4 py-2 rounded-xl ui-btn-primary font-bold text-xs sm:text-sm transition-all"
           >
             <ShoppingCart className="w-4 h-4" />
             <span className="hidden sm:inline">Nouvelle Vente (POS)</span>

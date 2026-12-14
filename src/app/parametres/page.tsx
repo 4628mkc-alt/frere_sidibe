@@ -33,11 +33,21 @@ import {
   UserCog,
   MapPin,
   ArrowRight,
+  Palette,
+  RotateCcw,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useSettings } from '@/contexts/SettingsContext';
 import { useToast } from '@/contexts/ToastContext';
+import {
+  DEFAULT_UI_THEME_COLORS,
+  getContrastText,
+  hexToRgb,
+  mixHex,
+  normalizeHexColor,
+  UI_COLOR_PRESETS,
+} from '@/lib/themeColors';
 
 // ─── Toggle Switch Component ──────────────────────────────────────────────────
 function ToggleSwitch({
@@ -100,7 +110,7 @@ function SectionHeader({
   return (
     <div className="flex items-center justify-between border-b border-slate-800 pb-4 mb-6">
       <div className="flex items-center gap-3">
-        <div className="p-2.5 rounded-2xl bg-amber-500/20 text-amber-400 border border-amber-500/30">
+        <div className="p-2.5 rounded-2xl ui-accent-badge border">
           <Icon className="w-5 h-5" />
         </div>
         <div>
@@ -109,7 +119,7 @@ function SectionHeader({
         </div>
       </div>
       {badge && (
-        <span className="text-xs font-bold px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">
+        <span className="text-xs font-bold px-3 py-1 rounded-full ui-accent-badge border">
           {badge}
         </span>
       )}
@@ -164,6 +174,13 @@ export default function ParametresPage() {
   const [dureeSessionHeures, setDureeSessionHeures] = useState(8);
   const [savingSecurity, setSavingSecurity] = useState(false);
 
+  // ── Personnalisation des couleurs (admin uniquement)
+  const [tabColor, setTabColor] = useState(DEFAULT_UI_THEME_COLORS.tabColor);
+  const [buttonColor, setButtonColor] = useState(DEFAULT_UI_THEME_COLORS.buttonColor);
+  const [accentColor, setAccentColor] = useState(DEFAULT_UI_THEME_COLORS.accentColor);
+  const [sidebarBgColor, setSidebarBgColor] = useState(DEFAULT_UI_THEME_COLORS.sidebarBgColor);
+  const [savingColors, setSavingColors] = useState(false);
+
   // ── Mot de passe (admin uniquement)
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -191,6 +208,10 @@ export default function ParametresPage() {
     setTvaActive(settings.tvaActive ?? false);
     setTentativesConnexionMax(settings.tentativesConnexionMax ?? 5);
     setDureeSessionHeures(settings.dureeSessionHeures ?? 8);
+    setTabColor(settings.tabColor || DEFAULT_UI_THEME_COLORS.tabColor);
+    setButtonColor(settings.buttonColor || DEFAULT_UI_THEME_COLORS.buttonColor);
+    setAccentColor(settings.accentColor || DEFAULT_UI_THEME_COLORS.accentColor);
+    setSidebarBgColor(settings.sidebarBgColor || '');
   }, [settings]);
 
   // ── Optimise/redimensionne un logo côté client pour éviter les dépassements de taille serveur
@@ -414,6 +435,69 @@ export default function ParametresPage() {
     }
   };
 
+  // ── Handlers personnalisation couleurs
+  const handlePreviewColors = (next: {
+    tabColor?: string;
+    buttonColor?: string;
+    accentColor?: string;
+    sidebarBgColor?: string;
+  }) => {
+    const resolvedTab = next.tabColor !== undefined ? next.tabColor : tabColor;
+    const resolvedBtn = next.buttonColor !== undefined ? next.buttonColor : buttonColor;
+    const resolvedAcc = next.accentColor !== undefined ? next.accentColor : accentColor;
+    const resolvedSidebar = next.sidebarBgColor !== undefined ? next.sidebarBgColor : sidebarBgColor;
+
+    if (next.tabColor !== undefined) setTabColor(next.tabColor);
+    if (next.buttonColor !== undefined) setButtonColor(next.buttonColor);
+    if (next.accentColor !== undefined) setAccentColor(next.accentColor);
+    if (next.sidebarBgColor !== undefined) setSidebarBgColor(next.sidebarBgColor);
+
+    applySettings({
+      tabColor: normalizeHexColor(resolvedTab, DEFAULT_UI_THEME_COLORS.tabColor),
+      buttonColor: normalizeHexColor(resolvedBtn, DEFAULT_UI_THEME_COLORS.buttonColor),
+      accentColor: normalizeHexColor(resolvedAcc, DEFAULT_UI_THEME_COLORS.accentColor),
+      sidebarBgColor: resolvedSidebar,
+    });
+  };
+
+  const handleSaveColors = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      setSavingColors(true);
+      const ok = await updateSettings({
+        tabColor: normalizeHexColor(tabColor, DEFAULT_UI_THEME_COLORS.tabColor),
+        buttonColor: normalizeHexColor(buttonColor, DEFAULT_UI_THEME_COLORS.buttonColor),
+        accentColor: normalizeHexColor(accentColor, DEFAULT_UI_THEME_COLORS.accentColor),
+        sidebarBgColor,
+      });
+      if (ok) {
+        showSuccess("Les couleurs des onglets, boutons et de l'interface ont été enregistrées.", 'Couleurs mises à jour');
+      } else {
+        showError('Erreur lors de la sauvegarde des couleurs.', 'Erreur');
+      }
+    } finally {
+      setSavingColors(false);
+    }
+  };
+
+  const handleResetDefaultColors = async () => {
+    try {
+      setSavingColors(true);
+      setTabColor(DEFAULT_UI_THEME_COLORS.tabColor);
+      setButtonColor(DEFAULT_UI_THEME_COLORS.buttonColor);
+      setAccentColor(DEFAULT_UI_THEME_COLORS.accentColor);
+      setSidebarBgColor(DEFAULT_UI_THEME_COLORS.sidebarBgColor);
+      const ok = await updateSettings({ ...DEFAULT_UI_THEME_COLORS });
+      if (ok) {
+        showSuccess('Les couleurs par défaut (Or Royal) ont été rétablies.', 'Couleurs réinitialisées');
+      } else {
+        showError('Erreur lors de la réinitialisation des couleurs.', 'Erreur');
+      }
+    } finally {
+      setSavingColors(false);
+    }
+  };
+
   // ── Handler sécurité
   const handleSaveSecurity = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -577,6 +661,358 @@ export default function ParametresPage() {
       {isAdmin ? (
         <>
           {/* ════════════════════════════════════════════════════════════════════
+              SECTION 1 BIS : COULEURS DES ONGLETS, BOUTONS & INTERFACE (ADMIN)
+          ═══════════════════════════════════════════════════════════════════ */}
+          <section className="glass-card rounded-3xl p-6 sm:p-8 space-y-6">
+            <SectionHeader
+              icon={Palette}
+              title="Couleurs des Onglets, Boutons & Interface"
+              subtitle="Personnalisez en direct les couleurs des onglets de navigation, boutons principaux et accents pour toute l'application."
+              badge="Admin"
+            />
+
+            <form onSubmit={handleSaveColors} className="space-y-6">
+              {/* Palettes prêtes à l'emploi */}
+              <div>
+                <p className="text-xs font-bold text-slate-300 uppercase tracking-wider mb-3">
+                  Palettes Rapides (1 clic)
+                </p>
+                <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
+                  {UI_COLOR_PRESETS.map((preset) => {
+                    const isSelected =
+                      tabColor.toLowerCase() === preset.colors.tabColor.toLowerCase() &&
+                      buttonColor.toLowerCase() === preset.colors.buttonColor.toLowerCase() &&
+                      accentColor.toLowerCase() === preset.colors.accentColor.toLowerCase() &&
+                      (sidebarBgColor || '') === (preset.colors.sidebarBgColor || '');
+
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        onClick={() => handlePreviewColors(preset.colors)}
+                        title={preset.description}
+                        className={`p-2.5 rounded-2xl border text-left transition-all ${
+                          isSelected
+                            ? 'bg-slate-900 border-white/60 shadow-lg scale-[1.02]'
+                            : 'bg-slate-900/50 border-slate-800 hover:border-slate-600'
+                        }`}
+                      >
+                        <div className="flex items-center gap-1.5 mb-2">
+                          <span
+                            className="w-4 h-4 rounded-full border border-white/20"
+                            style={{ backgroundColor: preset.colors.tabColor }}
+                          />
+                          <span
+                            className="w-4 h-4 rounded-full border border-white/20"
+                            style={{ backgroundColor: preset.colors.buttonColor }}
+                          />
+                          <span
+                            className="w-4 h-4 rounded-full border border-white/20"
+                            style={{
+                              backgroundColor: preset.colors.sidebarBgColor || '#0f172a',
+                            }}
+                          />
+                        </div>
+                        <p className="text-[11px] font-bold text-white leading-tight truncate">
+                          {preset.name}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Sélecteurs détaillés */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {/* 1. Couleur des Onglets */}
+                <div className="p-4 rounded-2xl bg-slate-900/70 border border-slate-800 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm font-bold text-white">Couleur des Onglets</p>
+                      <p className="text-[11px] text-slate-400">
+                        Menu latéral actif, onglets catégories &amp; filtres
+                      </p>
+                    </div>
+                    <input
+                      type="color"
+                      value={normalizeHexColor(tabColor, DEFAULT_UI_THEME_COLORS.tabColor)}
+                      onChange={(e) => handlePreviewColors({ tabColor: e.target.value })}
+                      className="w-10 h-10 rounded-xl border border-slate-700 bg-transparent cursor-pointer"
+                    />
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={tabColor}
+                      onChange={(e) => handlePreviewColors({ tabColor: e.target.value })}
+                      maxLength={7}
+                      placeholder="#f59e0b"
+                      className="w-28 bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs font-mono text-white uppercase focus:outline-none focus:border-slate-500"
+                    />
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      {['#f59e0b', '#3b82f6', '#10b981', '#8b5cf6', '#ef4444', '#06b6d4', '#ec4899'].map(
+                        (swatch) => (
+                          <button
+                            key={swatch}
+                            type="button"
+                            onClick={() => handlePreviewColors({ tabColor: swatch })}
+                            className={`w-5 h-5 rounded-full border transition-transform hover:scale-110 ${
+                              tabColor.toLowerCase() === swatch ? 'border-white ring-2 ring-white/40' : 'border-slate-700'
+                            }`}
+                            style={{ backgroundColor: swatch }}
+                            title={swatch}
+                          />
+                        )
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* 2. Couleur des Boutons */}
+                <div className="p-4 rounded-2xl bg-slate-900/70 border border-slate-800 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm font-bold text-white">Couleur des Boutons</p>
+                      <p className="text-[11px] text-slate-400">
+                        Boutons principaux, actions &amp; enregistrement
+                      </p>
+                    </div>
+                    <input
+                      type="color"
+                      value={normalizeHexColor(buttonColor, DEFAULT_UI_THEME_COLORS.buttonColor)}
+                      onChange={(e) => handlePreviewColors({ buttonColor: e.target.value })}
+                      className="w-10 h-10 rounded-xl border border-slate-700 bg-transparent cursor-pointer"
+                    />
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={buttonColor}
+                      onChange={(e) => handlePreviewColors({ buttonColor: e.target.value })}
+                      maxLength={7}
+                      placeholder="#f59e0b"
+                      className="w-28 bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs font-mono text-white uppercase focus:outline-none focus:border-slate-500"
+                    />
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      {['#f59e0b', '#2563eb', '#059669', '#7c3aed', '#dc2626', '#0891b2', '#db2777'].map(
+                        (swatch) => (
+                          <button
+                            key={swatch}
+                            type="button"
+                            onClick={() => handlePreviewColors({ buttonColor: swatch })}
+                            className={`w-5 h-5 rounded-full border transition-transform hover:scale-110 ${
+                              buttonColor.toLowerCase() === swatch ? 'border-white ring-2 ring-white/40' : 'border-slate-700'
+                            }`}
+                            style={{ backgroundColor: swatch }}
+                            title={swatch}
+                          />
+                        )
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* 3. Couleur d'Accentuation */}
+                <div className="p-4 rounded-2xl bg-slate-900/70 border border-slate-800 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm font-bold text-white">Couleur d&apos;Accentuation</p>
+                      <p className="text-[11px] text-slate-400">
+                        Icônes, badges d&apos;en-tête, bordures &amp; dégradés
+                      </p>
+                    </div>
+                    <input
+                      type="color"
+                      value={normalizeHexColor(accentColor, DEFAULT_UI_THEME_COLORS.accentColor)}
+                      onChange={(e) => handlePreviewColors({ accentColor: e.target.value })}
+                      className="w-10 h-10 rounded-xl border border-slate-700 bg-transparent cursor-pointer"
+                    />
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={accentColor}
+                      onChange={(e) => handlePreviewColors({ accentColor: e.target.value })}
+                      maxLength={7}
+                      placeholder="#d97706"
+                      className="w-28 bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs font-mono text-white uppercase focus:outline-none focus:border-slate-500"
+                    />
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      {['#d97706', '#60a5fa', '#34d399', '#a78bfa', '#f87171', '#22d3ee', '#f472b6'].map(
+                        (swatch) => (
+                          <button
+                            key={swatch}
+                            type="button"
+                            onClick={() => handlePreviewColors({ accentColor: swatch })}
+                            className={`w-5 h-5 rounded-full border transition-transform hover:scale-110 ${
+                              accentColor.toLowerCase() === swatch ? 'border-white ring-2 ring-white/40' : 'border-slate-700'
+                            }`}
+                            style={{ backgroundColor: swatch }}
+                            title={swatch}
+                          />
+                        )
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* 4. Fond de la Barre Latérale */}
+                <div className="p-4 rounded-2xl bg-slate-900/70 border border-slate-800 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm font-bold text-white">Fond du Menu Latéral</p>
+                      <p className="text-[11px] text-slate-400">
+                        Auto (selon Sombre/Clair) ou couleur dédiée
+                      </p>
+                    </div>
+                    <input
+                      type="color"
+                      value={sidebarBgColor || '#020617'}
+                      onChange={(e) => handlePreviewColors({ sidebarBgColor: e.target.value })}
+                      className="w-10 h-10 rounded-xl border border-slate-700 bg-transparent cursor-pointer"
+                    />
+                  </div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <button
+                      type="button"
+                      onClick={() => handlePreviewColors({ sidebarBgColor: '' })}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-all ${
+                        !sidebarBgColor
+                          ? 'bg-slate-800 text-white border-white/50'
+                          : 'bg-slate-950 text-slate-400 border-slate-700 hover:text-white'
+                      }`}
+                    >
+                      Auto
+                    </button>
+                    {[
+                      { label: 'Noir', hex: '#020617' },
+                      { label: 'Bleu Nuit', hex: '#091229' },
+                      { label: 'Émeraude', hex: '#041c15' },
+                      { label: 'Violet', hex: '#140d29' },
+                      { label: 'Bordeaux', hex: '#1f0b10' },
+                    ].map((sb) => (
+                      <button
+                        key={sb.hex}
+                        type="button"
+                        onClick={() => handlePreviewColors({ sidebarBgColor: sb.hex })}
+                        className={`px-2 py-1 rounded-lg text-[11px] font-semibold border flex items-center gap-1.5 transition-all ${
+                          sidebarBgColor.toLowerCase() === sb.hex
+                            ? 'border-white text-white bg-slate-800'
+                            : 'border-slate-700 text-slate-400 bg-slate-950 hover:text-white'
+                        }`}
+                      >
+                        <span
+                          className="w-2.5 h-2.5 rounded-full border border-white/25"
+                          style={{ backgroundColor: sb.hex }}
+                        />
+                        {sb.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Aperçu en direct */}
+              {(() => {
+                const safeTab = normalizeHexColor(tabColor, DEFAULT_UI_THEME_COLORS.tabColor);
+                const safeBtn = normalizeHexColor(buttonColor, DEFAULT_UI_THEME_COLORS.buttonColor);
+                const safeAcc = normalizeHexColor(accentColor, DEFAULT_UI_THEME_COLORS.accentColor);
+                const tabRgb = hexToRgb(safeTab);
+                const accRgb = hexToRgb(safeAcc);
+                const tabText = getContrastText(safeTab);
+                const btnText = getContrastText(safeBtn);
+                const btnDark = mixHex(safeBtn, '#000000', 0.16);
+
+                return (
+                  <div
+                    className="p-4 rounded-2xl border border-slate-800 space-y-3"
+                    style={{ backgroundColor: sidebarBgColor || '#090d16' }}
+                  >
+                    <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                      Aperçu en direct des onglets et boutons
+                    </p>
+                    <div className="flex flex-wrap items-center justify-between gap-4">
+                      {/* Exemple onglet menu + onglets catégories */}
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <div
+                          className="px-3.5 py-2 rounded-xl text-xs font-bold border flex items-center gap-2"
+                          style={{
+                            background: `linear-gradient(90deg, rgba(${tabRgb.r},${tabRgb.g},${tabRgb.b},0.22), rgba(${tabRgb.r},${tabRgb.g},${tabRgb.b},0.05))`,
+                            borderColor: `rgba(${tabRgb.r},${tabRgb.g},${tabRgb.b},0.4)`,
+                            color: '#f8fafc',
+                          }}
+                        >
+                          <span
+                            className="p-1 rounded-md text-[10px] font-black"
+                            style={{ backgroundColor: safeTab, color: tabText }}
+                          >
+                            Menu
+                          </span>
+                          <span>Onglet Actif</span>
+                        </div>
+
+                        <span
+                          className="px-3 py-1.5 rounded-xl text-xs font-bold"
+                          style={{ backgroundColor: safeTab, color: tabText }}
+                        >
+                          Toutes (Catégorie Active)
+                        </span>
+                        <span className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 text-slate-400 border border-slate-800">
+                          Onglet inactif
+                        </span>
+                      </div>
+
+                      {/* Exemple boutons & badge accent */}
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <span
+                          className="px-3 py-1.5 rounded-full text-xs font-bold border"
+                          style={{
+                            backgroundColor: `rgba(${accRgb.r},${accRgb.g},${accRgb.b},0.16)`,
+                            borderColor: `rgba(${accRgb.r},${accRgb.g},${accRgb.b},0.35)`,
+                            color: safeAcc,
+                          }}
+                        >
+                          Badge Accent
+                        </span>
+                        <span
+                          className="px-4 py-2 rounded-xl text-xs font-bold shadow-md"
+                          style={{
+                            background: `linear-gradient(135deg, ${safeBtn}, ${btnDark})`,
+                            color: btnText,
+                          }}
+                        >
+                          + Bouton Principal
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-800">
+                <button
+                  type="submit"
+                  disabled={savingColors}
+                  className="px-6 py-2.5 rounded-xl ui-btn-primary font-bold text-sm inline-flex items-center gap-2 transition-all shadow-md disabled:opacity-50"
+                >
+                  {savingColors ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                  <span>Enregistrer les Couleurs</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={savingColors}
+                  onClick={handleResetDefaultColors}
+                  className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold text-xs inline-flex items-center gap-2 transition-colors disabled:opacity-50"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Rétablir par Défaut</span>
+                </button>
+              </div>
+            </form>
+          </section>
+
+          {/* ════════════════════════════════════════════════════════════════════
               SECTION 2 : LOGO & IDENTITÉ VISUELLE (ADMIN)
           ═══════════════════════════════════════════════════════════════════ */}
           <section className="glass-card rounded-3xl p-6 sm:p-8 space-y-6">
@@ -627,7 +1063,7 @@ export default function ParametresPage() {
                       type="button"
                       onClick={handleUploadLogo}
                       disabled={uploadingLogo}
-                      className="flex-1 py-3 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm flex items-center justify-center gap-2 transition-all shadow-lg shadow-amber-500/20"
+                      className="flex-1 py-3 px-4 rounded-xl ui-btn-primary font-bold text-sm flex items-center justify-center gap-2 transition-all"
                     >
                       {uploadingLogo ? <RefreshCw className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
                       <span>Enregistrer ce logo</span>
@@ -721,7 +1157,7 @@ export default function ParametresPage() {
               <button
                 type="submit"
                 disabled={savingCompany}
-                className="px-6 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm inline-flex items-center gap-2 transition-all shadow-md"
+                className="px-6 py-2.5 rounded-xl ui-btn-primary font-bold text-sm inline-flex items-center gap-2 transition-all"
               >
                 {savingCompany ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
                 <span>Enregistrer les coordonnées</span>
@@ -972,7 +1408,7 @@ export default function ParametresPage() {
               <button
                 type="submit"
                 disabled={savingCommerce}
-                className="px-6 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm inline-flex items-center gap-2 transition-all shadow-md"
+                className="px-6 py-2.5 rounded-xl ui-btn-primary font-bold text-sm inline-flex items-center gap-2 transition-all"
               >
                 {savingCommerce ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
                 <span>Enregistrer Stock &amp; Commerce</span>
@@ -1047,7 +1483,7 @@ export default function ParametresPage() {
               <button
                 type="submit"
                 disabled={savingSecurity}
-                className="px-6 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm inline-flex items-center gap-2 transition-all shadow-md"
+                className="px-6 py-2.5 rounded-xl ui-btn-primary font-bold text-sm inline-flex items-center gap-2 transition-all"
               >
                 {savingSecurity ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
                 <span>Enregistrer les paramètres de sécurité</span>
@@ -1164,7 +1600,7 @@ export default function ParametresPage() {
               <button
                 type="submit"
                 disabled={changingPassword || !newPassword}
-                className="px-6 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-slate-950 font-bold text-sm inline-flex items-center gap-2 transition-all shadow-md"
+                className="px-6 py-2.5 rounded-xl ui-btn-primary disabled:opacity-50 font-bold text-sm inline-flex items-center gap-2 transition-all"
               >
                 {changingPassword ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Lock className="w-4 h-4" />}
                 <span>Mettre à jour le mot de passe</span>

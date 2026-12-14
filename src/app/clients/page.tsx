@@ -322,6 +322,7 @@ export default function ClientsPage() {
         <div className="flex items-center gap-2">
           <button
             onClick={() => setFilterPurchasesOnly(false)}
+            data-ui-tab={!filterPurchasesOnly ? 'active' : 'idle'}
             className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
               !filterPurchasesOnly
                 ? 'bg-amber-500 text-slate-950 shadow-md'
@@ -332,6 +333,7 @@ export default function ClientsPage() {
           </button>
           <button
             onClick={() => setFilterPurchasesOnly(true)}
+            data-ui-tab={filterPurchasesOnly ? 'active' : 'idle'}
             className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all ${
               filterPurchasesOnly
                 ? 'bg-amber-500 text-slate-950 shadow-md'

@@ -1,6 +1,12 @@
 'use client';
 
 import React, { createContext, useContext, useEffect, useState } from 'react';
+import {
+  applyUiThemeToDocument,
+  cacheUiThemeColors,
+  DEFAULT_UI_THEME_COLORS,
+  readCachedUiThemeColors,
+} from '@/lib/themeColors';
 
 export interface CompanySettings {
   // Identité de l'entreprise
@@ -33,6 +39,12 @@ export interface CompanySettings {
   // Configuration sécurité
   tentativesConnexionMax?: number;
   dureeSessionHeures?: number;
+
+  // Personnalisation visuelle (Admin)
+  tabColor?: string;
+  buttonColor?: string;
+  accentColor?: string;
+  sidebarBgColor?: string;
 }
 
 const defaultSettings: CompanySettings = {
@@ -61,6 +73,11 @@ const defaultSettings: CompanySettings = {
   // Sécurité
   tentativesConnexionMax: 5,
   dureeSessionHeures: 8,
+  // Personnalisation visuelle
+  tabColor: DEFAULT_UI_THEME_COLORS.tabColor,
+  buttonColor: DEFAULT_UI_THEME_COLORS.buttonColor,
+  accentColor: DEFAULT_UI_THEME_COLORS.accentColor,
+  sidebarBgColor: DEFAULT_UI_THEME_COLORS.sidebarBgColor,
 };
 
 interface SettingsContextType {
@@ -90,6 +107,8 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
         const data = await res.json();
         if (data.success && data.settings) {
           setSettings(data.settings);
+          cacheUiThemeColors(data.settings);
+          applyUiThemeToDocument(data.settings);
         }
       }
     } catch (err) {
@@ -100,11 +119,52 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
   };
 
   useEffect(() => {
-    fetchSettings();
+    let cancelled = false;
+    const cachedTheme = readCachedUiThemeColors();
+    if (cachedTheme) {
+      applyUiThemeToDocument(cachedTheme);
+    } else {
+      applyUiThemeToDocument(defaultSettings);
+    }
+
+    fetch('/api/settings?t=' + Date.now(), { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && data?.success && data.settings) {
+          setSettings(data.settings);
+          cacheUiThemeColors(data.settings);
+          applyUiThemeToDocument(data.settings);
+        }
+      })
+      .catch((err) => {
+        console.error('Erreur chargement paramètres:', err);
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
+  useEffect(() => {
+    applyUiThemeToDocument({
+      tabColor: settings.tabColor,
+      buttonColor: settings.buttonColor,
+      accentColor: settings.accentColor,
+      sidebarBgColor: settings.sidebarBgColor,
+    });
+  }, [settings.tabColor, settings.buttonColor, settings.accentColor, settings.sidebarBgColor]);
+
   const applySettings = (newSettings: Partial<CompanySettings>) => {
-    setSettings((prev) => ({ ...prev, ...newSettings }));
+    setSettings((prev) => {
+      const next = { ...prev, ...newSettings };
+      applyUiThemeToDocument(next);
+      return next;
+    });
   };
 
   const updateSettings = async (newSettings: Partial<CompanySettings>): Promise<boolean> => {
@@ -117,6 +177,8 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
       const data = await res.json();
       if (data.success && data.settings) {
         setSettings(data.settings);
+        cacheUiThemeColors(data.settings);
+        applyUiThemeToDocument(data.settings);
         return true;
       }
       return false;

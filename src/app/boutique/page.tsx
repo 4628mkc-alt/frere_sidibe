@@ -673,6 +673,7 @@ export default function BoutiqueVitrinePage() {
           <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-thin scrollbar-thumb-slate-700">
             <button
               onClick={() => setSelectedCategorie('all')}
+              data-ui-tab={selectedCategorie === 'all' ? 'active' : 'idle'}
               className={`px-4 py-2 rounded-2xl text-xs font-bold whitespace-nowrap transition-all flex items-center gap-2 ${selectedCategorie === 'all'
                   ? 'bg-amber-500 text-black shadow-lg shadow-amber-500/20 scale-105'
                   : 'bg-slate-900 border border-slate-700 text-slate-300 hover:text-white hover:border-slate-600'
@@ -694,6 +695,7 @@ export default function BoutiqueVitrinePage() {
                 <button
                   key={cat}
                   onClick={() => setSelectedCategorie(cat)}
+                  data-ui-tab={isSelected ? 'active' : 'idle'}
                   className={`px-4 py-2 rounded-2xl text-xs font-bold whitespace-nowrap transition-all flex items-center gap-2 ${isSelected
                       ? 'bg-amber-500 text-black shadow-lg shadow-amber-500/20 scale-105'
                       : 'bg-slate-900 border border-slate-700 text-slate-300 hover:text-white hover:border-slate-600'

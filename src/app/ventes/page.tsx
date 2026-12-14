@@ -420,6 +420,7 @@ export default function VentesPage() {
             <button
               key={s.id}
               onClick={() => setStatutFilter(s.id)}
+              data-ui-tab={statutFilter === s.id ? 'active' : 'idle'}
               className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all ${
                 statutFilter === s.id
                   ? 'bg-amber-500 text-slate-950 font-bold shadow-md shadow-amber-500/20'

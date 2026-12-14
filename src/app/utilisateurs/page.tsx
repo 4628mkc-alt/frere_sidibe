@@ -422,6 +422,7 @@ export default function UsersPage() {
             <button
               key={role}
               onClick={() => setFilterRole(role)}
+              data-ui-tab={filterRole === role ? 'active' : 'idle'}
               className={`px-3 py-2 rounded-xl text-xs font-bold transition-all ${filterRole === role ? 'bg-amber-500 text-black' : 'bg-slate-900 border border-slate-700 text-slate-300 hover:text-white'}`}
             >
               {role === 'all' ? 'Tous' : ROLE_CONFIG[role]?.label || role}

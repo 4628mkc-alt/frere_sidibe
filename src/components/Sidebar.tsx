@@ -150,22 +150,44 @@ export default function Sidebar({ isOpen, setIsOpen }: SidebarProps) {
           whileTap={{ scale: 0.98 }}
           className={`relative flex items-center justify-between px-3.5 py-2.5 rounded-xl font-medium text-sm transition-all ${
             isActive
-              ? 'bg-gradient-to-r from-amber-500/20 to-amber-500/5 text-amber-300 border border-amber-500/30 shadow-md shadow-amber-500/5'
+              ? 'ui-tab-soft-active border'
               : hasAlert
-              ? 'text-amber-100 hover:text-white bg-amber-500/5 hover:bg-amber-500/10 border border-amber-500/20'
+              ? 'text-amber-100 hover:text-white border'
               : 'text-slate-400 hover:text-slate-100 hover:bg-slate-900/60'
           }`}
+          style={
+            !isActive && hasAlert
+              ? {
+                  backgroundColor: 'var(--ui-accent-soft-bg)',
+                  borderColor: 'var(--ui-accent-border)',
+                }
+              : undefined
+          }
         >
           <div className="flex items-center gap-3">
             <div className="relative">
               <div
                 className={`p-1.5 rounded-lg transition-all ${
                   isActive
-                    ? 'bg-amber-500 text-slate-950 font-bold shadow-sm'
+                    ? 'font-bold shadow-sm'
                     : hasAlert
-                    ? 'bg-amber-500/20 text-amber-400 ring-1 ring-amber-500/40 shadow-sm shadow-amber-500/20'
+                    ? 'ring-1 shadow-sm'
                     : 'bg-slate-900 text-slate-400'
                 }`}
+                style={
+                  isActive
+                    ? {
+                        backgroundColor: 'var(--ui-tab)',
+                        color: 'var(--ui-tab-contrast)',
+                      }
+                    : hasAlert
+                    ? {
+                        backgroundColor: 'var(--ui-accent-soft-bg)',
+                        color: 'var(--ui-accent-text-dark)',
+                        borderColor: 'var(--ui-accent-border)',
+                      }
+                    : undefined
+                }
               >
                 <Icon className="w-4 h-4" />
               </div>
@@ -173,8 +195,14 @@ export default function Sidebar({ isOpen, setIsOpen }: SidebarProps) {
               {/* Point lumineux clignotant sur l'icône du menu UNIQUEMENT s'il y a des notifications */}
               {hasAlert && (
                 <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75" />
-                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-amber-500 ring-2 ring-slate-950" />
+                  <span
+                    className="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75"
+                    style={{ backgroundColor: 'var(--ui-accent)' }}
+                  />
+                  <span
+                    className="relative inline-flex rounded-full h-2.5 w-2.5 ring-2 ring-slate-950"
+                    style={{ backgroundColor: 'var(--ui-accent)' }}
+                  />
                 </span>
               )}
             </div>
@@ -185,7 +213,11 @@ export default function Sidebar({ isOpen, setIsOpen }: SidebarProps) {
             {/* Badge clignotant avec cloche et compteur d'alertes */}
             {hasAlert && (
               <span
-                className="relative inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 text-[10px] font-black shadow-md shadow-amber-500/20 animate-pulse"
+                className="relative inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black shadow-md animate-pulse"
+                style={{
+                  backgroundColor: 'var(--ui-accent)',
+                  color: 'var(--ui-btn-contrast)',
+                }}
                 title={`${alertCount} alerte${alertCount > 1 ? 's' : ''} en attente`}
               >
                 <Bell className="w-2.5 h-2.5 animate-bounce" />
@@ -195,8 +227,16 @@ export default function Sidebar({ isOpen, setIsOpen }: SidebarProps) {
             {item.badge && (
               <span
                 className={`text-xs px-2 py-0.5 rounded-full font-semibold ${
-                  isActive ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-300'
+                  isActive ? '' : 'bg-slate-800 text-slate-300'
                 }`}
+                style={
+                  isActive
+                    ? {
+                        backgroundColor: 'var(--ui-tab)',
+                        color: 'var(--ui-tab-contrast)',
+                      }
+                    : undefined
+                }
               >
                 {item.badge}
               </span>
@@ -206,7 +246,8 @@ export default function Sidebar({ isOpen, setIsOpen }: SidebarProps) {
           {isActive && (
             <motion.div
               layoutId="activeIndicator"
-              className="absolute right-0 top-2 bottom-2 w-1 rounded-l-full bg-amber-400"
+              className="absolute right-0 top-2 bottom-2 w-1 rounded-l-full"
+              style={{ backgroundColor: 'var(--ui-tab)' }}
             />
           )}
         </motion.div>
@@ -233,7 +274,13 @@ export default function Sidebar({ isOpen, setIsOpen }: SidebarProps) {
         {/* Brand Header */}
         <div className="p-5 border-b border-slate-800/60">
           <Link href="/" className="flex items-center gap-3 group" onClick={() => setIsOpen(false)}>
-            <div className="relative w-11 h-11 rounded-2xl overflow-hidden bg-gradient-to-br from-amber-500 to-amber-700 flex items-center justify-center shadow-lg shadow-amber-500/20 group-hover:shadow-amber-500/40 transition-all border border-amber-400/30">
+            <div
+              className="relative w-11 h-11 rounded-2xl overflow-hidden flex items-center justify-center shadow-lg transition-all border"
+              style={{
+                backgroundColor: 'var(--ui-accent-soft-bg)',
+                borderColor: 'var(--ui-accent-border)',
+              }}
+            >
               <img
                 src={settings.logoUrl || '/img/logo.jpeg'}
                 alt={settings.companyName || 'Logo SIDIBE SERVICES'}
@@ -242,7 +289,7 @@ export default function Sidebar({ isOpen, setIsOpen }: SidebarProps) {
             </div>
             <div>
               <div className="flex items-center gap-1.5">
-                <span className="font-extrabold text-base tracking-wide text-white group-hover:text-amber-400 transition-colors leading-tight">
+                <span className="font-extrabold text-base tracking-wide text-white transition-colors leading-tight">
                   {settings.companyName || 'SIDIBE SERVICES'}
                 </span>
               </div>
@@ -284,12 +331,12 @@ export default function Sidebar({ isOpen, setIsOpen }: SidebarProps) {
         {/* User Footer */}
         <div className="p-4 border-t border-slate-800/80 bg-slate-950/80">
           <div className="flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-900/80 border border-slate-800">
-            <div className="w-8 h-8 rounded-lg bg-amber-500/20 border border-amber-500/30 text-amber-400 flex items-center justify-center font-black text-sm">
+            <div className="w-8 h-8 rounded-lg ui-accent-badge border flex items-center justify-center font-black text-sm">
               {displayInitial}
             </div>
             <div className="text-left flex-1 min-w-0">
               <p className="text-xs font-semibold text-white truncate">{user?.nom || 'Utilisateur'}</p>
-              <p className="text-[10px] text-amber-400/90 flex items-center gap-1">
+              <p className="text-[10px] flex items-center gap-1" style={{ color: 'var(--ui-accent-text-dark)' }}>
                 <ShieldCheck className="w-3 h-3" />
                 {roleLabel}
               </p>

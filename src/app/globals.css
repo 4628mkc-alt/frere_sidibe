@@ -12,6 +12,30 @@
     --border: #1e293b;
     --sidebar: #0f172a;
     --sidebar-border: #1e293b;
+
+    /* Variables dynamiques personnalisables par l'Admin */
+    --ui-tab: #f59e0b;
+    --ui-tab-contrast: #090d16;
+    --ui-tab-text-dark: #fcd34d;
+    --ui-tab-text-light: #b45309;
+    --ui-tab-soft-bg: rgba(245, 158, 11, 0.2);
+    --ui-tab-soft-bg2: rgba(245, 158, 11, 0.05);
+    --ui-tab-border: rgba(245, 158, 11, 0.35);
+    --ui-tab-shadow: rgba(245, 158, 11, 0.25);
+
+    --ui-btn: #f59e0b;
+    --ui-btn-dark: #d97706;
+    --ui-btn-hover: #fbbf24;
+    --ui-btn-contrast: #090d16;
+    --ui-btn-shadow: rgba(245, 158, 11, 0.3);
+    --ui-btn-shadow-hover: rgba(245, 158, 11, 0.45);
+
+    --ui-accent: #d97706;
+    --ui-accent-text-dark: #fbbf24;
+    --ui-accent-text-light: #b45309;
+    --ui-accent-soft-bg: rgba(217, 119, 6, 0.16);
+    --ui-accent-border: rgba(217, 119, 6, 0.34);
+    --ui-accent-shadow: rgba(217, 119, 6, 0.22);
   }
 }
 
@@ -33,12 +57,12 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(245, 158, 11, 0.4);
+  background: var(--ui-accent-border, rgba(245, 158, 11, 0.4));
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(245, 158, 11, 0.8);
+  background: var(--ui-accent, rgba(245, 158, 11, 0.8));
 }
 
 /* Glassmorphism utility */
@@ -52,40 +76,102 @@ body {
 .glass-card {
   background: linear-gradient(135deg, rgba(30, 41, 59, 0.7) 0%, rgba(15, 23, 42, 0.85) 100%);
   backdrop-filter: blur(12px);
-  border: 1px solid rgba(245, 158, 11, 0.15);
+  border: 1px solid var(--ui-accent-border, rgba(245, 158, 11, 0.15));
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .glass-card:hover {
-  border-color: rgba(245, 158, 11, 0.4);
-  box-shadow: 0 10px 30px -10px rgba(245, 158, 11, 0.15);
+  border-color: var(--ui-accent, rgba(245, 158, 11, 0.4));
+  box-shadow: 0 10px 30px -10px var(--ui-accent-shadow, rgba(245, 158, 11, 0.15));
   transform: translateY(-2px);
 }
 
-/* Gold gradient text */
+/* Gold / Brand gradient text */
 .text-gold-gradient {
-  background: linear-gradient(135deg, #fbbf24 0%, #d97706 50%, #f59e0b 100%);
+  background: linear-gradient(135deg, var(--ui-accent-text-dark, #fbbf24) 0%, var(--ui-accent, #d97706) 50%, var(--ui-btn, #f59e0b) 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
 }
 
-/* Button pulse glow */
+/* Primary action buttons (personnalisables par l'Admin) */
 .btn-gold {
-  background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
-  color: #000;
+  background: linear-gradient(135deg, var(--ui-btn, #f59e0b) 0%, var(--ui-btn-dark, #d97706) 100%);
+  color: var(--ui-btn-contrast, #000000) !important;
   font-weight: 600;
   transition: all 0.25s ease;
-  box-shadow: 0 4px 14px rgba(245, 158, 11, 0.3);
+  box-shadow: 0 4px 14px var(--ui-btn-shadow, rgba(245, 158, 11, 0.3));
 }
 
 .btn-gold:hover {
-  background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%);
-  box-shadow: 0 6px 20px rgba(245, 158, 11, 0.45);
+  background: linear-gradient(135deg, var(--ui-btn-hover, #fbbf24) 0%, var(--ui-btn, #f59e0b) 100%);
+  box-shadow: 0 6px 20px var(--ui-btn-shadow-hover, rgba(245, 158, 11, 0.45));
   transform: translateY(-1px);
 }
 
 .btn-gold:active {
   transform: translateY(1px);
+}
+
+.ui-btn-primary {
+  background: linear-gradient(135deg, var(--ui-btn, #f59e0b) 0%, var(--ui-btn-dark, #d97706) 100%) !important;
+  color: var(--ui-btn-contrast, #090d16) !important;
+  box-shadow: 0 4px 14px var(--ui-btn-shadow, rgba(245, 158, 11, 0.28)) !important;
+}
+
+.ui-btn-primary:hover {
+  background: linear-gradient(135deg, var(--ui-btn-hover, #fbbf24) 0%, var(--ui-btn, #f59e0b) 100%) !important;
+  box-shadow: 0 6px 20px var(--ui-btn-shadow-hover, rgba(245, 158, 11, 0.42)) !important;
+}
+
+/* Onglets actifs dans les pages (catégories, filtres, modes) */
+.ui-tab-active,
+[data-ui-tab="active"] {
+  background-color: var(--ui-tab, #f59e0b) !important;
+  color: var(--ui-tab-contrast, #090d16) !important;
+  border-color: var(--ui-tab, #f59e0b) !important;
+  box-shadow: 0 4px 14px var(--ui-tab-shadow, rgba(245, 158, 11, 0.25)) !important;
+}
+
+.ui-tab-soft-active,
+[data-ui-tab="soft-active"] {
+  background: linear-gradient(90deg, var(--ui-tab-soft-bg, rgba(245, 158, 11, 0.2)) 0%, var(--ui-tab-soft-bg2, rgba(245, 158, 11, 0.05)) 100%) !important;
+  color: var(--ui-tab-text-dark, #fcd34d) !important;
+  border-color: var(--ui-tab-border, rgba(245, 158, 11, 0.35)) !important;
+  box-shadow: 0 4px 14px var(--ui-tab-shadow, rgba(245, 158, 11, 0.12)) !important;
+}
+
+html.light .ui-tab-soft-active,
+html.light [data-ui-tab="soft-active"] {
+  color: var(--ui-tab-text-light, #b45309) !important;
+}
+
+.ui-accent-badge {
+  background-color: var(--ui-accent-soft-bg, rgba(245, 158, 11, 0.16)) !important;
+  border-color: var(--ui-accent-border, rgba(245, 158, 11, 0.34)) !important;
+  color: var(--ui-accent-text-dark, #fbbf24) !important;
+}
+
+html.light .ui-accent-badge {
+  color: var(--ui-accent-text-light, #b45309) !important;
+}
+
+/* Appliquer la couleur personnalisée aux boutons restants non marqués comme onglets */
+html[data-ui-custom-btn="true"] button.bg-amber-500:not([data-ui-tab]),
+html[data-ui-custom-btn="true"] a.bg-amber-500:not([data-ui-tab]) {
+  background-color: var(--ui-btn, #f59e0b) !important;
+  color: var(--ui-btn-contrast, #090d16) !important;
+  border-color: var(--ui-btn, #f59e0b) !important;
+}
+
+html[data-ui-custom-btn="true"] button.bg-amber-500:not([data-ui-tab]):hover,
+html[data-ui-custom-btn="true"] a.bg-amber-500:not([data-ui-tab]):hover {
+  background-color: var(--ui-btn-hover, #fbbf24) !important;
+}
+
+/* Sidebar personnalisée si définie par l'admin */
+html[data-ui-custom-sidebar] aside,
+html.light[data-ui-custom-sidebar] aside {
+  background-color: var(--ui-sidebar-bg) !important;
 }
 
 /* Print styles for Receipt & Invoice */
@@ -193,8 +279,8 @@ html.light .glass-card {
 }
 
 html.light .glass-card:hover {
-  border-color: rgba(245, 158, 11, 0.5) !important;
-  box-shadow: 0 10px 25px -5px rgba(245, 158, 11, 0.15) !important;
+  border-color: var(--ui-accent-border, rgba(245, 158, 11, 0.5)) !important;
+  box-shadow: 0 10px 25px -5px var(--ui-accent-shadow, rgba(245, 158, 11, 0.15)) !important;
 }
 
 html.light .glass-panel {
@@ -211,4 +297,21 @@ html.light textarea {
 html.light input::placeholder,
 html.light textarea::placeholder {
   color: #94a3b8 !important;
+}
+
+html.light .btn-gold,
+html.light .ui-btn-primary,
+html.light[data-ui-custom-btn="true"] button.bg-amber-500:not([data-ui-tab]),
+html.light[data-ui-custom-btn="true"] a.bg-amber-500:not([data-ui-tab]) {
+  color: var(--ui-btn-contrast, #090d16) !important;
+}
+
+html.light .ui-tab-active,
+html.light [data-ui-tab="active"] {
+  color: var(--ui-tab-contrast, #090d16) !important;
+}
+
+html[data-ui-custom-sidebar="light"] aside .font-extrabold,
+html[data-ui-custom-sidebar="light"] aside a > div:not(.ui-tab-soft-active) {
+  color: #0f172a !important;
 }

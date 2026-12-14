@@ -507,7 +507,7 @@ export default function AchatsPage() {
         </p>
         <Link
           href="/pos"
-          className="px-5 py-2.5 rounded-xl bg-amber-500 text-slate-950 font-bold text-sm hover:bg-amber-400 transition-colors shadow-lg shadow-amber-500/10"
+          className="px-5 py-2.5 rounded-xl ui-btn-primary font-bold text-sm transition-colors"
         >
           Retour à la Caisse (POS)
         </Link>

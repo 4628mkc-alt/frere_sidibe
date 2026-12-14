@@ -4,6 +4,11 @@
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import {
+  DEFAULT_UI_THEME_COLORS,
+  normalizeHexColor,
+  normalizeOptionalHexColor,
+} from './themeColors';
 
 export interface StoredCompanySettings {
   companyName: string;
@@ -27,6 +32,10 @@ export interface StoredCompanySettings {
   tvaActive?: boolean;
   tentativesConnexionMax?: number;
   dureeSessionHeures?: number;
+  tabColor?: string;
+  buttonColor?: string;
+  accentColor?: string;
+  sidebarBgColor?: string;
 }
 
 export const defaultSettings: StoredCompanySettings = {
@@ -51,6 +60,10 @@ export const defaultSettings: StoredCompanySettings = {
   tvaActive: false,
   tentativesConnexionMax: 5,
   dureeSessionHeures: 8,
+  tabColor: DEFAULT_UI_THEME_COLORS.tabColor,
+  buttonColor: DEFAULT_UI_THEME_COLORS.buttonColor,
+  accentColor: DEFAULT_UI_THEME_COLORS.accentColor,
+  sidebarBgColor: DEFAULT_UI_THEME_COLORS.sidebarBgColor,
 };
 
 /** Résout le dossier public réel même si cwd pointe sur le répertoire parent. */
@@ -108,10 +121,18 @@ export function readSettings(): StoredCompanySettings {
 /** Enregistre les paramètres dans public/settings.json avec repli sur os.tmpdir() si lecture seule. */
 export function writeSettings(partial: Partial<StoredCompanySettings>): StoredCompanySettings {
   const current = readSettings();
-  const updated: StoredCompanySettings = {
+  const merged: StoredCompanySettings = {
     ...defaultSettings,
     ...current,
     ...partial,
+  };
+
+  const updated: StoredCompanySettings = {
+    ...merged,
+    tabColor: normalizeHexColor(merged.tabColor, DEFAULT_UI_THEME_COLORS.tabColor),
+    buttonColor: normalizeHexColor(merged.buttonColor, DEFAULT_UI_THEME_COLORS.buttonColor),
+    accentColor: normalizeHexColor(merged.accentColor, DEFAULT_UI_THEME_COLORS.accentColor),
+    sidebarBgColor: normalizeOptionalHexColor(merged.sidebarBgColor),
   };
 
   const payload = JSON.stringify(updated, null, 2);

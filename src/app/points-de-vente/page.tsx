@@ -911,6 +911,7 @@ export default function PointsDeVentePage() {
             <button
               key={v}
               onClick={() => setFilterVille(v)}
+              data-ui-tab={filterVille === v ? 'active' : 'idle'}
               className={`px-4 py-2 rounded-xl text-sm font-semibold whitespace-nowrap transition-all ${
                 filterVille === v
                   ? 'bg-amber-500 text-black shadow-lg shadow-amber-500/20'
