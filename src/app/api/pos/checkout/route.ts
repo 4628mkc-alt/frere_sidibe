@@ -45,6 +45,7 @@ export async function POST(request: NextRequest) {
       vendeurId,
       offlineId,
       reference: clientReference,
+      brouillon = false,
     } = body;
 
     if (!cartItems || cartItems.length === 0) {
@@ -73,7 +74,8 @@ export async function POST(request: NextRequest) {
 
     const paye = Math.max(0, parseAmount(montantPaye));
     const restant = Math.max(0, totalVente - paye);
-    const statutPaiement = restant <= 0 ? 'PAYE' : paye > 0 ? 'PARTIEL' : 'IMPAYE';
+    const estBrouillon = brouillon === true || brouillon === 'true';
+    const statutPaiement = estBrouillon ? 'BROUILLON' : restant <= 0 ? 'PAYE' : paye > 0 ? 'PARTIEL' : 'IMPAYE';
     const referenceVente = (typeof clientReference === 'string' && clientReference.trim())
       ? clientReference.trim()
       : (typeof offlineId === 'string' && offlineId.trim() ? `VTE-OFF-${offlineId.trim().slice(-12)}` : `VTE-${Date.now().toString().slice(-6)}`);
@@ -187,7 +189,8 @@ export async function POST(request: NextRequest) {
         });
 
         // 3. Récupérer en 2 requêtes groupées toutes les variantes et stocks boutique (ultra-rapide)
-        const validVarianteIds = lignesVente
+        // Pour un brouillon, on ne touche ni au stock ni aux mouvements.
+        const validVarianteIds: number[] = estBrouillon ? [] : lignesVente
           .map((item) => item.varianteId)
           .filter((id): id is number => typeof id === 'number' && Number.isFinite(id));
 
@@ -291,7 +294,7 @@ export async function POST(request: NextRequest) {
         }
 
         // 4. Mettre à jour la dette du client si vente à crédit ou acompte partiel
-        if (finalClientId && restant > 0) {
+        if (!estBrouillon && finalClientId && restant > 0) {
           await tx.client.update({
             where: { id: finalClientId },
             data: {
@@ -311,7 +314,7 @@ export async function POST(request: NextRequest) {
             totalFacture: totalVente,
             sousTotal,
             remise,
-            statut: statutPaiement === 'PAYE' ? 'PAYEE' : 'IMPAYEE',
+            statut: estBrouillon ? 'BROUILLON' : statutPaiement === 'PAYE' ? 'PAYEE' : 'IMPAYEE',
             lignes: {
               create: lignesVente.map((item) => ({
                 varianteId: item.varianteId,
@@ -343,7 +346,7 @@ export async function POST(request: NextRequest) {
       vente: result.vente,
       facture: result.facture,
       pointDeVente: pdv,
-      message: 'Vente validée avec succès',
+      message: estBrouillon ? 'Facture enregistrée en brouillon' : 'Vente validée avec succès',
     });
   } catch (error: unknown) {
     console.error('Erreur Checkout POS:', error);

@@ -20,6 +20,7 @@ import {
   Ban,
   AlertTriangle,
   RotateCcw,
+  CheckCircle,
 } from 'lucide-react';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import AnimatedModal from '@/components/AnimatedModal';
@@ -105,9 +106,44 @@ export default function VentesPage() {
   const [cancelling, setCancelling] = useState(false);
   const [venteToRestore, setVenteToRestore] = useState<Vente | null>(null);
   const [restoring, setRestoring] = useState(false);
+  const [venteToValidate, setVenteToValidate] = useState<Vente | null>(null);
+  const [validatingDraft, setValidatingDraft] = useState(false);
 
   const canDeleteInvoice = isAdmin || isGerant;
   const canCancelSale = isAdmin || isGerant;
+  const canValidateDraft = isAdmin || isGerant || isVendeur;
+
+  const handleConfirmValidateDraft = async () => {
+    if (!venteToValidate) return;
+    try {
+      setValidatingDraft(true);
+      const res = await fetch('/api/ventes', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: venteToValidate.id, action: 'VALIDER_BROUILLON' }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        showSuccess(data.message || 'Facture brouillon validée.', 'Facture validée');
+        setVentes((prev) =>
+          prev.map((v) =>
+            v.id === venteToValidate.id ? { ...v, statutPaiement: data.statutPaiement || 'PAYE' } : v
+          )
+        );
+        if (selectedVente?.id === venteToValidate.id) {
+          setSelectedVente({ ...selectedVente, statutPaiement: data.statutPaiement || 'PAYE' });
+        }
+        setVenteToValidate(null);
+      } else {
+        showError(data.error || 'Erreur lors de la validation du brouillon.', 'Erreur');
+      }
+    } catch (err) {
+      console.error('Erreur validation brouillon:', err);
+      showError('Erreur réseau lors de la validation du brouillon.', 'Erreur réseau');
+    } finally {
+      setValidatingDraft(false);
+    }
+  };
 
   const handleConfirmDelete = async () => {
     if (!venteToDelete) return;
@@ -414,6 +450,7 @@ export default function VentesPage() {
             { id: 'PAYE', label: 'Payées' },
             { id: 'PARTIEL', label: 'Commencer' },
             { id: 'IMPAYE', label: 'Impayé' },
+            { id: 'BROUILLON', label: 'Ventes en brouillon' },
             { id: 'ANNULEE', label: 'Annulées' },
             { id: 'SUPPRIMEE', label: 'Supprimées' },
           ].map((s) => (
@@ -490,6 +527,8 @@ export default function VentesPage() {
                           ? 'bg-rose-500/15 text-rose-400 border border-rose-500/30'
                           : v.statutPaiement === 'ANNULEE'
                             ? 'bg-slate-500/20 text-slate-300 border border-slate-500/30'
+                            : v.statutPaiement === 'BROUILLON'
+                            ? 'bg-sky-500/15 text-sky-400 border border-sky-500/30'
                             : v.statutPaiement === 'PAYE'
                               ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
                               : v.statutPaiement === 'PARTIEL'
@@ -501,7 +540,9 @@ export default function VentesPage() {
                           ? 'Supprimée'
                           : v.statutPaiement === 'ANNULEE'
                             ? 'Annulée'
-                            : v.statutPaiement === 'PAYE'
+                            : v.statutPaiement === 'BROUILLON'
+                              ? 'Brouillon'
+                              : v.statutPaiement === 'PAYE'
                               ? 'Payé'
                               : v.statutPaiement === 'PARTIEL'
                                 ? 'Acompte'
@@ -531,7 +572,16 @@ export default function VentesPage() {
                           )
                         ) : (
                           <>
-                            {canCancelSale && v.statutPaiement !== 'ANNULEE' && (
+                            {canValidateDraft && v.statutPaiement === 'BROUILLON' && (
+                            <button
+                              onClick={() => setVenteToValidate(v)}
+                              className="p-2 rounded-xl bg-sky-500/10 border border-sky-500/30 text-sky-400 hover:bg-sky-500/20 transition-colors"
+                              title="Valider la facture en brouillon (met à jour le stock)"
+                            >
+                              <CheckCircle className="w-4 h-4" />
+                            </button>
+                          )}
+                          {canCancelSale && v.statutPaiement !== 'ANNULEE' && v.statutPaiement !== 'BROUILLON' && (
                               <button
                                 onClick={() => setVenteToCancel(v)}
                                 className="p-2 rounded-xl bg-orange-500/10 border border-orange-500/30 text-orange-400 hover:bg-orange-500/20 transition-colors"
@@ -560,6 +610,64 @@ export default function VentesPage() {
           </table>
         </div>
       </div>
+
+      {/* MODAL: VALIDATION BROUILLON */}
+      <AnimatedModal
+        isOpen={Boolean(venteToValidate)}
+        onClose={() => setVenteToValidate(null)}
+        title="Valider la facture en brouillon"
+        subtitle={`Facture N° ${venteToValidate?.reference || ''}`}
+      >
+        <div className="space-y-4">
+          <div className="p-4 rounded-2xl bg-sky-500/10 border border-sky-500/30 text-xs text-sky-100">
+            La validation mettra à jour le stock des produits et intégrera le montant de cette facture aux ventes.
+          </div>
+          <div className="rounded-2xl border border-slate-800 overflow-hidden">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-900 text-slate-400 uppercase">
+                <tr>
+                  <th className="px-3 py-2">Produit</th>
+                  <th className="px-3 py-2 text-center">Qté</th>
+                  <th className="px-3 py-2 text-right">P.U</th>
+                  <th className="px-3 py-2 text-right">Montant</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-800 text-slate-300">
+                {venteToValidate?.lignes?.map((l) => (
+                  <tr key={l.id}>
+                    <td className="px-3 py-2 font-semibold text-white">
+                      {l.nomProduit}
+                      {l.varianteInfo ? <span className="text-slate-400 font-normal"> ({l.varianteInfo})</span> : null}
+                    </td>
+                    <td className="px-3 py-2 text-center">{l.quantite}</td>
+                    <td className="px-3 py-2 text-right">{formatCurrency(l.prixUnitaire)}</td>
+                    <td className="px-3 py-2 text-right font-bold text-amber-400">{formatCurrency(l.totalLigne)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="flex items-center justify-between p-3 rounded-xl bg-slate-900 border border-slate-800 text-sm">
+            <span className="text-slate-400">Montant total de la facture</span>
+            <span className="font-black text-amber-400">{formatCurrency(venteToValidate?.total || 0)}</span>
+          </div>
+          <div className="flex justify-end gap-3 pt-2">
+            <button
+              onClick={() => setVenteToValidate(null)}
+              className="px-5 py-2.5 rounded-xl bg-slate-800 text-slate-300 hover:text-white text-xs font-semibold"
+            >
+              Annuler
+            </button>
+            <button
+              onClick={handleConfirmValidateDraft}
+              disabled={validatingDraft}
+              className="px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-bold disabled:opacity-60"
+            >
+              {validatingDraft ? 'Validation...' : 'Valider la facture'}
+            </button>
+          </div>
+        </div>
+      </AnimatedModal>
 
       {/* MODAL: FACTURE COMPLETE */}
       <AnimatedModal
@@ -596,7 +704,9 @@ export default function VentesPage() {
                   ? 'bg-rose-100 text-rose-800'
                   : selectedVente?.statutPaiement === 'ANNULEE'
                     ? 'bg-slate-200 text-slate-700'
-                    : (selectedVente?.montantRestant || 0) <= 0
+                    : selectedVente?.statutPaiement === 'BROUILLON'
+                      ? 'bg-sky-100 text-sky-800'
+                      : (selectedVente?.montantRestant || 0) <= 0
                       ? 'bg-emerald-100 text-emerald-800'
                       : 'bg-amber-100 text-amber-800'
                   }`}>
@@ -604,7 +714,9 @@ export default function VentesPage() {
                     ? 'FACTURE SUPPRIMÉE'
                     : selectedVente?.statutPaiement === 'ANNULEE'
                       ? 'FACTURE ANNULÉE'
-                      : (selectedVente?.montantRestant || 0) <= 0
+                      : selectedVente?.statutPaiement === 'BROUILLON'
+                        ? 'FACTURE BROUILLON'
+                        : (selectedVente?.montantRestant || 0) <= 0
                         ? 'FACTURE PAYÉE'
                         : 'AVOIR / CRÉDIT'}
                 </span>

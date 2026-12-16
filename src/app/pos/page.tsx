@@ -168,6 +168,7 @@ export default function PosPage() {
   const [modePaiement, setModePaiement] = useState<string>('ESPECES');
   const [remise, setRemise] = useState<string>('0');
   const [montantRecu, setMontantRecu] = useState<string>('');
+  const [venteBrouillon, setVenteBrouillon] = useState(false);
   const [checkoutLoading, setCheckoutLoading] = useState(false);
 
   // Receipt Modal
@@ -292,17 +293,6 @@ export default function PosPage() {
       ? (sp ? sp.quantite : ((produit.statsParBoutique?.[targetPointVenteId] ?? (produit.statsParBoutique as any)?.[String(targetPointVenteId)] ?? (produit.statsParBoutique as any)?.[Number(targetPointVenteId)])?.stock ?? 0))
       : selectedVar.quantiteStock;
 
-    if (stockReel <= 0) {
-      showWarning(`Rupture de stock pour « ${produit.nom} ».`);
-      return;
-    }
-
-    const existing = cart.find((item) => item.varianteId === selectedVar.id);
-    if (existing && existing.quantite >= stockReel) {
-      showWarning(`Stock insuffisant. Maximum ${stockReel} disponible(s) dans cette boutique.`);
-      return;
-    }
-
     setCart((prev) => {
       const alreadyInCart = prev.find((item) => item.varianteId === selectedVar.id);
       if (alreadyInCart) {
@@ -335,10 +325,6 @@ export default function PosPage() {
   const updateQuantity = (varianteId: number, delta: number) => {
     const item = cart.find((c) => c.varianteId === varianteId);
     if (!item) return;
-    if (delta > 0 && item.quantite >= item.stockDisponible) {
-      showWarning(`Stock insuffisant. Maximum ${item.stockDisponible} disponible(s).`);
-      return;
-    }
     setCart((prev) =>
       prev
         .map((cartItem) => {
@@ -360,10 +346,8 @@ export default function PosPage() {
         if (raw === '') return { ...item, quantite: 0 as unknown as number };
         const n = Math.floor(Number(raw));
         if (!Number.isFinite(n)) return item;
-        if (n > item.stockDisponible) {
-          showWarning(`Stock maximum atteint (${item.stockDisponible})`);
-          return { ...item, quantite: item.stockDisponible };
-        }
+        // La vente peut dépasser le stock : on laisse la quantité saisie,
+        // un brouillon sera créé puis validé par le vendeur/admin.
         return { ...item, quantite: n };
       })
     );
@@ -446,6 +430,7 @@ export default function PosPage() {
       setClientNom(clientSearch.trim());
     }
     setMontantRecu(String(totalNet));
+    setVenteBrouillon(false);
     setIsCheckoutModalOpen(true);
   };
 
@@ -466,7 +451,7 @@ export default function PosPage() {
       showWarning('Veuillez renseigner le num?ro de t?l?phone du client.');
       return;
     }
-    if (!targetPointVenteId) {
+    if (!targetPointVenteId && !venteBrouillon) {
       showWarning('Sélectionnez la boutique de vente avant de valider.');
       return;
     }
@@ -487,6 +472,7 @@ export default function PosPage() {
       modePaiement: modePaiement === 'ORANGE_MONEY' && orangeMoneyRef ? `ORANGE_MONEY (R?f: ${orangeMoneyRef})` : modePaiement,
       montantPaye: modePaiement === 'CREDIT' ? 0 : montantPayeNumerique,
       remise: remiseMontant,
+      brouillon: venteBrouillon,
       pointVenteId: targetPointVenteId,
       vendeurId: user?.id,
       notes: orangeMoneyRef ? `R?f Orange Money: ${orangeMoneyRef}` : undefined,
@@ -536,6 +522,7 @@ export default function PosPage() {
       setIsCheckoutModalOpen(false);
       setIsReceiptModalOpen(true);
       clearCart();
+      setVenteBrouillon(false);
       showWarning('Connexion faible/absente : vente enregistr?e hors ligne. Elle sera synchronis?e automatiquement.', 'Vente en attente de synchro');
     };
 
@@ -598,7 +585,8 @@ export default function PosPage() {
         setIsCheckoutModalOpen(false);
         setIsReceiptModalOpen(true);
         clearCart();
-        showSuccess(json.deduped ? 'Vente d?j? synchronis?e.' : 'La vente a ?t? enregistr?e.', 'Vente valid?e');
+        setVenteBrouillon(false);
+        showSuccess(json.deduped ? 'Vente d?j? synchronis?e.' : venteBrouillon ? 'Facture enregistr?e en brouillon.' : 'La vente a ?t? enregistr?e.', venteBrouillon ? 'Vente en brouillon' : 'Vente valid?e');
       } else {
         showError(json.error || 'Erreur lors de la vente', 'Erreur vente');
       }
@@ -980,7 +968,6 @@ export default function PosPage() {
                       <input
                         type="text"
                         inputMode="numeric"
-                        max={item.stockDisponible}
                         value={item.quantite === 0 ? '' : item.quantite}
                         onChange={(e) => setQuantity(item.varianteId, e.target.value)}
                         onBlur={() => normalizeQuantity(item.varianteId)}
@@ -1297,6 +1284,26 @@ export default function PosPage() {
             </div>
           )}
 
+          {/* Option facture en brouillon */}
+          <label className="mt-4 flex items-start gap-3 p-3.5 rounded-2xl bg-sky-500/10 border border-sky-500/30 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={venteBrouillon}
+              onChange={(e) => {
+                setVenteBrouillon(e.target.checked);
+                if (e.target.checked) setMontantRecu('0');
+                else setMontantRecu(String(totalNet));
+              }}
+              className="mt-0.5 w-4 h-4 accent-sky-400"
+            />
+            <span className="text-xs text-sky-100">
+              <span className="block font-bold text-sky-300">Mettre la facture en brouillon</span>
+              <span className="block text-slate-400 mt-0.5">
+                Le stock n'est pas décrémenté. La vente sera finalisée depuis le dash admin.
+              </span>
+            </span>
+          </label>
+
           {/* Modal Action Buttons */}
           <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-800">
             <button
@@ -1317,7 +1324,7 @@ export default function PosPage() {
               ) : (
                 <>
                   <CheckCircle className="w-4 h-4" />
-                  <span>Encaisser & Facturer</span>
+                  <span>{venteBrouillon ? 'Enregistrer le brouillon' : 'Encaisser & Facturer'}</span>
                 </>
               )}
             </motion.button>

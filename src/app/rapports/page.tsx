@@ -278,7 +278,7 @@ export default function RapportsPage() {
       color: 'from-emerald-500/20 to-emerald-600/5 border-emerald-500/30 text-emerald-400',
       textColor: 'text-emerald-400',
     },
-    {
+    ...(isVendeur ? [] : [{
       label: 'Bénéfice Net',
       value: formatCurrency(kpis?.beneficeNet),
       icon: kpis && kpis.beneficeNet >= 0 ? ArrowUpRight : ArrowDownRight,
@@ -286,7 +286,7 @@ export default function RapportsPage() {
         ? 'from-green-500/20 to-green-600/5 border-green-500/30 text-green-400'
         : 'from-rose-500/20 to-rose-600/5 border-rose-500/30 text-rose-400',
       textColor: kpis && kpis.beneficeNet >= 0 ? 'text-green-400' : 'text-rose-400',
-    },
+    }]),
     {
       label: 'Créances',
       value: formatCurrency(kpis?.creances),
@@ -447,7 +447,8 @@ export default function RapportsPage() {
         ))}
       </div>
 
-      {/* Bénéfices */}
+      {/* Bénéfices — réservés à l'admin/gérant */}
+      {!isVendeur && (
       <div className="glass-card p-5 rounded-2xl border border-slate-800">
         <div className="flex items-center justify-between gap-3 mb-4 flex-wrap">
           <div>
@@ -516,6 +517,7 @@ export default function RapportsPage() {
           </div>
         </div>
       </div>
+      )}
 
       {/* Tabs */}
       <div className="flex gap-1 overflow-x-auto pb-1">
@@ -619,7 +621,7 @@ export default function RapportsPage() {
                     { label: "Encaissé", val: kpis?.encaisse || 0, color: 'text-emerald-400', bar: 'bg-emerald-400' },
                     { label: "Créances", val: kpis?.creances || 0, color: 'text-rose-400', bar: 'bg-rose-400' },
                     { label: "Dépenses", val: kpis?.totalDepenses || 0, color: 'text-purple-400', bar: 'bg-purple-400' },
-                    { label: "Bénéfice Net", val: kpis?.beneficeNet || 0, color: kpis && kpis.beneficeNet >= 0 ? 'text-green-400' : 'text-red-400', bar: kpis && kpis.beneficeNet >= 0 ? 'bg-green-400' : 'bg-red-400' },
+                    ...(isVendeur ? [] : [{ label: "Bénéfice Net", val: kpis?.beneficeNet || 0, color: kpis && kpis.beneficeNet >= 0 ? 'text-green-400' : 'text-red-400', bar: kpis && kpis.beneficeNet >= 0 ? 'bg-green-400' : 'bg-red-400' }]),
                   ].map((row) => {
                     const max = kpis?.chiffreAffaires || 1;
                     const pct = Math.min(Math.abs(row.val) / max * 100, 100);

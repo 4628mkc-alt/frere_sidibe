@@ -416,7 +416,8 @@ export default function DashboardPage() {
         </motion.div>
       </div>
 
-      {/* Bénéfices */}
+      {/* Bénéfices — réservés à l'admin/gérant, jamais visibles par un vendeur */}
+      {!isVendeur && (
       <div className="glass-card p-5 rounded-2xl border border-slate-800">
         <div className="flex items-center justify-between gap-3 mb-4 flex-wrap">
           <div>
@@ -482,6 +483,7 @@ export default function DashboardPage() {
           </div>
         </div>
       </div>
+      )}
 
       {/* =========================================================================
           SECTION VIREMENTS — Visible Admin ET Vendeur (vue boutique & globale)

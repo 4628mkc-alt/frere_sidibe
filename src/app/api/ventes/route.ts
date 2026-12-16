@@ -102,7 +102,7 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'ID de la vente requis' }, { status: 400 });
     }
 
-    if (!['ANNULER', 'RESTAURER'].includes(action)) {
+    if (!['ANNULER', 'RESTAURER', 'VALIDER_BROUILLON'].includes(action)) {
       return NextResponse.json({ success: false, error: 'Action invalide' }, { status: 400 });
     }
 
@@ -120,6 +120,97 @@ export async function PATCH(request: NextRequest) {
 
     if (!vente) {
       return NextResponse.json({ success: false, error: 'Vente introuvable' }, { status: 404 });
+    }
+
+    if (action === 'VALIDER_BROUILLON') {
+      if (vente.statutPaiement !== 'BROUILLON') {
+        return NextResponse.json({ success: false, error: "Cette vente n'est pas en brouillon" }, { status: 400 });
+      }
+
+      const statutFinal = deriveVenteStatus(vente.montantPaye, vente.montantRestant);
+
+      await prisma.$transaction(async (tx) => {
+        // 1. Décrémenter le stock des lignes et tracer les mouvements
+        for (const ligne of vente.lignes) {
+          if (!ligne.varianteId || !(ligne.quantite > 0)) continue;
+
+          const stockPoint = await tx.stockParPoint.findUnique({
+            where: {
+              varianteId_pointDeVenteId: {
+                varianteId: ligne.varianteId,
+                pointDeVenteId: vente.pointVenteId,
+              },
+            },
+          });
+
+          if (stockPoint) {
+            await tx.stockParPoint.update({
+              where: { id: stockPoint.id },
+              data: { quantite: Math.max(0, stockPoint.quantite - ligne.quantite) },
+            });
+          }
+
+          const variante = await tx.produitVariante.findUnique({
+            where: { id: ligne.varianteId },
+            select: { quantiteStock: true },
+          });
+          if (variante) {
+            await tx.produitVariante.update({
+              where: { id: ligne.varianteId },
+              data: { quantiteStock: Math.max(0, variante.quantiteStock - ligne.quantite) },
+            });
+          }
+
+          const stockAvant = stockPoint?.quantite ?? variante?.quantiteStock ?? 0;
+          const stockApres = Math.max(0, stockAvant - ligne.quantite);
+          await tx.stockMouvement.create({
+            data: {
+              varianteId: ligne.varianteId,
+              pointDeVenteId: vente.pointVenteId,
+              typeMouvement: 'VENTE',
+              quantite: -ligne.quantite,
+              stockAvant,
+              stockApres,
+              motif: `Validation facture brouillon ${vente.reference}`,
+              referenceDoc: vente.reference,
+            },
+          });
+        }
+
+        // 2. Appliquer la dette client si la facture validée reste impayée
+        if (vente.clientId && vente.montantRestant > 0) {
+          await tx.client.update({
+            where: { id: vente.clientId },
+            data: { soldeDette: { increment: vente.montantRestant } },
+          });
+        }
+
+        // 3. Passer la vente et la facture au statut final
+        await tx.vente.update({
+          where: { id },
+          data: {
+            statutPaiement: statutFinal,
+            notes: vente.notes ? `${vente.notes}\n[VALIDÉE le ${new Date().toLocaleString('fr-FR')}]` : `[VALIDÉE le ${new Date().toLocaleString('fr-FR')}]`,
+          },
+        });
+
+        const factureIds = vente.factures.map((f) => f.id);
+        if (factureIds.length > 0) {
+          await tx.facture.updateMany({
+            where: { id: { in: factureIds } },
+            data: { statut: statutFinal === 'PAYE' ? 'PAYEE' : 'IMPAYEE' },
+          });
+        }
+      }, {
+        maxWait: 20000,
+        timeout: 45000,
+      });
+
+      return NextResponse.json({
+        success: true,
+        message: `La facture brouillon ${vente.reference} a été validée. Le stock a été mis à jour.`,
+        statutPaiement: statutFinal,
+      });
     }
 
     if (action === 'RESTAURER') {
