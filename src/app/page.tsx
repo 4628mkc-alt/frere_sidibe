@@ -196,7 +196,7 @@ export default function DashboardPage() {
               {isAdmin ? 'Tableau de bord exécutif • Vue Multi-Boutiques' : 'Espace de Vente & Gestion'}
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-              Bienvenue sur <span className="text-gold-gradient">SIDIBE SERVICES</span>
+              Bienvenue sur <span className="text-gold-gradient">ETSGFC Établissement Guinéen De Fourniture Et Commerce</span>
             </h1>
             <p className="text-slate-400 text-sm max-w-xl">
               {isAdmin
@@ -731,13 +731,12 @@ export default function DashboardPage() {
                         <td className="px-5 py-3.5 font-bold text-amber-400">{formatCurrency(v.total)}</td>
                         <td className="px-5 py-3.5">
                           <span
-                            className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${
-                              v.statutPaiement === 'PAYE'
+                            className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${v.statutPaiement === 'PAYE'
                                 ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
                                 : v.statutPaiement === 'PARTIEL'
-                                ? 'bg-amber-500/15 text-amber-400 border border-amber-500/30'
-                                : 'bg-rose-500/15 text-rose-400 border border-rose-500/30'
-                            }`}
+                                  ? 'bg-amber-500/15 text-amber-400 border border-amber-500/30'
+                                  : 'bg-rose-500/15 text-rose-400 border border-rose-500/30'
+                              }`}
                           >
                             {v.statutPaiement === 'PAYE' ? 'Payé' : v.statutPaiement === 'PARTIEL' ? 'Acompte' : 'À crédit'}
                           </span>

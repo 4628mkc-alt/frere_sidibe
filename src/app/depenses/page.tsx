@@ -297,7 +297,7 @@ ${d.utilisateur ? `<div class="info-row"><span>Enregistré par :</span><span>${d
   </div>
 </div>
 <div class="footer">
-  Imprimé le ${new Date().toLocaleString('fr-FR')} — Sidibe Services v1.0 — Document d'archive officiel
+  Imprimé le ${new Date().toLocaleString('fr-FR')} — ETSGFC v1.0 — Document d'archive officiel
 </div>
 <script>window.onload=()=>{window.print();setTimeout(()=>window.close(),1000);}</script>
 </body>

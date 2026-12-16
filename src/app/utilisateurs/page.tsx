@@ -220,7 +220,7 @@ function UserModal({
           </SelectField>
 
           <div className="grid grid-cols-2 gap-3">
-            <InputField label="Téléphone" id="tel" value={form.telephone} onChange={set('telephone')} placeholder="Ex : 622 48 81 61" />
+            <InputField label="Téléphone" id="tel" value={form.telephone} onChange={set('telephone')} placeholder="Ex : 622 30 87 39" />
             <InputField label="Email" id="email" type="email" value={form.email} onChange={set('email')} placeholder="Ex : sidibeoumar@gmail.com" />
           </div>
 
@@ -516,8 +516,8 @@ export default function UsersPage() {
                           disabled={u.id === user?.id}
                           title={u.id === user?.id ? 'Vous ne pouvez pas supprimer votre propre compte' : 'Supprimer cet utilisateur'}
                           className={`p-2 rounded-xl transition-colors ${u.id === user?.id
-                              ? 'bg-slate-900 text-slate-600 cursor-not-allowed border border-slate-800'
-                              : 'bg-slate-800 text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 hover:border-rose-500/30'
+                            ? 'bg-slate-900 text-slate-600 cursor-not-allowed border border-slate-800'
+                            : 'bg-slate-800 text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 hover:border-rose-500/30'
                             }`}
                         >
                           <Trash2 className="w-3.5 h-3.5" />

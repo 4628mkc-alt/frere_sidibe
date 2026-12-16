@@ -474,7 +474,7 @@ export default function LoginPage() {
                 />
                 <Image
                   src={settings.logoUrl || '/img/logo.jpeg'}
-                  alt={settings.companyName || 'Logo Sidibe Services'}
+                  alt={settings.companyName || 'Logo ETSGFC'}
                   fill
                   unoptimized
                   sizes="(max-width: 640px) 96px, 112px"
@@ -584,7 +584,7 @@ export default function LoginPage() {
             Développer par COTECH SERVICES
           </div>
           <div className="pt-4 border-t border-slate-800/80 text-center text-xs text-slate-500">
-            Système multi-points de vente • Sidibe Services v1.0
+            Système multi-points de vente • ETSGFC v1.0
           </div>
         </div>
       </motion.div>

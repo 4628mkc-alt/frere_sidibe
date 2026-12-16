@@ -154,10 +154,10 @@ export default function CommandesPage() {
       if (json.success) {
         const filtered = searchTerm
           ? json.commandes.filter((c: Commande) =>
-              c.reference.toLowerCase().includes(searchTerm.toLowerCase()) ||
-              (c.nomClient || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-              (c.telephoneClient || '').includes(searchTerm)
-            )
+            c.reference.toLowerCase().includes(searchTerm.toLowerCase()) ||
+            (c.nomClient || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+            (c.telephoneClient || '').includes(searchTerm)
+          )
           : json.commandes;
         setCommandes(filtered);
       } else {
@@ -248,10 +248,10 @@ export default function CommandesPage() {
       referenceVente: commande.reference,
       dateFacture: commande.dateVente,
       boutique: {
-        nom: commande.pointVente?.nom || commande.pointVenteNom || 'Sidibe Services',
+        nom: commande.pointVente?.nom || commande.pointVenteNom || 'ETSGFC',
         ville: commande.pointVente?.ville || notes.ville || 'Guinée',
         adresse: 'Centre Commercial',
-        telephone: '+224 622 48 81 61',
+        telephone: '+224 622 30 87 39',
       },
       client: {
         nom: commande.client?.nom || commande.nomClient || 'Client',
@@ -287,10 +287,10 @@ export default function CommandesPage() {
       referenceVente: commande.reference,
       dateFacture: commande.dateVente,
       boutique: {
-        nom: commande.pointVente?.nom || commande.pointVenteNom || 'Sidibe Services',
+        nom: commande.pointVente?.nom || commande.pointVenteNom || 'ETSGFC',
         ville: commande.pointVente?.ville || notes.ville || 'Guinée',
         adresse: 'Centre Commercial',
-        telephone: '+224 622 48 81 61',
+        telephone: '+224 622 30 87 39',
       },
       client: {
         nom: commande.client?.nom || commande.nomClient || 'Client',
@@ -379,11 +379,10 @@ export default function CommandesPage() {
             <button
               key={s.id}
               onClick={() => setStatutFilter(s.id)}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all ${
-                statutFilter === s.id
-                  ? 'bg-sky-500 text-white font-bold shadow-md shadow-sky-500/20'
-                  : 'bg-slate-900 text-slate-400 hover:text-white border border-slate-800'
-              }`}
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all ${statutFilter === s.id
+                ? 'bg-sky-500 text-white font-bold shadow-md shadow-sky-500/20'
+                : 'bg-slate-900 text-slate-400 hover:text-white border border-slate-800'
+                }`}
             >
               {s.label}
             </button>
@@ -716,11 +715,10 @@ export default function CommandesPage() {
               exit={{ opacity: 0, scale: 0.9, y: 20 }}
               className="relative z-10 w-full max-w-md bg-slate-900 rounded-3xl border border-slate-700 p-6 shadow-2xl space-y-5"
             >
-              <div className={`flex items-center gap-3 p-4 rounded-2xl border ${
-                actionConfirm.action === 'VALIDER'
-                  ? 'bg-emerald-500/10 border-emerald-500/30'
-                  : 'bg-rose-500/10 border-rose-500/30'
-              }`}>
+              <div className={`flex items-center gap-3 p-4 rounded-2xl border ${actionConfirm.action === 'VALIDER'
+                ? 'bg-emerald-500/10 border-emerald-500/30'
+                : 'bg-rose-500/10 border-rose-500/30'
+                }`}>
                 {actionConfirm.action === 'VALIDER' ? (
                   <CheckCircle2 className="w-6 h-6 text-emerald-400 flex-shrink-0" />
                 ) : (
@@ -762,11 +760,10 @@ export default function CommandesPage() {
                 <button
                   disabled={processing}
                   onClick={handleAction}
-                  className={`px-6 py-2.5 rounded-xl text-white text-xs font-black flex items-center gap-2 shadow-lg transition-all disabled:opacity-50 ${
-                    actionConfirm.action === 'VALIDER'
-                      ? 'bg-emerald-600 hover:bg-emerald-500 shadow-emerald-600/30'
-                      : 'bg-rose-600 hover:bg-rose-500 shadow-rose-600/30'
-                  }`}
+                  className={`px-6 py-2.5 rounded-xl text-white text-xs font-black flex items-center gap-2 shadow-lg transition-all disabled:opacity-50 ${actionConfirm.action === 'VALIDER'
+                    ? 'bg-emerald-600 hover:bg-emerald-500 shadow-emerald-600/30'
+                    : 'bg-rose-600 hover:bg-rose-500 shadow-rose-600/30'
+                    }`}
                 >
                   {processing ? (
                     <RefreshCw className="w-4 h-4 animate-spin" />
@@ -778,8 +775,8 @@ export default function CommandesPage() {
                   {processing
                     ? 'Traitement...'
                     : actionConfirm.action === 'VALIDER'
-                    ? 'Confirmer la Validation'
-                    : 'Confirmer l\'Annulation'}
+                      ? 'Confirmer la Validation'
+                      : 'Confirmer l\'Annulation'}
                 </button>
               </div>
             </motion.div>

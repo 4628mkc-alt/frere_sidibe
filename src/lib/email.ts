@@ -1,5 +1,5 @@
 // src/lib/email.ts
-// Service d'envoi d'emails gratuit et multi-fournisseurs pour Sidibe Services (Guinée)
+// Service d'envoi d'emails gratuit et multi-fournisseurs pour ETSGFC (Guinée)
 // Supporte : Gmail SMTP (100% gratuit), Resend (3000/mois gratuit) et Brevo (300/jour gratuit)
 
 import nodemailer from 'nodemailer';
@@ -17,7 +17,7 @@ export interface EmailNotification {
 }
 
 // Configuration de l'administrateur
-export const ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'sidibeoumar413@gmail.com';
+export const ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'aboubacar622308739@gmail.com';
 export const SENDER_EMAIL = process.env.SMTP_FROM || process.env.SMTP_USER || 'notifications@sidibeservices.com';
 
 /**
@@ -47,7 +47,7 @@ export async function sendEmail(params: {
   try {
     // 1. Priorité 1 : Gmail SMTP Gratuit ou tout serveur SMTP (Hostinger, cPanel, Titan, etc.)
     const smtpHost = process.env.SMTP_HOST; // ex: smtp.gmail.com
-    const smtpUser = process.env.SMTP_USER; // ex: sidibeoumar413@gmail.com
+    const smtpUser = process.env.SMTP_USER; // ex: aboubacar622308739@gmail.com
     const smtpPass = process.env.SMTP_PASS; // ex: mot de passe d'application Google (16 lettres)
 
     if (smtpHost && smtpUser && smtpPass) {
@@ -87,7 +87,7 @@ export async function sendEmail(params: {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          from: 'SIDIBE SERVICES <onboarding@resend.dev>',
+          from: 'ETSGFC <onboarding@resend.dev>',
           to: [destinataire],
           subject: params.subject,
           html: params.html,
@@ -111,7 +111,7 @@ export async function sendEmail(params: {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          sender: { name: 'SIDIBE SERVICES', email: SENDER_EMAIL },
+          sender: { name: 'ETSGFC', email: SENDER_EMAIL },
           to: [{ email: destinataire }],
           subject: params.subject,
           htmlContent: params.html,
@@ -141,7 +141,7 @@ export async function sendEmail(params: {
 }
 
 // ============================================================================
-// TEMPLATES HTML AUX COULEURS DE SIDIBE SERVICES (Or & Ardoise Sombre)
+// TEMPLATES HTML AUX COULEURS DE ETSGFC (Or & Ardoise Sombre)
 // ============================================================================
 
 const emailWrapper = (content: string, preheader: string) => `
@@ -149,7 +149,7 @@ const emailWrapper = (content: string, preheader: string) => `
 <html lang="fr">
 <head>
   <meta charset="utf-8">
-  <title>SIDIBE SERVICES</title>
+  <title>ETSGFC</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #0f172a; margin: 0; padding: 20px; color: #f8fafc; }
@@ -175,14 +175,14 @@ const emailWrapper = (content: string, preheader: string) => `
   </div>
   <div class="card">
     <div class="header">
-      <h1>SIDIBE SERVICES</h1>
+      <h1>ETSGFC</h1>
       <p>Système de Gestion & ERP Multi-Boutiques (Guinée)</p>
     </div>
     <div class="body">
       ${content}
     </div>
     <div class="footer">
-      Cet email automatique a été généré par l'ERP Sidibe Services.<br>
+      Cet email automatique a été généré par l'ERP ETSGFC.<br>
       Kankan • Siguiri • Conakry — République de Guinée
     </div>
   </div>

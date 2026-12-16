@@ -151,45 +151,43 @@ export default function Sidebar({ isOpen, setIsOpen, hidden = false, onHide }: S
         <motion.div
           whileHover={{ x: hidden ? 0 : 4 }}
           whileTap={{ scale: 0.98 }}
-          className={`relative flex items-center ${hidden ? 'justify-center px-2' : 'justify-between px-3.5'} py-2.5 rounded-xl font-medium text-sm transition-all ${
-            isActive
+          className={`relative flex items-center ${hidden ? 'justify-center px-2' : 'justify-between px-3.5'} py-2.5 rounded-xl font-medium text-sm transition-all ${isActive
               ? 'ui-tab-soft-active border'
               : hasAlert
-              ? 'text-amber-100 hover:text-white border'
-              : 'text-slate-400 hover:text-slate-100 hover:bg-slate-900/60'
-          }`}
+                ? 'text-amber-100 hover:text-white border'
+                : 'text-slate-400 hover:text-slate-100 hover:bg-slate-900/60'
+            }`}
           style={
             !isActive && hasAlert
               ? {
-                  backgroundColor: 'var(--ui-accent-soft-bg)',
-                  borderColor: 'var(--ui-accent-border)',
-                }
+                backgroundColor: 'var(--ui-accent-soft-bg)',
+                borderColor: 'var(--ui-accent-border)',
+              }
               : undefined
           }
         >
           <div className={`flex items-center ${hidden ? 'justify-center' : 'gap-3'}`}>
             <div className="relative">
               <div
-                className={`p-1.5 rounded-lg transition-all ${
-                  isActive
+                className={`p-1.5 rounded-lg transition-all ${isActive
                     ? 'font-bold shadow-sm'
                     : hasAlert
-                    ? 'ring-1 shadow-sm'
-                    : 'bg-slate-900 text-slate-400'
-                }`}
+                      ? 'ring-1 shadow-sm'
+                      : 'bg-slate-900 text-slate-400'
+                  }`}
                 style={
                   isActive
                     ? {
-                        backgroundColor: 'var(--ui-tab)',
-                        color: 'var(--ui-tab-contrast)',
-                      }
+                      backgroundColor: 'var(--ui-tab)',
+                      color: 'var(--ui-tab-contrast)',
+                    }
                     : hasAlert
-                    ? {
+                      ? {
                         backgroundColor: 'var(--ui-accent-soft-bg)',
                         color: 'var(--ui-accent-text-dark)',
                         borderColor: 'var(--ui-accent-border)',
                       }
-                    : undefined
+                      : undefined
                 }
               >
                 <Icon className="w-4 h-4" />
@@ -228,15 +226,14 @@ export default function Sidebar({ isOpen, setIsOpen, hidden = false, onHide }: S
               )}
               {item.badge && (
                 <span
-                  className={`text-xs px-2 py-0.5 rounded-full font-semibold ${
-                    isActive ? '' : 'bg-slate-800 text-slate-300'
-                  }`}
+                  className={`text-xs px-2 py-0.5 rounded-full font-semibold ${isActive ? '' : 'bg-slate-800 text-slate-300'
+                    }`}
                   style={
                     isActive
                       ? {
-                          backgroundColor: 'var(--ui-tab)',
-                          color: 'var(--ui-tab-contrast)',
-                        }
+                        backgroundColor: 'var(--ui-tab)',
+                        color: 'var(--ui-tab-contrast)',
+                      }
                       : undefined
                   }
                 >
@@ -270,14 +267,13 @@ export default function Sidebar({ isOpen, setIsOpen, hidden = false, onHide }: S
 
       {/* Sidebar container */}
       <aside
-        className={`fixed top-0 left-0 bottom-0 z-40 ${hidden ? 'w-72 lg:w-20' : 'w-72'} bg-slate-950/95 border-r border-slate-800/80 backdrop-blur-xl flex flex-col transition-transform duration-300 ease-in-out ${
-          isOpen ? 'translate-x-0' : '-translate-x-full'
-        } lg:translate-x-0`}
+        className={`fixed top-0 left-0 bottom-0 z-40 ${hidden ? 'w-72 lg:w-20' : 'w-72'} bg-slate-950/95 border-r border-slate-800/80 backdrop-blur-xl flex flex-col transition-transform duration-300 ease-in-out ${isOpen ? 'translate-x-0' : '-translate-x-full'
+          } lg:translate-x-0`}
       >
         {/* Brand Header */}
         <div className={`${hidden ? 'p-3' : 'p-5'} border-b border-slate-800/60`}>
           <div className={`flex items-center ${hidden ? 'justify-center' : 'justify-between'} gap-2`}>
-            <Link href="/" className={`flex items-center ${hidden ? 'justify-center' : 'gap-3'} group min-w-0`} onClick={() => setIsOpen(false)} title={settings.companyName || 'SIDIBE SERVICES'}>
+            <Link href="/" className={`flex items-center ${hidden ? 'justify-center' : 'gap-3'} group min-w-0`} onClick={() => setIsOpen(false)} title={settings.companyName || 'ETSGFC'}>
               <div
                 className="relative w-11 h-11 rounded-2xl overflow-hidden flex items-center justify-center shadow-lg transition-all border shrink-0"
                 style={{
@@ -287,7 +283,7 @@ export default function Sidebar({ isOpen, setIsOpen, hidden = false, onHide }: S
               >
                 <img
                   src={settings.logoUrl || '/img/logo.jpeg'}
-                  alt={settings.companyName || 'Logo SIDIBE SERVICES'}
+                  alt={settings.companyName || 'Logo ETSGFC'}
                   className="w-full h-full object-cover"
                 />
               </div>
@@ -295,7 +291,7 @@ export default function Sidebar({ isOpen, setIsOpen, hidden = false, onHide }: S
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
                     <span className="font-extrabold text-base tracking-wide text-white transition-colors leading-tight truncate">
-                      {settings.companyName || 'SIDIBE SERVICES'}
+                      {settings.companyName || 'ETSGFC'}
                     </span>
                   </div>
                 </div>
@@ -339,7 +335,7 @@ export default function Sidebar({ isOpen, setIsOpen, hidden = false, onHide }: S
           </div>
         </div>
 
-                {/* Navigation List */}
+        {/* Navigation List */}
         <div className={`flex-1 ${hidden ? 'px-2' : 'px-4'} py-4 space-y-1 overflow-y-auto`}>
           {visibleNavItems.map(renderNavItem)}
 
@@ -378,7 +374,7 @@ export default function Sidebar({ isOpen, setIsOpen, hidden = false, onHide }: S
             )}
           </div>
         </div>
-</aside>
+      </aside>
     </>
   );
 }

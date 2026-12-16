@@ -266,7 +266,7 @@ export default function VentesPage() {
 
     const bVille = vente.pointVente?.ville || 'Guinée';
     const bAdresse = vente.pointVente?.adresse || '';
-    const bTel = vente.pointVente?.telephone || '+224 622 48 81 61';
+    const bTel = vente.pointVente?.telephone || '+224 622 30 87 39';
     const remise = Math.max(0, Math.round(vente.remise || 0));
     const sousTotal = Math.round(
       (vente.sousTotal || 0) > 0 ? vente.sousTotal! : vente.total + remise
@@ -277,7 +277,7 @@ export default function VentesPage() {
       referenceVente: vente.reference,
       dateFacture: vente.dateVente,
       boutique: {
-        nom: vente.pointVente?.nom || vente.pointVenteNom || 'Sidibe Services',
+        nom: vente.pointVente?.nom || vente.pointVenteNom || 'ETSGFC',
         ville: bVille,
         adresse: bAdresse,
         telephone: bTel,
@@ -293,20 +293,20 @@ export default function VentesPage() {
       lignes:
         vente.lignes && vente.lignes.length > 0
           ? vente.lignes.map((l) => ({
-              designation: l.nomProduit,
-              varianteInfo: l.varianteInfo,
-              quantite: l.quantite,
-              prixUnitaire: l.prixUnitaire,
-              totalLigne: l.totalLigne,
-            }))
+            designation: l.nomProduit,
+            varianteInfo: l.varianteInfo,
+            quantite: l.quantite,
+            prixUnitaire: l.prixUnitaire,
+            totalLigne: l.totalLigne,
+          }))
           : [
-              {
-                designation: 'Achat divers',
-                quantite: 1,
-                prixUnitaire: vente.total,
-                totalLigne: vente.total,
-              },
-            ],
+            {
+              designation: 'Achat divers',
+              quantite: 1,
+              prixUnitaire: vente.total,
+              totalLigne: vente.total,
+            },
+          ],
       sousTotal,
       remise,
       total: vente.total,
@@ -421,11 +421,10 @@ export default function VentesPage() {
               key={s.id}
               onClick={() => setStatutFilter(s.id)}
               data-ui-tab={statutFilter === s.id ? 'active' : 'idle'}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all ${
-                statutFilter === s.id
-                  ? 'bg-amber-500 text-slate-950 font-bold shadow-md shadow-amber-500/20'
-                  : 'bg-slate-900 text-slate-400 hover:text-white border border-slate-800'
-              }`}
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all ${statutFilter === s.id
+                ? 'bg-amber-500 text-slate-950 font-bold shadow-md shadow-amber-500/20'
+                : 'bg-slate-900 text-slate-400 hover:text-white border border-slate-800'
+                }`}
             >
               {s.label}
             </button>
@@ -487,27 +486,26 @@ export default function VentesPage() {
                     </td>
                     <td className="px-6 py-4">
                       <span
-                        className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold ${
-                          v.statutPaiement === 'SUPPRIMEE'
-                            ? 'bg-rose-500/15 text-rose-400 border border-rose-500/30'
-                            : v.statutPaiement === 'ANNULEE'
+                        className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold ${v.statutPaiement === 'SUPPRIMEE'
+                          ? 'bg-rose-500/15 text-rose-400 border border-rose-500/30'
+                          : v.statutPaiement === 'ANNULEE'
                             ? 'bg-slate-500/20 text-slate-300 border border-slate-500/30'
                             : v.statutPaiement === 'PAYE'
-                            ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
-                            : v.statutPaiement === 'PARTIEL'
-                            ? 'bg-amber-500/15 text-amber-400 border border-amber-500/30'
-                            : 'bg-rose-500/15 text-rose-400 border border-rose-500/30'
-                        }`}
+                              ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+                              : v.statutPaiement === 'PARTIEL'
+                                ? 'bg-amber-500/15 text-amber-400 border border-amber-500/30'
+                                : 'bg-rose-500/15 text-rose-400 border border-rose-500/30'
+                          }`}
                       >
                         {v.statutPaiement === 'SUPPRIMEE'
                           ? 'Supprimée'
                           : v.statutPaiement === 'ANNULEE'
-                          ? 'Annulée'
-                          : v.statutPaiement === 'PAYE'
-                          ? 'Payé'
-                          : v.statutPaiement === 'PARTIEL'
-                          ? 'Acompte'
-                          : 'À crédit'}
+                            ? 'Annulée'
+                            : v.statutPaiement === 'PAYE'
+                              ? 'Payé'
+                              : v.statutPaiement === 'PARTIEL'
+                                ? 'Acompte'
+                                : 'À crédit'}
                       </span>
                     </td>
                     <td className="px-6 py-4 text-right">
@@ -582,34 +580,33 @@ export default function VentesPage() {
                 />
                 <div>
                   <h2 className="text-xl font-black text-slate-900 tracking-wide flex items-center gap-1.5">
-                    {settings.companyName || 'SIDIBE SERVICES'}
+                    {settings.companyName || 'ETSGFC'}
                   </h2>
                   <p className="text-xs font-bold text-slate-700">
                     {selectedVente?.pointVente?.nom || selectedVente?.pointVenteNom || 'Boutique'}
                   </p>
                   <p className="text-[11px] text-slate-500">
                     {selectedVente?.pointVente?.adresse ? `${selectedVente.pointVente.adresse} • ` : ''}
-                    {selectedVente?.pointVente?.ville || 'Guinée'} • Tél: {selectedVente?.pointVente?.telephone || '+224 622 48 81 61'}
+                    {selectedVente?.pointVente?.ville || 'Guinée'} • Tél: {selectedVente?.pointVente?.telephone || '+224 622 30 87 39'}
                   </p>
                 </div>
               </div>
               <div className="text-right">
-                <span className={`text-xs px-2.5 py-1 rounded font-black uppercase ${
-                  selectedVente?.statutPaiement === 'SUPPRIMEE'
-                    ? 'bg-rose-100 text-rose-800'
-                    : selectedVente?.statutPaiement === 'ANNULEE'
+                <span className={`text-xs px-2.5 py-1 rounded font-black uppercase ${selectedVente?.statutPaiement === 'SUPPRIMEE'
+                  ? 'bg-rose-100 text-rose-800'
+                  : selectedVente?.statutPaiement === 'ANNULEE'
                     ? 'bg-slate-200 text-slate-700'
                     : (selectedVente?.montantRestant || 0) <= 0
-                    ? 'bg-emerald-100 text-emerald-800'
-                    : 'bg-amber-100 text-amber-800'
-                }`}>
+                      ? 'bg-emerald-100 text-emerald-800'
+                      : 'bg-amber-100 text-amber-800'
+                  }`}>
                   {selectedVente?.statutPaiement === 'SUPPRIMEE'
                     ? 'FACTURE SUPPRIMÉE'
                     : selectedVente?.statutPaiement === 'ANNULEE'
-                    ? 'FACTURE ANNULÉE'
-                    : (selectedVente?.montantRestant || 0) <= 0
-                    ? 'FACTURE PAYÉE'
-                    : 'AVOIR / CRÉDIT'}
+                      ? 'FACTURE ANNULÉE'
+                      : (selectedVente?.montantRestant || 0) <= 0
+                        ? 'FACTURE PAYÉE'
+                        : 'AVOIR / CRÉDIT'}
                 </span>
                 <p className="text-xs font-bold text-slate-900 mt-1">{selectedVente?.reference}</p>
                 <p className="text-[11px] text-slate-500">{formatDate(selectedVente?.dateVente)}</p>
@@ -625,7 +622,7 @@ export default function VentesPage() {
                 {selectedVente?.pointVente?.adresse && (
                   <p className="text-slate-600">Adresse : {selectedVente.pointVente.adresse}</p>
                 )}
-                <p className="text-slate-600">Tél : {selectedVente?.pointVente?.telephone || '+224 622 48 81 61'}</p>
+                <p className="text-slate-600">Tél : {selectedVente?.pointVente?.telephone || '+224 622 30 87 39'}</p>
               </div>
 
               <div className="p-3 rounded-xl bg-slate-50 border border-slate-100 space-y-1">
@@ -700,7 +697,7 @@ export default function VentesPage() {
 
             {/* Footer */}
             <div className="pt-4 border-t border-slate-200 text-center text-[10px] text-slate-400">
-              <p>Merci pour votre fidélité • SIDIBE SERVICES Guinée</p>
+              <p>Merci pour votre fidélité • ETSGFC Guinée</p>
             </div>
           </div>
 

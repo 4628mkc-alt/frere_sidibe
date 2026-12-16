@@ -261,7 +261,7 @@ function PDVFormModal({
             <InputField
               label="Téléphone"
               id="telephone"
-              placeholder="Ex :622 48 81 61"
+              placeholder="Ex :622 30 87 39"
               value={form.telephone}
               onChange={(e) => setForm((f) => ({ ...f, telephone: e.target.value }))}
             />
@@ -548,11 +548,10 @@ function PDVDetailModal({
                 </button>
                 <button
                   onClick={() => onTogglePause(pdv)}
-                  className={`flex-1 py-3 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 transition-all border shadow-lg ${
-                    pdv.active
-                      ? 'bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border-amber-500/30 shadow-amber-500/5'
-                      : 'bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border-emerald-500/30 shadow-emerald-500/5'
-                  }`}
+                  className={`flex-1 py-3 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 transition-all border shadow-lg ${pdv.active
+                    ? 'bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border-amber-500/30 shadow-amber-500/5'
+                    : 'bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border-emerald-500/30 shadow-emerald-500/5'
+                    }`}
                 >
                   {pdv.active ? (
                     <>
@@ -858,7 +857,7 @@ export default function PointsDeVentePage() {
             Points de Vente
           </h1>
           <p className="text-slate-400 text-sm mt-1">
-            {points.length} boutique(s) actives — Vue multi-villes Sidibe Services
+            {points.length} boutique(s) actives — Vue multi-villes ETSGFC
           </p>
         </div>
 
@@ -912,11 +911,10 @@ export default function PointsDeVentePage() {
               key={v}
               onClick={() => setFilterVille(v)}
               data-ui-tab={filterVille === v ? 'active' : 'idle'}
-              className={`px-4 py-2 rounded-xl text-sm font-semibold whitespace-nowrap transition-all ${
-                filterVille === v
-                  ? 'bg-amber-500 text-black shadow-lg shadow-amber-500/20'
-                  : 'bg-slate-900 border border-slate-700 text-slate-300 hover:text-white'
-              }`}
+              className={`px-4 py-2 rounded-xl text-sm font-semibold whitespace-nowrap transition-all ${filterVille === v
+                ? 'bg-amber-500 text-black shadow-lg shadow-amber-500/20'
+                : 'bg-slate-900 border border-slate-700 text-slate-300 hover:text-white'
+                }`}
             >
               {v === 'all' ? ' Toutes les villes' : ` ${v}`}
             </button>
@@ -1095,11 +1093,10 @@ export default function PointsDeVentePage() {
                         <button
                           onClick={(e) => handleTogglePause(p, e)}
                           title={p.active ? "Mettre en pause les activités de cette boutique" : "Réactiver la boutique"}
-                          className={`flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-bold transition-all border shadow-sm ${
-                            p.active
-                              ? 'bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border-amber-500/30'
-                              : 'bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
-                          }`}
+                          className={`flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-bold transition-all border shadow-sm ${p.active
+                            ? 'bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border-amber-500/30'
+                            : 'bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
+                            }`}
                         >
                           {p.active ? (
                             <>

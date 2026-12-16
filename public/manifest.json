@@ -1,6 +1,6 @@
 {
   "name": "Sidibe Multi-Services",
-  "short_name": "Sidibe Services",
+  "short_name": "ETSGFC ",
   "description": "Boutique en ligne & application officielle de Sidibe Multi-Services. Décoration d'intérieur, rideaux luxueux, draps & parures de lit, tapis et mobilier en Guinée.",
   "id": "/boutique",
   "start_url": "/boutique?source=pwa",
@@ -10,7 +10,11 @@
   "background_color": "#090d16",
   "theme_color": "#f59e0b",
   "lang": "fr",
-  "categories": ["shopping", "business", "lifestyle"],
+  "categories": [
+    "shopping",
+    "business",
+    "lifestyle"
+  ],
   "icons": [
     {
       "src": "/icons/icon-72x72.png",
@@ -67,28 +71,48 @@
       "short_name": "Boutique",
       "description": "Explorer le catalogue et commander",
       "url": "/boutique",
-      "icons": [{ "src": "/icons/icon-96x96.png", "sizes": "96x96" }]
+      "icons": [
+        {
+          "src": "/icons/icon-96x96.png",
+          "sizes": "96x96"
+        }
+      ]
     },
     {
       "name": "Point de Vente (POS)",
       "short_name": "Caisse",
       "description": "Ouvrir la caisse enregistreuse",
       "url": "/pos",
-      "icons": [{ "src": "/icons/icon-96x96.png", "sizes": "96x96" }]
+      "icons": [
+        {
+          "src": "/icons/icon-96x96.png",
+          "sizes": "96x96"
+        }
+      ]
     },
     {
       "name": "Ventes du jour",
       "short_name": "Ventes",
       "description": "Voir les ventes du jour",
       "url": "/ventes",
-      "icons": [{ "src": "/icons/icon-96x96.png", "sizes": "96x96" }]
+      "icons": [
+        {
+          "src": "/icons/icon-96x96.png",
+          "sizes": "96x96"
+        }
+      ]
     },
     {
       "name": "Catalogue & Stock",
       "short_name": "Produits",
       "description": "Gérer le catalogue de produits",
       "url": "/produits",
-      "icons": [{ "src": "/icons/icon-96x96.png", "sizes": "96x96" }]
+      "icons": [
+        {
+          "src": "/icons/icon-96x96.png",
+          "sizes": "96x96"
+        }
+      ]
     }
   ],
   "screenshots": [

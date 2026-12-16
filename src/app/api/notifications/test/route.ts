@@ -12,8 +12,8 @@ export async function POST(req: NextRequest) {
       const resSms = await sendSms({
         to: destinataire,
         type: 'COMMANDE_CLIENT',
-        titre: 'Test Alerte SMS Sidibe Services',
-        message: '🔔 Ceci est un test de notification SMS automatique depuis votre ERP Sidibe Services (Guinée) !',
+        titre: 'Test Alerte SMS ETSGFC',
+        message: '🔔 Ceci est un test de notification SMS automatique depuis votre ERP ETSGFC (Guinée) !',
         reference: 'TEST-SMS',
       });
 
@@ -28,19 +28,19 @@ export async function POST(req: NextRequest) {
     const destinataireEmail = to || ADMIN_EMAIL;
     const resMail = await sendEmail({
       to: destinataireEmail,
-      subject: '✅ Test de Notification Email - Sidibe Services',
+      subject: '✅ Test de Notification Email - ETSGFC',
       html: `
         <div style="font-family: Arial, sans-serif; padding: 20px; background-color: #0f172a; color: #fff; border-radius: 12px;">
           <h2 style="color: #f59e0b; margin-top: 0;">Test d'Email Réussi !</h2>
           <p>Bonjour cher Administrateur,</p>
-          <p>Ce message confirme que le service d'envoi d'emails automatique de votre ERP <strong>Sidibe Services</strong> est correctement configuré et opérationnel.</p>
+          <p>Ce message confirme que le service d'envoi d'emails automatique de votre ERP <strong>ETSGFC</strong> est correctement configuré et opérationnel.</p>
           <div style="background: #1e293b; padding: 12px 16px; border-radius: 8px; border-left: 4px solid #f59e0b; margin: 15px 0;">
             <p style="margin: 0; font-size: 13px; color: #94a3b8;">
               Vous recevrez désormais des alertes automatiques lors d'une <strong>nouvelle commande client</strong>, d'un <strong>versement de caisse</strong> ou d'un <strong>stock faible (&le; 10 unités)</strong>.
             </p>
           </div>
           <p style="font-size: 11px; color: #64748b; margin-top: 25px;">
-            SIDIBE SERVICES • Kankan • Siguiri • Conakry — République de Guinée
+            ETSGFC • Kankan • Siguiri • Conakry — République de Guinée
           </p>
         </div>
       `,

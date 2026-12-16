@@ -237,11 +237,11 @@ export async function generateProductsPdfDoc(options: ProductsPdfOptions): Promi
   const marginX = 14;
   const usableWidth = pageWidth - marginX * 2; // 269mm
 
-  const companyName = safePdfText(company?.companyName) || 'SIDIBE SERVICES';
+  const companyName = safePdfText(company?.companyName) || 'ETSGFC';
   const companyDesc =
     safePdfText(company?.description) ||
     "Décoration d'Intérieur | Rideaux | Linge de Lit | Tapis & Mobilier";
-  const companyTel = safePdfText(company?.telephone) || '+224 622 48 81 61';
+  const companyTel = safePdfText(company?.telephone) || '+224 622 30 87 39';
   const companyEmail = safePdfText(company?.email) || '';
   const companyAddr = safePdfText(company?.adresse) || 'République de Guinée';
   const cleanBoutiqueLabel = safePdfText(boutiqueLabel) || 'Toutes les Boutiques (Stock Global)';
@@ -276,7 +276,7 @@ export async function generateProductsPdfDoc(options: ProductsPdfOptions): Promi
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(15.5);
 
-  if (companyName.toUpperCase() === 'SIDIBE SERVICES') {
+  if (companyName.toUpperCase() === 'ETSGFC') {
     doc.setTextColor(15, 23, 42);
     doc.text('SIDIBE', brandTextX, 20.5);
     const w = doc.getTextWidth('SIDIBE ');
@@ -374,39 +374,39 @@ export async function generateProductsPdfDoc(options: ProductsPdfOptions): Promi
     sub: string;
     accent: [number, number, number];
   }> = [
-    {
-      label: 'CATALOGUE EXPORTÉ',
-      value: `${formatIntPdf(productCount)} article${productCount > 1 ? 's' : ''}`,
-      sub:
-        rows.length !== productCount
-          ? `${formatIntPdf(rows.length)} variantes détaillées`
-          : 'Catalogue complet filtré',
-      accent: [217, 119, 6],
-    },
-    {
-      label: 'STOCK DISPONIBLE',
-      value: `${formatIntPdf(totalStock)} unités`,
-      sub:
-        outOfStockCount > 0 || lowStockCount > 0
-          ? `${outOfStockCount} rupture(s) | ${lowStockCount} stock faible`
-          : 'Tous les niveaux de stock sains',
-      accent: [22, 163, 74],
-    },
-    {
-      label: 'MOUVEMENTS CUMULÉS',
-      value: `${formatIntPdf(totalVendu)} vendues`,
-      sub: `Entrées totales : ${formatIntPdf(totalEntrees)} unités`,
-      accent: [2, 132, 199],
-    },
-    {
-      label: 'VALEUR STOCK (VENTE)',
-      value: formatMoneyPdf(totalRetailValue, devise),
-      sub: showCost
-        ? `Valeur d'achat : ${formatMoneyPdf(totalCostValue, devise)}`
-        : cleanBoutiqueLabel,
-      accent: [15, 23, 42],
-    },
-  ];
+      {
+        label: 'CATALOGUE EXPORTÉ',
+        value: `${formatIntPdf(productCount)} article${productCount > 1 ? 's' : ''}`,
+        sub:
+          rows.length !== productCount
+            ? `${formatIntPdf(rows.length)} variantes détaillées`
+            : 'Catalogue complet filtré',
+        accent: [217, 119, 6],
+      },
+      {
+        label: 'STOCK DISPONIBLE',
+        value: `${formatIntPdf(totalStock)} unités`,
+        sub:
+          outOfStockCount > 0 || lowStockCount > 0
+            ? `${outOfStockCount} rupture(s) | ${lowStockCount} stock faible`
+            : 'Tous les niveaux de stock sains',
+        accent: [22, 163, 74],
+      },
+      {
+        label: 'MOUVEMENTS CUMULÉS',
+        value: `${formatIntPdf(totalVendu)} vendues`,
+        sub: `Entrées totales : ${formatIntPdf(totalEntrees)} unités`,
+        accent: [2, 132, 199],
+      },
+      {
+        label: 'VALEUR STOCK (VENTE)',
+        value: formatMoneyPdf(totalRetailValue, devise),
+        sub: showCost
+          ? `Valeur d'achat : ${formatMoneyPdf(totalCostValue, devise)}`
+          : cleanBoutiqueLabel,
+        accent: [15, 23, 42],
+      },
+    ];
 
   kpiCards.forEach((card, idx) => {
     const x = marginX + idx * (kpiW + kpiGap);
@@ -447,32 +447,32 @@ export async function generateProductsPdfDoc(options: ProductsPdfOptions): Promi
   // 6. Construction du tableau autoTable
   const head = showCost
     ? [
-        [
-          'N°',
-          'Produit & Référence',
-          'Catégorie',
-          'Image',
-          'Prix Vente',
-          'Coût Achat',
-          'Entrées',
-          'Vendues',
-          'Stock',
-          'Valeur Stock',
-        ],
-      ]
+      [
+        'N°',
+        'Produit & Référence',
+        'Catégorie',
+        'Image',
+        'Prix Vente',
+        'Coût Achat',
+        'Entrées',
+        'Vendues',
+        'Stock',
+        'Valeur Stock',
+      ],
+    ]
     : [
-        [
-          'N°',
-          'Produit & Référence',
-          'Catégorie',
-          'Image',
-          'Prix Vente',
-          'Entrées',
-          'Vendues',
-          'Stock',
-          'Valeur Stock',
-        ],
-      ];
+      [
+        'N°',
+        'Produit & Référence',
+        'Catégorie',
+        'Image',
+        'Prix Vente',
+        'Entrées',
+        'Vendues',
+        'Stock',
+        'Valeur Stock',
+      ],
+    ];
   const stockColIndex = showCost ? 8 : 7;
   const entreesColIndex = showCost ? 6 : 5;
   const venduesColIndex = showCost ? 7 : 6;
@@ -511,53 +511,53 @@ export async function generateProductsPdfDoc(options: ProductsPdfOptions): Promi
 
   const footRow = showCost
     ? [
-        '',
-        `TOTAL GENERAL (${formatIntPdf(productCount)} article${productCount > 1 ? 's' : ''})`,
-        '',
-        `${formatIntPdf(rows.length)} ligne(s)`,
-        '',
-        '',
-        formatIntPdf(totalEntrees),
-        formatIntPdf(totalVendu),
-        formatIntPdf(totalStock),
-        formatMoneyPdf(totalRetailValue, devise),
-      ]
+      '',
+      `TOTAL GENERAL (${formatIntPdf(productCount)} article${productCount > 1 ? 's' : ''})`,
+      '',
+      `${formatIntPdf(rows.length)} ligne(s)`,
+      '',
+      '',
+      formatIntPdf(totalEntrees),
+      formatIntPdf(totalVendu),
+      formatIntPdf(totalStock),
+      formatMoneyPdf(totalRetailValue, devise),
+    ]
     : [
-        '',
-        `TOTAL GENERAL (${formatIntPdf(productCount)} article${productCount > 1 ? 's' : ''})`,
-        '',
-        `${formatIntPdf(rows.length)} ligne(s)`,
-        '',
-        formatIntPdf(totalEntrees),
-        formatIntPdf(totalVendu),
-        formatIntPdf(totalStock),
-        formatMoneyPdf(totalRetailValue, devise),
-      ];
+      '',
+      `TOTAL GENERAL (${formatIntPdf(productCount)} article${productCount > 1 ? 's' : ''})`,
+      '',
+      `${formatIntPdf(rows.length)} ligne(s)`,
+      '',
+      formatIntPdf(totalEntrees),
+      formatIntPdf(totalVendu),
+      formatIntPdf(totalStock),
+      formatMoneyPdf(totalRetailValue, devise),
+    ];
 
   const columnStyles: Record<number, Record<string, unknown>> = showCost
     ? {
-        0: { cellWidth: 10, halign: 'center' },
-        1: { cellWidth: 58, halign: 'left' },
-        2: { cellWidth: 30, halign: 'left' },  // Catégorie
-        3: { cellWidth: 18, halign: 'center' }, // Image
-        4: { cellWidth: 28, halign: 'right', fontStyle: 'bold', textColor: [15, 23, 42] },
-        5: { cellWidth: 26, halign: 'right', textColor: [100, 116, 139] },
-        6: { cellWidth: 20, halign: 'center' },
-        7: { cellWidth: 20, halign: 'center' },
-        8: { cellWidth: 20, halign: 'center', fontStyle: 'bold' },
-        9: { cellWidth: 39, halign: 'right', fontStyle: 'bold', textColor: [15, 23, 42] },
-      }
+      0: { cellWidth: 10, halign: 'center' },
+      1: { cellWidth: 58, halign: 'left' },
+      2: { cellWidth: 30, halign: 'left' },  // Catégorie
+      3: { cellWidth: 18, halign: 'center' }, // Image
+      4: { cellWidth: 28, halign: 'right', fontStyle: 'bold', textColor: [15, 23, 42] },
+      5: { cellWidth: 26, halign: 'right', textColor: [100, 116, 139] },
+      6: { cellWidth: 20, halign: 'center' },
+      7: { cellWidth: 20, halign: 'center' },
+      8: { cellWidth: 20, halign: 'center', fontStyle: 'bold' },
+      9: { cellWidth: 39, halign: 'right', fontStyle: 'bold', textColor: [15, 23, 42] },
+    }
     : {
-        0: { cellWidth: 10, halign: 'center' },
-        1: { cellWidth: 70, halign: 'left' },
-        2: { cellWidth: 34, halign: 'left' },  // Catégorie
-        3: { cellWidth: 18, halign: 'center' }, // Image
-        4: { cellWidth: 30, halign: 'right', fontStyle: 'bold', textColor: [15, 23, 42] },
-        5: { cellWidth: 24, halign: 'center' },
-        6: { cellWidth: 24, halign: 'center' },
-        7: { cellWidth: 24, halign: 'center', fontStyle: 'bold' },
-        8: { cellWidth: 35, halign: 'right', fontStyle: 'bold', textColor: [15, 23, 42] },
-      };
+      0: { cellWidth: 10, halign: 'center' },
+      1: { cellWidth: 70, halign: 'left' },
+      2: { cellWidth: 34, halign: 'left' },  // Catégorie
+      3: { cellWidth: 18, halign: 'center' }, // Image
+      4: { cellWidth: 30, halign: 'right', fontStyle: 'bold', textColor: [15, 23, 42] },
+      5: { cellWidth: 24, halign: 'center' },
+      6: { cellWidth: 24, halign: 'center' },
+      7: { cellWidth: 24, halign: 'center', fontStyle: 'bold' },
+      8: { cellWidth: 35, halign: 'right', fontStyle: 'bold', textColor: [15, 23, 42] },
+    };
 
   const runAutoTable =
     typeof autoTable === 'function' ? autoTable : (autoTable as unknown as { default: typeof autoTable }).default;

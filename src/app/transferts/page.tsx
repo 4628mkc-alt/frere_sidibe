@@ -357,7 +357,7 @@ export default function TransfertsPage() {
   </div>
 </div>
 <div class="footer">
-  Imprimé le ${new Date().toLocaleString('fr-FR')} — Sidibe Services v1.0 — Document d'archive officiel
+  Imprimé le ${new Date().toLocaleString('fr-FR')} — ETSGFC v1.0 — Document d'archive officiel
 </div>
 <script>window.onload=()=>{window.print();setTimeout(()=>window.close(),1000);}</script>
 </body>
@@ -651,8 +651,8 @@ export default function TransfertsPage() {
                         onClick={() => addToCart(p, v)}
                         disabled={dispo <= 0}
                         className={`w-full text-left px-3 py-2 rounded-xl border text-xs flex items-center justify-between transition-all ${dispo > 0
-                            ? 'bg-slate-800/80 border-slate-700 hover:border-amber-400/50 hover:bg-slate-800'
-                            : 'bg-slate-900/50 border-slate-800/50 opacity-40 cursor-not-allowed'
+                          ? 'bg-slate-800/80 border-slate-700 hover:border-amber-400/50 hover:bg-slate-800'
+                          : 'bg-slate-900/50 border-slate-800/50 opacity-40 cursor-not-allowed'
                           }`}
                       >
                         <div>

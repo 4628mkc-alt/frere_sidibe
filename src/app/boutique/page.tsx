@@ -88,7 +88,7 @@ const CATEGORIES_ICONS: Record<string, string> = {
   Accessoires: '👜',
 };
 
-// Photos de référence haute qualité adaptées aux collections de Sidibe Services
+// Photos de référence haute qualité adaptées aux collections de ETSGFC
 const CATEGORIES_DEFAULT_IMAGES: Record<string, string> = {
   'Oreillers & Coussins': 'https://images.unsplash.com/photo-1584100936595-c0654b55a2e2?auto=format&fit=crop&w=800&q=80',
   Tapis: 'https://images.unsplash.com/photo-1600121848594-d8644e57abab?auto=format&fit=crop&w=800&q=80',
@@ -403,7 +403,7 @@ export default function BoutiqueVitrinePage() {
           </div>
           <div className="hidden sm:flex items-center gap-4 text-xs font-semibold">
             <span className="flex items-center gap-1">
-              <Phone className="w-3.5 h-3.5" /> +224 622 48 81 61
+              <Phone className="w-3.5 h-3.5" />+224 622 30 87 39
             </span>
             <span className="flex items-center gap-1">
               <Clock className="w-3.5 h-3.5" /> Ouvert 7j/7 : 08h - 18h
@@ -423,7 +423,7 @@ export default function BoutiqueVitrinePage() {
               <div className="w-full h-full bg-[#0b101b] rounded-[14px] flex items-center justify-center overflow-hidden">
                 <img
                   src={settings.logoUrl || '/img/logo.jpeg'}
-                  alt={settings.companyName || 'Logo SIDIBE SERVICES'}
+                  alt={settings.companyName || 'Logo ETSGFC'}
                   className="w-full h-full object-cover"
                 />
               </div>
@@ -431,7 +431,7 @@ export default function BoutiqueVitrinePage() {
             <div>
               <div className="flex items-center gap-1.5">
                 <span className="font-extrabold text-base tracking-wide text-white group-hover:text-amber-400 transition-colors">
-                  {settings.companyName || 'SIDIBE SERVICES'}
+                  {settings.companyName || 'ETSGFC'}
                 </span>
               </div>
               <p className="text-[11px] text-slate-400 -mt-0.5 hidden xs:block">
@@ -545,7 +545,7 @@ export default function BoutiqueVitrinePage() {
           {/* Photo principale : rideaux luxueux */}
           <img
             src="https://images.unsplash.com/photo-1513694203232-719a280e022f?auto=format&fit=crop&w=1800&q=85"
-            alt="Rideaux luxueux Sidibe Services"
+            alt="Rideaux luxueux ETSGFC"
             className="absolute inset-0 w-full h-full object-cover object-center"
           />
           {/* Overlay gradient sombre pour lisibilité du texte */}
@@ -569,7 +569,7 @@ export default function BoutiqueVitrinePage() {
             <div className="absolute inset-0 bg-gradient-to-l from-[#080c14]/40 to-transparent" />
           </div>
           {/* Grain de texture subtil */}
-          <div className="absolute inset-0 opacity-[0.03]" style={{backgroundImage: 'url(https://grainy-gradients.vercel.app/noise.svg)'}} />
+          <div className="absolute inset-0 opacity-[0.03]" style={{ backgroundImage: 'url(https://grainy-gradients.vercel.app/noise.svg)' }} />
         </div>
 
         {/* Cercles lumineux d'ambiance (par-dessus l'image) */}
@@ -585,7 +585,7 @@ export default function BoutiqueVitrinePage() {
               </div>
 
               <h1 className="text-3xl sm:text-5xl font-black text-white tracking-tight leading-tight">
-                Sublimez Votre Intérieur avec <span className="text-gold-gradient">SIDIBE SERVICES</span>
+                Sublimez Votre Intérieur avec <span className="text-gold-gradient">ETSGFC</span>
               </h1>
 
               <p className="text-sm sm:text-base text-slate-200 leading-relaxed drop-shadow-lg">
@@ -675,8 +675,8 @@ export default function BoutiqueVitrinePage() {
               onClick={() => setSelectedCategorie('all')}
               data-ui-tab={selectedCategorie === 'all' ? 'active' : 'idle'}
               className={`px-4 py-2 rounded-2xl text-xs font-bold whitespace-nowrap transition-all flex items-center gap-2 ${selectedCategorie === 'all'
-                  ? 'bg-amber-500 text-black shadow-lg shadow-amber-500/20 scale-105'
-                  : 'bg-slate-900 border border-slate-700 text-slate-300 hover:text-white hover:border-slate-600'
+                ? 'bg-amber-500 text-black shadow-lg shadow-amber-500/20 scale-105'
+                : 'bg-slate-900 border border-slate-700 text-slate-300 hover:text-white hover:border-slate-600'
                 }`}
             >
               <span>✨</span>
@@ -697,8 +697,8 @@ export default function BoutiqueVitrinePage() {
                   onClick={() => setSelectedCategorie(cat)}
                   data-ui-tab={isSelected ? 'active' : 'idle'}
                   className={`px-4 py-2 rounded-2xl text-xs font-bold whitespace-nowrap transition-all flex items-center gap-2 ${isSelected
-                      ? 'bg-amber-500 text-black shadow-lg shadow-amber-500/20 scale-105'
-                      : 'bg-slate-900 border border-slate-700 text-slate-300 hover:text-white hover:border-slate-600'
+                    ? 'bg-amber-500 text-black shadow-lg shadow-amber-500/20 scale-105'
+                    : 'bg-slate-900 border border-slate-700 text-slate-300 hover:text-white hover:border-slate-600'
                     }`}
                 >
                   <span>{icon}</span>
@@ -820,8 +820,8 @@ export default function BoutiqueVitrinePage() {
                     <div className="absolute top-3 right-3 z-10">
                       <span
                         className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${enStock
-                            ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
-                            : 'bg-rose-500/15 border-rose-500/30 text-rose-300'
+                          ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
+                          : 'bg-rose-500/15 border-rose-500/30 text-rose-300'
                           }`}
                       >
                         {enStock ? `En Stock (${totalStock})` : 'Sur Commande'}
@@ -1113,8 +1113,8 @@ export default function BoutiqueVitrinePage() {
                                 key={v.id}
                                 onClick={() => setModalVarianteId(v.id)}
                                 className={`p-2.5 rounded-xl border text-left flex items-center justify-between text-xs transition-all ${isSelected
-                                    ? 'bg-amber-500/20 border-amber-500 text-white font-bold'
-                                    : 'bg-slate-800/60 border-slate-700 text-slate-300 hover:bg-slate-800'
+                                  ? 'bg-amber-500/20 border-amber-500 text-white font-bold'
+                                  : 'bg-slate-800/60 border-slate-700 text-slate-300 hover:bg-slate-800'
                                   }`}
                               >
                                 <span>{info}</span>
@@ -1261,7 +1261,7 @@ export default function BoutiqueVitrinePage() {
                   <input
                     type="tel"
                     required
-                    placeholder="Ex: 622 48 81 61"
+                    placeholder="Ex: 622 30 87 39"
                     value={formData.telephoneClient}
                     onChange={(e) => setFormData((f) => ({ ...f, telephoneClient: e.target.value }))}
                     className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500"
@@ -1274,8 +1274,8 @@ export default function BoutiqueVitrinePage() {
                     type="button"
                     onClick={() => setFormData((f) => ({ ...f, typeLivraison: 'LIVRAISON' }))}
                     className={`p-3 rounded-2xl border text-left text-xs transition-all ${formData.typeLivraison === 'LIVRAISON'
-                        ? 'bg-amber-500/20 border-amber-500 text-white font-bold'
-                        : 'bg-slate-950 border-slate-800 text-slate-400'
+                      ? 'bg-amber-500/20 border-amber-500 text-white font-bold'
+                      : 'bg-slate-950 border-slate-800 text-slate-400'
                       }`}
                   >
                     <div className="flex items-center gap-2 mb-1">
@@ -1289,8 +1289,8 @@ export default function BoutiqueVitrinePage() {
                     type="button"
                     onClick={() => setFormData((f) => ({ ...f, typeLivraison: 'RETRAIT_BOUTIQUE' }))}
                     className={`p-3 rounded-2xl border text-left text-xs transition-all ${formData.typeLivraison === 'RETRAIT_BOUTIQUE'
-                        ? 'bg-amber-500/20 border-amber-500 text-white font-bold'
-                        : 'bg-slate-950 border-slate-800 text-slate-400'
+                      ? 'bg-amber-500/20 border-amber-500 text-white font-bold'
+                      : 'bg-slate-950 border-slate-800 text-slate-400'
                       }`}
                   >
                     <div className="flex items-center gap-2 mb-1">
@@ -1467,7 +1467,7 @@ export default function BoutiqueVitrinePage() {
             <div className="space-y-3">
               <div className="flex items-center gap-2">
                 <Store className="w-5 h-5 text-amber-400" />
-                <span className="font-black text-white text-sm tracking-tight">SIDIBE SERVICES</span>
+                <span className="font-black text-white text-sm tracking-tight">ETSGFC</span>
               </div>
               <p className="text-[11px] leading-relaxed text-slate-400">
                 Spécialiste de la décoration d&apos;intérieur, des tapis de luxe, du linge de lit et des rideaux de qualité supérieure en République de Guinée.
@@ -1504,7 +1504,7 @@ export default function BoutiqueVitrinePage() {
           </div>
 
           <div className="pt-6 border-t border-slate-800/80 flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px] text-slate-500">
-            <p>© {new Date().getFullYear()} Sidibe Services. Tous droits réservés.</p>
+            <p>© {new Date().getFullYear()} ETSGFC. Tous droits réservés.</p>
             <p>Développé par COTECH SERVICES</p>
           </div>
         </div>

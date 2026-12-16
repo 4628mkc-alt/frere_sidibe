@@ -49,7 +49,7 @@ export async function POST(req: NextRequest) {
 
     const boutiqueVille = user.pointVenteDefaut?.ville || user.ville || 'Guinée';
     const boutiqueAdresse = user.pointVenteDefaut?.adresse || '';
-    const boutiqueTelephone = user.pointVenteDefaut?.telephone || user.telephone || '+224 622 48 81 61';
+    const boutiqueTelephone = user.pointVenteDefaut?.telephone || user.telephone || '+224 622 30 87 39';
 
     const sessionData = {
       id: user.id,

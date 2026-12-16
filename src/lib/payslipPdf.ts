@@ -162,11 +162,11 @@ export async function generatePayslipPdfDoc(
   const marginX = 14;
   const usableWidth = pageWidth - marginX * 2; // 182mm
 
-  const companyName = safePdfText(company?.companyName) || 'SIDIBE SERVICES';
+  const companyName = safePdfText(company?.companyName) || 'ETSGFC';
   const companyDesc =
     safePdfText(company?.description) ||
     "Décoration d'Intérieur | Rideaux | Linge de Lit | Tapis & Mobilier";
-  const companyTel = safePdfText(company?.telephone) || '+224 622 48 81 61';
+  const companyTel = safePdfText(company?.telephone) || '+224 622 30 87 39';
   const companyEmail = safePdfText(company?.email) || '';
   const companyAddr = safePdfText(company?.adresse) || 'République de Guinée';
 
@@ -175,8 +175,7 @@ export async function generatePayslipPdfDoc(
   const employeeRole = safePdfText(payslip.utilisateur?.role) || 'Vendeur / Gérant';
   const employeePhone = safePdfText(payslip.utilisateur?.telephone) || 'Non renseigné';
   const boutiqueLabel = safePdfText(
-    `${payslip.pointDeVente?.nom || 'Boutique'}${
-      payslip.pointDeVente?.codeBoutique ? ` (${payslip.pointDeVente.codeBoutique})` : ''
+    `${payslip.pointDeVente?.nom || 'Boutique'}${payslip.pointDeVente?.codeBoutique ? ` (${payslip.pointDeVente.codeBoutique})` : ''
     }`
   );
   const periodLabel = safePdfText(details.periodLabel);
@@ -210,7 +209,7 @@ export async function generatePayslipPdfDoc(
   const brandTextX = logoX + logoSize + 4.5;
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(14);
-  if (companyName.toUpperCase() === 'SIDIBE SERVICES') {
+  if (companyName.toUpperCase() === 'ETSGFC') {
     doc.setTextColor(15, 23, 42);
     doc.text('SIDIBE', brandTextX, 20.5);
     const w = doc.getTextWidth('SIDIBE ');
@@ -489,7 +488,7 @@ export async function sendPayslipViaWhatsApp(
 }> {
   const details = payslip.details || parseSalaireMetadata(payslip);
   const devise = options.devise || 'GNF';
-  const companyName = options.company?.companyName || 'SIDIBE SERVICES';
+  const companyName = options.company?.companyName || 'ETSGFC';
   const doc = await generatePayslipPdfDoc(payslip, options);
   const fileName = buildPayslipFileName(payslip);
 

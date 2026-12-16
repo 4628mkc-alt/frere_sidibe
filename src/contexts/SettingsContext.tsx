@@ -48,11 +48,11 @@ export interface CompanySettings {
 }
 
 const defaultSettings: CompanySettings = {
-  companyName: 'SIDIBE SERVICES',
+  companyName: 'ETSGFC',
   logoUrl: '/img/logo.jpeg',
   description: 'Décoration, rideaux, linge de lit, tapis et mobilier en Guinée',
-  telephone: '+224 622 48 81 61',
-  email: 'sidibeoumar413@gmail.com',
+  telephone: '+224 622 30 87 39',
+  email: 'aboubacar622308739@gmail.com',
   adresse: 'Kankan • Siguiri • Conakry — République de Guinée',
   // Notifications
   notifEmailActive: false,
@@ -92,8 +92,8 @@ const SettingsContext = createContext<SettingsContextType>({
   settings: defaultSettings,
   loading: true,
   updateSettings: async () => false,
-  applySettings: () => {},
-  refreshSettings: async () => {},
+  applySettings: () => { },
+  refreshSettings: async () => { },
 });
 
 export function SettingsProvider({ children }: { children: React.ReactNode }) {

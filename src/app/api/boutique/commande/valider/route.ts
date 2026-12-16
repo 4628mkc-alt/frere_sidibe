@@ -209,7 +209,7 @@ export async function POST(request: NextRequest) {
           nom: pvNom,
           ville: commande.pointVente?.ville || 'Guinée',
           adresse: commande.pointVente?.adresse || 'Centre Commercial',
-          telephone: commande.pointVente?.telephone || '+224 622 48 81 61',
+          telephone: commande.pointVente?.telephone || '+224 622 30 87 39',
         },
         client: {
           nom: commande.client?.nom || commande.nomClient || 'Client',

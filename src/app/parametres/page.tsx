@@ -81,14 +81,12 @@ function ToggleSwitch({
       <button
         type="button"
         onClick={() => onChange(!checked)}
-        className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus:outline-none ${
-          checked ? colorClass : 'bg-slate-700'
-        }`}
+        className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus:outline-none ${checked ? colorClass : 'bg-slate-700'
+          }`}
       >
         <span
-          className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-md transition-transform ${
-            checked ? 'translate-x-6' : 'translate-x-1'
-          }`}
+          className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-md transition-transform ${checked ? 'translate-x-6' : 'translate-x-1'
+            }`}
         />
       </button>
     </div>
@@ -188,9 +186,9 @@ export default function ParametresPage() {
 
   // Synchronise les états locaux avec les settings chargés
   useEffect(() => {
-    setCompanyName(settings.companyName || 'SIDIBE SERVICES');
+    setCompanyName(settings.companyName || 'ETSGFC');
     setDescription(settings.description || '');
-    setTelephone(settings.telephone || '+224 622 48 81 61');
+    setTelephone(settings.telephone || '+224 622 30 87 39');
     setEmailEntreprise(settings.email || '');
     setAdresse(settings.adresse || '');
     setNotifEmailActive(settings.notifEmailActive ?? false);
@@ -592,11 +590,10 @@ export default function ParametresPage() {
           {/* Dark */}
           <div
             onClick={() => { setTheme('dark'); showSuccess('Mode Sombre activé.', 'Thème'); }}
-            className={`cursor-pointer p-5 rounded-2xl border-2 transition-all relative overflow-hidden ${
-              theme === 'dark'
-                ? 'bg-slate-900 border-amber-500 shadow-xl shadow-amber-500/10'
-                : 'bg-slate-900/40 border-slate-800 hover:border-slate-700 opacity-70 hover:opacity-100'
-            }`}
+            className={`cursor-pointer p-5 rounded-2xl border-2 transition-all relative overflow-hidden ${theme === 'dark'
+              ? 'bg-slate-900 border-amber-500 shadow-xl shadow-amber-500/10'
+              : 'bg-slate-900/40 border-slate-800 hover:border-slate-700 opacity-70 hover:opacity-100'
+              }`}
           >
             {theme === 'dark' && (
               <div className="absolute top-3 right-3 w-6 h-6 rounded-full bg-amber-500 text-slate-950 flex items-center justify-center">
@@ -625,11 +622,10 @@ export default function ParametresPage() {
           {/* Light */}
           <div
             onClick={() => { setTheme('light'); showSuccess('Mode Clair activé.', 'Thème'); }}
-            className={`cursor-pointer p-5 rounded-2xl border-2 transition-all relative overflow-hidden ${
-              theme === 'light'
-                ? 'bg-slate-100 border-amber-500 shadow-xl shadow-amber-500/10'
-                : 'bg-slate-900/40 border-slate-800 hover:border-slate-700 opacity-70 hover:opacity-100'
-            }`}
+            className={`cursor-pointer p-5 rounded-2xl border-2 transition-all relative overflow-hidden ${theme === 'light'
+              ? 'bg-slate-100 border-amber-500 shadow-xl shadow-amber-500/10'
+              : 'bg-slate-900/40 border-slate-800 hover:border-slate-700 opacity-70 hover:opacity-100'
+              }`}
           >
             {theme === 'light' && (
               <div className="absolute top-3 right-3 w-6 h-6 rounded-full bg-amber-500 text-slate-950 flex items-center justify-center">
@@ -691,11 +687,10 @@ export default function ParametresPage() {
                         type="button"
                         onClick={() => handlePreviewColors(preset.colors)}
                         title={preset.description}
-                        className={`p-2.5 rounded-2xl border text-left transition-all ${
-                          isSelected
-                            ? 'bg-slate-900 border-white/60 shadow-lg scale-[1.02]'
-                            : 'bg-slate-900/50 border-slate-800 hover:border-slate-600'
-                        }`}
+                        className={`p-2.5 rounded-2xl border text-left transition-all ${isSelected
+                          ? 'bg-slate-900 border-white/60 shadow-lg scale-[1.02]'
+                          : 'bg-slate-900/50 border-slate-800 hover:border-slate-600'
+                          }`}
                       >
                         <div className="flex items-center gap-1.5 mb-2">
                           <span
@@ -756,9 +751,8 @@ export default function ParametresPage() {
                             key={swatch}
                             type="button"
                             onClick={() => handlePreviewColors({ tabColor: swatch })}
-                            className={`w-5 h-5 rounded-full border transition-transform hover:scale-110 ${
-                              tabColor.toLowerCase() === swatch ? 'border-white ring-2 ring-white/40' : 'border-slate-700'
-                            }`}
+                            className={`w-5 h-5 rounded-full border transition-transform hover:scale-110 ${tabColor.toLowerCase() === swatch ? 'border-white ring-2 ring-white/40' : 'border-slate-700'
+                              }`}
                             style={{ backgroundColor: swatch }}
                             title={swatch}
                           />
@@ -800,9 +794,8 @@ export default function ParametresPage() {
                             key={swatch}
                             type="button"
                             onClick={() => handlePreviewColors({ buttonColor: swatch })}
-                            className={`w-5 h-5 rounded-full border transition-transform hover:scale-110 ${
-                              buttonColor.toLowerCase() === swatch ? 'border-white ring-2 ring-white/40' : 'border-slate-700'
-                            }`}
+                            className={`w-5 h-5 rounded-full border transition-transform hover:scale-110 ${buttonColor.toLowerCase() === swatch ? 'border-white ring-2 ring-white/40' : 'border-slate-700'
+                              }`}
                             style={{ backgroundColor: swatch }}
                             title={swatch}
                           />
@@ -844,9 +837,8 @@ export default function ParametresPage() {
                             key={swatch}
                             type="button"
                             onClick={() => handlePreviewColors({ accentColor: swatch })}
-                            className={`w-5 h-5 rounded-full border transition-transform hover:scale-110 ${
-                              accentColor.toLowerCase() === swatch ? 'border-white ring-2 ring-white/40' : 'border-slate-700'
-                            }`}
+                            className={`w-5 h-5 rounded-full border transition-transform hover:scale-110 ${accentColor.toLowerCase() === swatch ? 'border-white ring-2 ring-white/40' : 'border-slate-700'
+                              }`}
                             style={{ backgroundColor: swatch }}
                             title={swatch}
                           />
@@ -876,11 +868,10 @@ export default function ParametresPage() {
                     <button
                       type="button"
                       onClick={() => handlePreviewColors({ sidebarBgColor: '' })}
-                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-all ${
-                        !sidebarBgColor
-                          ? 'bg-slate-800 text-white border-white/50'
-                          : 'bg-slate-950 text-slate-400 border-slate-700 hover:text-white'
-                      }`}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-all ${!sidebarBgColor
+                        ? 'bg-slate-800 text-white border-white/50'
+                        : 'bg-slate-950 text-slate-400 border-slate-700 hover:text-white'
+                        }`}
                     >
                       Auto
                     </button>
@@ -895,11 +886,10 @@ export default function ParametresPage() {
                         key={sb.hex}
                         type="button"
                         onClick={() => handlePreviewColors({ sidebarBgColor: sb.hex })}
-                        className={`px-2 py-1 rounded-lg text-[11px] font-semibold border flex items-center gap-1.5 transition-all ${
-                          sidebarBgColor.toLowerCase() === sb.hex
-                            ? 'border-white text-white bg-slate-800'
-                            : 'border-slate-700 text-slate-400 bg-slate-950 hover:text-white'
-                        }`}
+                        className={`px-2 py-1 rounded-lg text-[11px] font-semibold border flex items-center gap-1.5 transition-all ${sidebarBgColor.toLowerCase() === sb.hex
+                          ? 'border-white text-white bg-slate-800'
+                          : 'border-slate-700 text-slate-400 bg-slate-950 hover:text-white'
+                          }`}
                       >
                         <span
                           className="w-2.5 h-2.5 rounded-full border border-white/25"
@@ -1037,7 +1027,7 @@ export default function ParametresPage() {
                     className="w-full h-full object-cover rounded-2xl"
                   />
                 </div>
-                <p className="text-xs font-bold text-white">{settings.companyName || 'SIDIBE SERVICES'}</p>
+                <p className="text-xs font-bold text-white">{settings.companyName || 'ETSGFC'}</p>
                 <p className="text-[10px] text-slate-400 mt-0.5">Format recommandé : PNG ou JPG carré</p>
               </div>
 
@@ -1110,7 +1100,7 @@ export default function ParametresPage() {
                     value={companyName}
                     onChange={(e) => setCompanyName(e.target.value)}
                     className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500 transition-all"
-                    placeholder="SIDIBE SERVICES"
+                    placeholder="ETSGFC"
                   />
                 </div>
                 <div>
@@ -1120,7 +1110,7 @@ export default function ParametresPage() {
                     value={telephone}
                     onChange={(e) => setTelephone(e.target.value)}
                     className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500 transition-all"
-                    placeholder="+224 622 48 81 61"
+                    placeholder="+224 622 30 87 39"
                   />
                 </div>
                 <div>
@@ -1265,7 +1255,7 @@ export default function ParametresPage() {
                         type="text"
                         value={smtpFrom}
                         onChange={(e) => setSmtpFrom(e.target.value)}
-                        placeholder="SIDIBE SERVICES"
+                        placeholder="ETSGFC"
                         className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500 transition-all"
                       />
                     </div>
@@ -1304,7 +1294,7 @@ export default function ParametresPage() {
             </form>
           </section>
           ═══════════════════════════════════════════════════════════════════ */}
-          
+
 
           {/* ════════════════════════════════════════════════════════════════════
               SECTION 4 : STOCK & COMMERCE (ADMIN)
@@ -1475,7 +1465,7 @@ export default function ParametresPage() {
               <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-200 leading-relaxed flex items-start gap-2">
                 <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
                 <span>
-                  Ces paramètres sont indicatifs et permettent de configurer les règles de sécurité. 
+                  Ces paramètres sont indicatifs et permettent de configurer les règles de sécurité.
                   La mise en application complète nécessite une intégration côté serveur (middleware d&apos;authentification).
                 </span>
               </div>
@@ -1638,7 +1628,7 @@ export default function ParametresPage() {
                 />
               </div>
               <div>
-                <p className="font-bold text-white text-sm">{settings.companyName || 'SIDIBE SERVICES'}</p>
+                <p className="font-bold text-white text-sm">{settings.companyName || 'ETSGFC'}</p>
                 <p className="text-xs text-amber-400">{settings.telephone}</p>
                 <p className="text-[11px] text-slate-400">{settings.adresse}</p>
               </div>

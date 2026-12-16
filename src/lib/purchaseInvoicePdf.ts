@@ -97,7 +97,7 @@ export function generatePurchaseInvoicePdfDoc(data: PurchaseInvoiceData): jsPDF 
   );
 
   currentY += 4;
-  doc.text(`Tél : ${data.boutique.telephone || '+224 622 48 81 61'}`, textStartX, currentY);
+  doc.text(`Tél : ${data.boutique.telephone || '+224 622 30 87 39'}`, textStartX, currentY);
 
   // Encadré d'identification de la facture (côté droit)
   const badgeWidth = 46;
@@ -183,7 +183,7 @@ export function generatePurchaseInvoicePdfDoc(data: PurchaseInvoiceData): jsPDF 
   doc.text(`Ville : ${boutiqueVille}`, boutiqueBoxX + 4, currentY + 15);
   doc.text(`Adresse : ${data.boutique.adresse || 'Quartier Commercial'}`, boutiqueBoxX + 4, currentY + 19.5);
   doc.text(
-    data.acheteurNom ? `Enregistré par : ${data.acheteurNom}` : `Contact : ${data.boutique.telephone || '+224 622 48 81 61'}`,
+    data.acheteurNom ? `Enregistré par : ${data.acheteurNom}` : `Contact : ${data.boutique.telephone || '+224 622 30 87 39'}`,
     boutiqueBoxX + 4,
     currentY + 24
   );

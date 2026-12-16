@@ -102,7 +102,7 @@ export async function notifyAdminNewOrder(order: {
   items: Array<{ nom: string; quantite: number; prix: number }>;
 }) {
   const articlesList = order.items.map((i) => `${i.nom} (x${i.quantite})`).join(', ');
-  const message = `🔔 NOUVELLE COMMANDE SIDIBE SERVICES !\nRef: ${order.reference}\nClient: ${order.clientNom} (${order.telephone}, ${order.ville})\nTotal: ${order.total.toLocaleString('fr-FR')} GNF\nArticles: ${articlesList}\nConnectez-vous sur l'ERP pour valider et expédier.`;
+  const message = `🔔 NOUVELLE COMMANDE ETSGFC !\nRef: ${order.reference}\nClient: ${order.clientNom} (${order.telephone}, ${order.ville})\nTotal: ${order.total.toLocaleString('fr-FR')} GNF\nArticles: ${articlesList}\nConnectez-vous sur l'ERP pour valider et expédier.`;
 
   return sendSms({
     to: ADMIN_PHONE_SMS,

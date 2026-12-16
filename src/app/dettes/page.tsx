@@ -441,7 +441,7 @@ export default function DettesPage() {
           <div className="p-6 rounded-2xl bg-white text-slate-900 shadow-xl space-y-3">
             <div className="flex justify-between items-start border-b border-slate-200 pb-3">
               <div>
-                <h3 className="font-black text-slate-900">SIDIBE SERVICES</h3>
+                <h3 className="font-black text-slate-900">ETSGFC</h3>
                 <p className="text-[11px] text-slate-500">Reçu d&apos;encaissement dette</p>
               </div>
               <div className="text-right">

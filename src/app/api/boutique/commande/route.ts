@@ -97,7 +97,7 @@ export async function POST(request: NextRequest) {
     }
 
     const pointVenteId = pointVente ? pointVente.id : 1;
-    const pointVenteNom = pointVente ? pointVente.nom : 'Sidibe Services Boutique';
+    const pointVenteNom = pointVente ? pointVente.nom : 'ETSGFC Boutique';
 
     // Générer une référence unique
     const refDate = new Date();

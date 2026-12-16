@@ -126,7 +126,7 @@ export function generateInvoicePdfDoc(data: InvoiceData): jsPDF {
   doc.text(boutiqueInfo, textStartX, currentY);
 
   currentY += 4;
-  doc.text(`Tél : ${data.boutique.telephone || '+224 622 48 81 61'}`, textStartX, currentY);
+  doc.text(`Tél : ${data.boutique.telephone || '+224 622 30 87 39'}`, textStartX, currentY);
 
   // 3. Encadré d'identification de facture (Côté droit)
   const isPaid = data.montantRestant <= 0;
@@ -200,7 +200,7 @@ export function generateInvoicePdfDoc(data: InvoiceData): jsPDF {
   doc.setTextColor(71, 85, 105);
   doc.text(`Ville : ${boutiqueVille}`, marginX + 4, currentY + 15);
   doc.text(`Adresse : ${data.boutique.adresse || 'Quartier Commercial'}`, marginX + 4, currentY + 19.5);
-  doc.text(`Contact : ${data.boutique.telephone || '+224 622 48 81 61'}`, marginX + 4, currentY + 24);
+  doc.text(`Contact : ${data.boutique.telephone || '+224 622 30 87 39'}`, marginX + 4, currentY + 24);
 
   // Box Client
   const clientBoxX = marginX + colWidth + 8;
@@ -357,7 +357,7 @@ export function generateInvoicePdfDoc(data: InvoiceData): jsPDF {
   doc.setFontSize(8);
   doc.setTextColor(194, 65, 12);
   doc.text(
-    '🟠 Orange Money Guinée : Code Marchand 622 48 81 61 (*144*4*4#)',
+    '🟠 Orange Money Guinée : Code Marchand 622 30 87 39 (*144*4*4#)',
     pageWidth / 2,
     footerY + 12.5,
     { align: 'center' }
@@ -412,7 +412,7 @@ export async function sendInvoiceViaWhatsApp(data: InvoiceData): Promise<{
     : '';
 
   const remiseFacture = getRemiseFacture(data);
-  const accompagnementMessage = `Bonjour *${data.client.nom}*,\n\nVeuillez trouver ci-joint votre *facture officielle en format PDF* de chez *Sidibe Multi-Services* (${data.boutique.nom}).\n\n📄 *Facture N° :* ${data.numeroFacture}\n🔖 *Réf Vente :* ${data.referenceVente}\n📅 *Date :* ${new Date(data.dateFacture).toLocaleDateString('fr-FR')}\n🧾 *Sous-total :* ${formatGNF(getSousTotalFacture(data))}\n${remiseFacture > 0 ? `🎁 *Remise accordée :* ${formatRemise(remiseFacture)}\n` : ''} *Total TTC net :* ${formatGNF(data.total)}\n✅ *Montant réglé :* ${formatGNF(data.montantPaye)}${data.montantRestant > 0 ? `\n⚠️ *Reste à payer :* ${formatGNF(data.montantRestant)}` : ''}\n💳 *Mode :* ${data.modePaiement}\n\n🟠 *Paiement Orange Money :* Code Marchand 622 48 81 61 (*144*4*4#)\n\nMerci pour votre fidélité ! Pour toute question, contactez-nous au ${data.boutique.telephone || '+224 622 48 81 61'}.`;
+  const accompagnementMessage = `Bonjour *${data.client.nom}*,\n\nVeuillez trouver ci-joint votre *facture officielle en format PDF* de chez *Sidibe Multi-Services* (${data.boutique.nom}).\n\n📄 *Facture N° :* ${data.numeroFacture}\n🔖 *Réf Vente :* ${data.referenceVente}\n📅 *Date :* ${new Date(data.dateFacture).toLocaleDateString('fr-FR')}\n🧾 *Sous-total :* ${formatGNF(getSousTotalFacture(data))}\n${remiseFacture > 0 ? `🎁 *Remise accordée :* ${formatRemise(remiseFacture)}\n` : ''} *Total TTC net :* ${formatGNF(data.total)}\n✅ *Montant réglé :* ${formatGNF(data.montantPaye)}${data.montantRestant > 0 ? `\n⚠️ *Reste à payer :* ${formatGNF(data.montantRestant)}` : ''}\n💳 *Mode :* ${data.modePaiement}\n\n🟠 *Paiement Orange Money :* Code Marchand 622 30 87 39 (*144*4*4#)\n\nMerci pour votre fidélité ! Pour toute question, contactez-nous au ${data.boutique.telephone || '+224 622 30 87 39'}.`;
 
   const waUrl = formattedPhone
     ? `https://wa.me/${formattedPhone}?text=${encodeURIComponent(accompagnementMessage)}`
@@ -484,7 +484,7 @@ export function printInvoice(data: InvoiceData) {
 <html lang="fr">
 <head>
   <meta charset="UTF-8">
-  <title>Facture ${data.numeroFacture} - Sidibe Services</title>
+  <title>Facture ${data.numeroFacture} - ETSGFC</title>
   <style>
     @page { size: A4; margin: 12mm; }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
@@ -546,7 +546,7 @@ export function printInvoice(data: InvoiceData) {
           <h1>SIDIBE <span>SERVICES</span></h1>
           <p>Décoration d'Intérieur • Tapis de Luxe • Rideaux • Panneaux Muraux</p>
           <p><strong>Boutique :</strong> ${data.boutique.nom} ${data.boutique.codeBoutique ? `(${data.boutique.codeBoutique})` : ''}</p>
-          <p>${data.boutique.adresse ? `${data.boutique.adresse} • ` : ''}${bVille} • Tél : ${data.boutique.telephone || '+224 622 48 81 61'}</p>
+          <p>${data.boutique.adresse ? `${data.boutique.adresse} • ` : ''}${bVille} • Tél : ${data.boutique.telephone || '+224 622 30 87 39'}</p>
         </div>
       </div>
       <div class="invoice-meta">
@@ -564,7 +564,7 @@ export function printInvoice(data: InvoiceData) {
         <div class="party-info">
           <strong>Ville :</strong> ${bVille}<br>
           ${data.boutique.adresse ? `<strong>Adresse :</strong> ${data.boutique.adresse}<br>` : ''}
-          <strong>Contact :</strong> ${data.boutique.telephone || '+224 622 48 81 61'}<br>
+          <strong>Contact :</strong> ${data.boutique.telephone || '+224 622 30 87 39'}<br>
           ${data.vendeurNom ? `<strong>Servi par :</strong> ${data.vendeurNom}` : ''}
         </div>
       </div>
@@ -593,8 +593,8 @@ export function printInvoice(data: InvoiceData) {
       </thead>
       <tbody>
         ${data.lignes
-          .map(
-            (l) => `
+      .map(
+        (l) => `
           <tr>
             <td><strong>${l.designation}</strong></td>
             <td>${l.varianteInfo || 'Standard'}</td>
@@ -603,8 +603,8 @@ export function printInvoice(data: InvoiceData) {
             <td>${formatGNF(l.totalLigne)}</td>
           </tr>
         `
-          )
-          .join('')}
+      )
+      .join('')}
       </tbody>
     </table>
 
@@ -614,16 +614,15 @@ export function printInvoice(data: InvoiceData) {
           <span>Sous-total :</span>
           <span>${formatGNF(getSousTotalFacture(data))}</span>
         </div>
-        ${
-          getRemiseFacture(data) > 0
-            ? `
+        ${getRemiseFacture(data) > 0
+      ? `
         <div class="totals-row" style="color: #059669; font-weight: 700;">
           <span>Remise accordée :</span>
           <span>${formatRemise(getRemiseFacture(data))}</span>
         </div>
         `
-            : ''
-        }
+      : ''
+    }
         <div class="totals-row">
           <span>Mode de paiement :</span>
           <span style="font-weight: 700;">${data.modePaiement}</span>
@@ -632,16 +631,15 @@ export function printInvoice(data: InvoiceData) {
           <span>Montant Réglé :</span>
           <span>${formatGNF(data.montantPaye)}</span>
         </div>
-        ${
-          data.montantRestant > 0
-            ? `
+        ${data.montantRestant > 0
+      ? `
           <div class="totals-row rest">
             <span>Reste à payer (Dette) :</span>
             <span>${formatGNF(data.montantRestant)}</span>
           </div>
         `
-            : ''
-        }
+      : ''
+    }
         <div class="totals-row grand-total">
           <span>Total TTC net :</span>
           <span style="color: #d97706;">${formatGNF(data.total)}</span>
@@ -650,10 +648,10 @@ export function printInvoice(data: InvoiceData) {
     </div>
 
     <div class="footer">
-      <p>Merci pour votre confiance et pour votre achat chez <strong>Sidibe Services</strong> !</p>
+      <p>Merci pour votre confiance et pour votre achat chez <strong>ETSGFC</strong> !</p>
       <p>Pour tout règlement à distance Orange Money Guinée :</p>
       <div class="orange-money-box">
-        🟠 Code Marchand Orange Money : <strong>622 48 81 61</strong> (Composez le *144*4*4#)
+        🟠 Code Marchand Orange Money : <strong>622 30 87 39</strong> (Composez le *144*4*4#)
       </div>
       <p style="margin-top: 12px; font-size: 10px; color: #94a3b8;">
         Les marchandises vendues ne sont ni reprises ni échangées après 48 heures.
@@ -728,7 +726,7 @@ export function printVirementReceipt(data: VirementReceiptData) {
 <html lang="fr">
 <head>
   <meta charset="UTF-8">
-  <title>Bordereau de Virement ${data.reference} - Sidibe Services</title>
+  <title>Bordereau de Virement ${data.reference} - ETSGFC</title>
   <style>
     @page { size: A4; margin: 12mm; }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
@@ -809,7 +807,7 @@ export function printVirementReceipt(data: VirementReceiptData) {
           <h1>SIDIBE <span>SERVICES</span></h1>
           <div class="sub">Décoration d'Intérieur • Tapis de Luxe • Rideaux • Panneaux Muraux</div>
           <div class="sub"><strong>Boutique :</strong> ${data.boutique.nom}${data.boutique.codeBoutique ? ` (${data.boutique.codeBoutique})` : ''} • ${boutiqueVille}</div>
-          <div class="sub">Tél : ${data.boutique.telephone || '+224 622 48 81 61'}</div>
+          <div class="sub">Tél : ${data.boutique.telephone || '+224 622 30 87 39'}</div>
         </div>
       </div>
       <div class="receipt-meta">
@@ -835,7 +833,7 @@ export function printVirementReceipt(data: VirementReceiptData) {
         <div class="party-info">
           <strong>Code :</strong> ${data.boutique.codeBoutique || 'N/A'}<br>
           <strong>Ville :</strong> ${boutiqueVille}<br>
-          <strong>Contact :</strong> ${data.boutique.telephone || '+224 622 48 81 61'}
+          <strong>Contact :</strong> ${data.boutique.telephone || '+224 622 30 87 39'}
         </div>
       </div>
       <div class="party-box">
@@ -887,7 +885,7 @@ export function printVirementReceipt(data: VirementReceiptData) {
         </tr>
         <tr>
           <td>Destinataire</td>
-          <td>Caisse Centrale — Administration Sidibe Services</td>
+          <td>Caisse Centrale — Administration ETSGFC</td>
         </tr>
         <tr>
           <td>Statut du Virement</td>
@@ -929,7 +927,7 @@ export function printVirementReceipt(data: VirementReceiptData) {
 
     <!-- Footer -->
     <div class="footer">
-      <p><strong>SIDIBE SERVICES</strong> — Commerce Général, Import-Export &amp; Décoration d'Intérieur</p>
+      <p><strong>ETSGFC</strong> — Commerce Général, Import-Export &amp; Décoration d'Intérieur</p>
       <p>Ce bordereau fait foi de versement d'espèces de la boutique vers la caisse administrative centrale.</p>
       <p style="margin-top: 6px; color: #cbd5e1;">Document généré le ${new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })} • Réf. ${data.reference}</p>
     </div>
@@ -959,7 +957,7 @@ export function getWhatsAppInvoiceUrl(data: InvoiceData): string {
   const formattedPhone = phone.startsWith('224') ? phone : `224${phone}`;
 
   const remiseFacture = getRemiseFacture(data);
-  const message = `Bonjour ${data.client.nom},\n\nVoici votre facture de chez *Sidibe Services* (${data.boutique.nom}) :\n\n📄 *Facture N° :* ${data.numeroFacture}\n🔖 *Réf Vente :* ${data.referenceVente}\n *Date :* ${new Date(data.dateFacture).toLocaleDateString('fr-FR')}\n\n*Articles commandés :*\n${data.lignes.map((l) => `• ${l.designation} (${l.varianteInfo || 'Standard'}) x${l.quantite} = ${formatGNF(l.totalLigne)}`).join('\n')}\n\n🧾 *Sous-total :* ${formatGNF(getSousTotalFacture(data))}\n${remiseFacture > 0 ? `🎁 *Remise accordée :* ${formatRemise(remiseFacture)}\n` : ''} *Total net :* ${formatGNF(data.total)}\n✅ *Montant réglé :* ${formatGNF(data.montantPaye)}${data.montantRestant > 0 ? `\n⚠️ *Reste à payer :* ${formatGNF(data.montantRestant)}` : ''}\n💳 *Mode :* ${data.modePaiement}\n\n🟠 *Paiement Orange Money :* Code Marchand 622 48 81 61\n\nMerci pour votre fidélité ! Pour toute question, contactez-nous au ${data.boutique.telephone || '+224 622 48 81 61'}.`;
+  const message = `Bonjour ${data.client.nom},\n\nVoici votre facture de chez *ETSGFC* (${data.boutique.nom}) :\n\n📄 *Facture N° :* ${data.numeroFacture}\n🔖 *Réf Vente :* ${data.referenceVente}\n *Date :* ${new Date(data.dateFacture).toLocaleDateString('fr-FR')}\n\n*Articles commandés :*\n${data.lignes.map((l) => `• ${l.designation} (${l.varianteInfo || 'Standard'}) x${l.quantite} = ${formatGNF(l.totalLigne)}`).join('\n')}\n\n🧾 *Sous-total :* ${formatGNF(getSousTotalFacture(data))}\n${remiseFacture > 0 ? `🎁 *Remise accordée :* ${formatRemise(remiseFacture)}\n` : ''} *Total net :* ${formatGNF(data.total)}\n✅ *Montant réglé :* ${formatGNF(data.montantPaye)}${data.montantRestant > 0 ? `\n⚠️ *Reste à payer :* ${formatGNF(data.montantRestant)}` : ''}\n💳 *Mode :* ${data.modePaiement}\n\n🟠 *Paiement Orange Money :* Code Marchand 622 30 87 39\n\nMerci pour votre fidélité ! Pour toute question, contactez-nous au ${data.boutique.telephone || '+224 622 30 87 39'}.`;
 
   return `https://wa.me/${formattedPhone}?text=${encodeURIComponent(message)}`;
 }
@@ -969,9 +967,9 @@ export function getWhatsAppInvoiceUrl(data: InvoiceData): string {
  */
 export function getEmailInvoiceUrl(data: InvoiceData): string {
   const email = data.client.email || '';
-  const subject = `Facture ${data.numeroFacture} — Sidibe Services`;
+  const subject = `Facture ${data.numeroFacture} — ETSGFC`;
   const remiseFacture = getRemiseFacture(data);
-  const body = `Bonjour ${data.client.nom},\n\nVeuillez trouver ci-dessous le récapitulatif de votre achat auprès de Sidibe Services (${data.boutique.nom}) :\n\nNuméro de Facture : ${data.numeroFacture}\nDate : ${new Date(data.dateFacture).toLocaleDateString('fr-FR')}\nBoutique : ${data.boutique.nom} (${data.boutique.ville || 'Guinée'})\n\nDétail des articles :\n${data.lignes.map((l) => `- ${l.designation} (${l.varianteInfo || 'Standard'}) x${l.quantite} : ${formatGNF(l.totalLigne)}`).join('\n')}\n\nSous-total : ${formatGNF(getSousTotalFacture(data))}\n${remiseFacture > 0 ? `Remise accordée : ${formatRemise(remiseFacture)}\n` : ''}Montant Total net : ${formatGNF(data.total)}\nMontant Payé : ${formatGNF(data.montantPaye)}\n${data.montantRestant > 0 ? `Reste Dû : ${formatGNF(data.montantRestant)}\n` : ''}Mode de paiement : ${data.modePaiement}\n\nCode Marchand Orange Money Guinée : 622 48 81 61\n\nCordialement,\nService Commercial Sidibe Services\n${data.boutique.telephone || '+224 622 48 81 61'}`;
+  const body = `Bonjour ${data.client.nom},\n\nVeuillez trouver ci-dessous le récapitulatif de votre achat auprès de ETSGFC (${data.boutique.nom}) :\n\nNuméro de Facture : ${data.numeroFacture}\nDate : ${new Date(data.dateFacture).toLocaleDateString('fr-FR')}\nBoutique : ${data.boutique.nom} (${data.boutique.ville || 'Guinée'})\n\nDétail des articles :\n${data.lignes.map((l) => `- ${l.designation} (${l.varianteInfo || 'Standard'}) x${l.quantite} : ${formatGNF(l.totalLigne)}`).join('\n')}\n\nSous-total : ${formatGNF(getSousTotalFacture(data))}\n${remiseFacture > 0 ? `Remise accordée : ${formatRemise(remiseFacture)}\n` : ''}Montant Total net : ${formatGNF(data.total)}\nMontant Payé : ${formatGNF(data.montantPaye)}\n${data.montantRestant > 0 ? `Reste Dû : ${formatGNF(data.montantRestant)}\n` : ''}Mode de paiement : ${data.modePaiement}\n\nCode Marchand Orange Money Guinée : 622 30 87 39\n\nCordialement,\nService Commercial ETSGFC\n${data.boutique.telephone || '+224 622 30 87 39'}`;
 
   return `mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }

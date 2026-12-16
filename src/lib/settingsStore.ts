@@ -39,11 +39,11 @@ export interface StoredCompanySettings {
 }
 
 export const defaultSettings: StoredCompanySettings = {
-  companyName: 'SIDIBE SERVICES',
+  companyName: 'ETSGFC',
   logoUrl: '/img/logo.jpeg',
   description: 'Décoration, rideaux, linge de lit, tapis et mobilier en Guinée',
-  telephone: '+224 622 48 81 61',
-  email: 'sidibeoumar413@gmail.com',
+  telephone: '+224 622 30 87 39',
+  email: 'aboubacar622308739@gmail.com',
   adresse: 'Kankan • Siguiri • Conakry — République de Guinée',
   notifEmailActive: false,
   notifSmsActive: true,

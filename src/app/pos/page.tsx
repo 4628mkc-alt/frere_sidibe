@@ -127,7 +127,7 @@ export default function PosPage() {
       window.removeEventListener('offline', onOffline);
       clearInterval(interval);
     };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const { user, activePointVenteId, activePointVenteNom, isVendeur, isAdmin, isGerant, setActivePointVente } = useAuth();
   const [pointsDeVente, setPointsDeVente] = useState<Array<{ id: number; nom: string; ville?: string }>>([]);
@@ -255,9 +255,9 @@ export default function PosPage() {
       const stockBoutique = bStats
         ? bStats.stock
         : p.variantes.reduce((sum, v) => {
-            const sp = v.stocksParPoint?.find((s) => Number(s.pointDeVenteId) === Number(targetPointVenteId));
-            return sum + (sp?.quantite ?? 0);
-          }, 0);
+          const sp = v.stocksParPoint?.find((s) => Number(s.pointDeVenteId) === Number(targetPointVenteId));
+          return sum + (sp?.quantite ?? 0);
+        }, 0);
       if (stockBoutique <= 0) return false;
     }
 
@@ -430,9 +430,9 @@ export default function PosPage() {
 
     const makeLocalReceipt = (offlineId: string) => {
       const bVille = user?.boutiqueVille || user?.ville || 'Guin?e';
-      const bNom = activePointVenteNom || user?.pointVenteNom || 'Sidibe Services Boutique';
+      const bNom = activePointVenteNom || user?.pointVenteNom || 'ETSGFC Boutique';
       const bAdresse = user?.boutiqueAdresse || '';
-      const bTel = user?.boutiqueTelephone || '+224 622 48 81 61';
+      const bTel = user?.boutiqueTelephone || '+224 622 30 87 39';
       const ref = `VTE-OFF-${offlineId.slice(-8).toUpperCase()}`;
       return {
         reference: ref,
@@ -500,9 +500,9 @@ export default function PosPage() {
       if (json.success) {
         const pdvSale = json.vente?.pointVente || json.pointDeVente;
         const bVille = pdvSale?.ville || user?.boutiqueVille || user?.ville || 'Guin?e';
-        const bNom = pdvSale?.nom || activePointVenteNom || user?.pointVenteNom || 'Sidibe Services Boutique';
+        const bNom = pdvSale?.nom || activePointVenteNom || user?.pointVenteNom || 'ETSGFC Boutique';
         const bAdresse = pdvSale?.adresse || user?.boutiqueAdresse || '';
-        const bTel = pdvSale?.telephone || user?.boutiqueTelephone || '+224 622 48 81 61';
+        const bTel = pdvSale?.telephone || user?.boutiqueTelephone || '+224 622 30 87 39';
 
         setCompletedSale({
           reference: json.vente.reference,
@@ -585,7 +585,7 @@ export default function PosPage() {
   return (
     <div className="space-y-6">
       {/* Top Title & Quick Action */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl sm:text-3xl font-black text-white flex items-center gap-3">
             <span className="p-2 rounded-2xl bg-amber-500/20 text-amber-400 border border-amber-500/30">
@@ -682,8 +682,8 @@ export default function PosPage() {
                 onClick={() => setSelectedCategory(null)}
                 data-ui-tab={selectedCategory === null ? 'active' : 'idle'}
                 className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all ${selectedCategory === null
-                    ? 'bg-amber-500 text-slate-950 shadow-md shadow-amber-500/20'
-                    : 'bg-slate-900 text-slate-400 hover:text-white border border-slate-800'
+                  ? 'bg-amber-500 text-slate-950 shadow-md shadow-amber-500/20'
+                  : 'bg-slate-900 text-slate-400 hover:text-white border border-slate-800'
                   }`}
               >
                 Tous les articles ({produits.length})
@@ -694,8 +694,8 @@ export default function PosPage() {
                   onClick={() => setSelectedCategory(cat.id)}
                   data-ui-tab={selectedCategory === cat.id ? 'active' : 'idle'}
                   className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all ${selectedCategory === cat.id
-                      ? 'bg-amber-500 text-slate-950 shadow-md shadow-amber-500/20'
-                      : 'bg-slate-900 text-slate-400 hover:text-white border border-slate-800'
+                    ? 'bg-amber-500 text-slate-950 shadow-md shadow-amber-500/20'
+                    : 'bg-slate-900 text-slate-400 hover:text-white border border-slate-800'
                     }`}
                 >
                   {cat.nom}
@@ -751,10 +751,10 @@ export default function PosPage() {
                         </span>
                         <span
                           className={`text-[11px] px-2 py-0.5 rounded-full font-bold ${stock > 5
-                              ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
-                              : stock > 0
-                                ? 'bg-amber-500/15 text-amber-400 border border-amber-500/30'
-                                : 'bg-rose-500/15 text-rose-400 border border-rose-500/30'
+                            ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+                            : stock > 0
+                              ? 'bg-amber-500/15 text-amber-400 border border-amber-500/30'
+                              : 'bg-rose-500/15 text-rose-400 border border-rose-500/30'
                             }`}
                         >
                           {stock > 0 ? `${stock} en stock` : 'Rupture'}
@@ -943,8 +943,8 @@ export default function PosPage() {
               disabled={cart.length === 0}
               onClick={handleOpenCheckout}
               className={`w-full py-3.5 rounded-2xl font-black text-sm flex items-center justify-center gap-2 shadow-xl transition-all ${cart.length > 0
-                  ? 'btn-gold'
-                  : 'bg-slate-800 text-slate-600 cursor-not-allowed border border-slate-700'
+                ? 'btn-gold'
+                : 'bg-slate-800 text-slate-600 cursor-not-allowed border border-slate-700'
                 }`}
             >
               <span>Valider le Règlement</span>
@@ -1104,8 +1104,8 @@ export default function PosPage() {
                       else setMontantRecu(String(totalNet));
                     }}
                     className={`p-3 rounded-2xl border text-left flex items-center gap-2.5 transition-all ${isSelected
-                        ? 'border-amber-400 bg-amber-500/15 text-amber-300 shadow-md shadow-amber-500/10'
-                        : 'border-slate-800 bg-slate-900/80 text-slate-400 hover:text-slate-200'
+                      ? 'border-amber-400 bg-amber-500/15 text-amber-300 shadow-md shadow-amber-500/10'
+                      : 'border-slate-800 bg-slate-900/80 text-slate-400 hover:text-slate-200'
                       }`}
                   >
                     <Icon className="w-4 h-4 text-amber-400 shrink-0" />
@@ -1125,13 +1125,13 @@ export default function PosPage() {
                   Paiement Orange Money Guinée
                 </span>
                 <span className="px-2 py-0.5 rounded-lg bg-orange-500/20 text-orange-400 font-mono font-bold text-xs">
-                  Code Marchand : 622 48 81 61
+                  Code Marchand : 622 30 87 39
                 </span>
               </div>
               <p className="text-[11px] text-orange-300/80">
                 Faites composer au client le <strong>*144*4*4#</strong> ou <strong>#144#</strong>, saisissez le montant de{' '}
                 <strong className="text-white">{formatCurrency(totalNet)}</strong> et le numéro marchand{' '}
-                <strong className="text-white font-mono">622 48 81 61</strong>.
+                <strong className="text-white font-mono">622 30 87 39</strong>.
               </p>
               <div>
                 <label className="text-[11px] font-semibold text-slate-300 block mb-1">
@@ -1286,19 +1286,18 @@ export default function PosPage() {
                 />
                 <div className="text-left">
                   <h2 className="text-lg font-black tracking-wide text-slate-900 flex items-center gap-1.5">
-                    {settings.companyName || 'SIDIBE SERVICES'}
+                    {settings.companyName || 'ETSGFC'}
                   </h2>
                   <p className="text-xs font-bold text-slate-700">{completedSale?.boutiqueNom || 'Boutique'}</p>
                   <p className="text-[11px] text-slate-500">
                     {completedSale?.boutiqueAdresse ? `${completedSale.boutiqueAdresse} • ` : ''}
-                    {completedSale?.boutiqueVille || 'Guinée'} • Tél : {completedSale?.boutiqueTelephone || '+224 622 48 81 61'}
+                    {completedSale?.boutiqueVille || 'Guinée'} • Tél : {completedSale?.boutiqueTelephone || '+224 622 30 87 39'}
                   </p>
                 </div>
               </div>
               <div className="text-right">
-                <span className={`inline-block text-[10px] px-2.5 py-0.5 rounded font-extrabold uppercase ${
-                  (completedSale?.montantRestant || 0) <= 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
-                }`}>
+                <span className={`inline-block text-[10px] px-2.5 py-0.5 rounded font-extrabold uppercase ${(completedSale?.montantRestant || 0) <= 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
+                  }`}>
                   {(completedSale?.montantRestant || 0) <= 0 ? 'PAYÉE' : 'CRÉDIT / AVOIR'}
                 </span>
                 <p className="text-xs font-bold text-slate-900 mt-1">
@@ -1399,7 +1398,7 @@ export default function PosPage() {
             {/* Ticket Footer */}
             <div className="text-center pt-3 border-t border-dashed border-slate-300 text-[11px] text-slate-500 space-y-0.5">
               <p>Merci de votre visite et à très bientôt chez Sidibé Service !</p>
-              <p className="font-semibold text-slate-700">Code Orange Money Guinée : 622 48 81 61</p>
+              <p className="font-semibold text-slate-700">Code Orange Money Guinée : 622 30 87 39</p>
             </div>
           </div>
 

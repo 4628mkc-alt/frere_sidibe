@@ -120,9 +120,8 @@ export default function ClientsPage() {
     try {
       setLoading(true);
       const pdvParam = targetPdv ? `&pointVenteId=${targetPdv}` : '';
-      const url = `/api/clients?q=${encodeURIComponent(searchTerm)}${
-        filterPurchasesOnly ? '&avecAchats=true' : ''
-      }${pdvParam}`;
+      const url = `/api/clients?q=${encodeURIComponent(searchTerm)}${filterPurchasesOnly ? '&avecAchats=true' : ''
+        }${pdvParam}`;
       const res = await fetch(url);
       const json = await res.json();
       if (json.success) {
@@ -222,10 +221,10 @@ export default function ClientsPage() {
       referenceVente: vente.reference,
       dateFacture,
       boutique: {
-        nom: vente.pointVente?.nom || vente.pointVenteNom || 'Boutique Sidibe Services',
+        nom: vente.pointVente?.nom || vente.pointVenteNom || 'Boutique ETSGFC',
         ville: vente.pointVente?.ville || client.ville || 'Guinée',
         adresse: vente.pointVente?.adresse || '',
-        telephone: vente.pointVente?.telephone || '+224 622 48 81 61',
+        telephone: vente.pointVente?.telephone || '+224 622 30 87 39',
         codeBoutique: vente.pointVente?.codeBoutique,
       },
       client: {
@@ -323,22 +322,20 @@ export default function ClientsPage() {
           <button
             onClick={() => setFilterPurchasesOnly(false)}
             data-ui-tab={!filterPurchasesOnly ? 'active' : 'idle'}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
-              !filterPurchasesOnly
-                ? 'bg-amber-500 text-slate-950 shadow-md'
-                : 'bg-slate-900 text-slate-400 border border-slate-700 hover:text-white'
-            }`}
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${!filterPurchasesOnly
+              ? 'bg-amber-500 text-slate-950 shadow-md'
+              : 'bg-slate-900 text-slate-400 border border-slate-700 hover:text-white'
+              }`}
           >
             Tous les clients
           </button>
           <button
             onClick={() => setFilterPurchasesOnly(true)}
             data-ui-tab={filterPurchasesOnly ? 'active' : 'idle'}
-            className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all ${
-              filterPurchasesOnly
-                ? 'bg-amber-500 text-slate-950 shadow-md'
-                : 'bg-slate-900 text-slate-400 border border-slate-700 hover:text-white'
-            }`}
+            className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all ${filterPurchasesOnly
+              ? 'bg-amber-500 text-slate-950 shadow-md'
+              : 'bg-slate-900 text-slate-400 border border-slate-700 hover:text-white'
+              }`}
           >
             <ShoppingBag className="w-3.5 h-3.5" />
             Clients avec achats
@@ -576,11 +573,10 @@ export default function ClientsPage() {
                             <div>
                               <span className="text-slate-400 block text-[10px]">Statut</span>
                               <span
-                                className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
-                                  vente.montantRestant <= 0
-                                    ? 'bg-emerald-500/20 text-emerald-300'
-                                    : 'bg-rose-500/20 text-rose-300'
-                                }`}
+                                className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${vente.montantRestant <= 0
+                                  ? 'bg-emerald-500/20 text-emerald-300'
+                                  : 'bg-rose-500/20 text-rose-300'
+                                  }`}
                               >
                                 {vente.montantRestant <= 0 ? 'PAYÉE' : 'IMPAYÉE'}
                               </span>
