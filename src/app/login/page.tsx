@@ -473,7 +473,7 @@ export default function LoginPage() {
                   transition={{ duration: 3, repeat: Infinity, ease: 'easeInOut' }}
                 />
                 <Image
-                  src={settings.logoUrl || '/img/logo.jpeg'}
+                  src={settings.logoUrl || '/img/logo.jpg'}
                   alt={settings.companyName || 'Logo ETSGFC'}
                   fill
                   unoptimized

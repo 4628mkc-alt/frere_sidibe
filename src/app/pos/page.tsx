@@ -1280,7 +1280,7 @@ export default function PosPage() {
             <div className="flex items-center justify-between pb-3 border-b border-slate-200">
               <div className="flex items-center gap-3">
                 <img
-                  src={settings.logoUrl || '/img/logo.jpeg'}
+                  src={settings.logoUrl || '/img/logo.jpg'}
                   alt={settings.companyName || 'Logo Sidibé Services'}
                   className="w-12 h-12 rounded-xl object-cover border border-amber-500/30 shadow-sm"
                 />

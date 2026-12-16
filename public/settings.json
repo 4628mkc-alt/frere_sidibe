@@ -1,6 +1,6 @@
 {
-  "companyName": "ETSGFC Établissement Guinéen De Fourniture Et Commerce",
-  "logoUrl": "/api/settings/logo?file=logo_1796216420676.png",
+  "companyName": "ETSGFC",
+  "logoUrl": "/api/settings/logo?file=logo_1797426344956.png",
   "description": "Décoration, rideaux, linge de lit, tapis et mobilier en Guinée",
   "telephone": "+224 622 30 87 39",
   "email": "aboubacar622308739@gmail.com",
@@ -19,5 +19,9 @@
   "tvaTaux": 18,
   "tvaActive": false,
   "tentativesConnexionMax": 5,
-  "dureeSessionHeures": 8
+  "dureeSessionHeures": 8,
+  "tabColor": "#f59e0b",
+  "buttonColor": "#f59e0b",
+  "accentColor": "#d97706",
+  "sidebarBgColor": ""
 }

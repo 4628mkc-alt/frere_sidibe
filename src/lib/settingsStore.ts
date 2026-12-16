@@ -40,7 +40,7 @@ export interface StoredCompanySettings {
 
 export const defaultSettings: StoredCompanySettings = {
   companyName: 'ETSGFC',
-  logoUrl: '/img/logo.jpeg',
+  logoUrl: '/img/logo.jpg',
   description: 'Décoration, rideaux, linge de lit, tapis et mobilier en Guinée',
   telephone: '+224 622 30 87 39',
   email: 'aboubacar622308739@gmail.com',

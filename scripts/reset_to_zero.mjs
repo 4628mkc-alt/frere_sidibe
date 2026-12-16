@@ -47,12 +47,12 @@ async function resetToZero() {
     console.log('\n🏢 Création du point de vente initial (Boutique Principale)...');
     const pointVente = await prisma.pointDeVente.create({
       data: {
-        nom: 'Boutique Principale Bamako',
+        nom: 'Boutique Principale Knakan',
         codeBoutique: 'BAM-01',
-        ville: 'Bamako',
-        adresse: 'Hamdallaye ACI 2000, Bamako',
-        telephone: '+223 70 00 00 00',
-        email: 'contact@sidibeservices.ml',
+        ville: 'Kankan',
+        adresse: 'Knakan',
+        telephone: '+224 622 30 87 39',
+        email: 'etsgfc@gmail.com',
         active: true,
       },
     });
@@ -67,9 +67,9 @@ async function resetToZero() {
         motDePasse: 'admin123',
         role: 'ADMIN',
         profil: 'Administrateur Général (Accès Multi-Villes)',
-        ville: 'Bamako',
-        telephone: '+223 70 00 00 01',
-        email: 'admin@sidibeservices.ml',
+        ville: 'Guinée',
+        telephone: '+224 622 30 87 39 ',
+        email: 'admin.etsgfc.com',
         pointVenteId: pointVente.id,
         active: true,
       },

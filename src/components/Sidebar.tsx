@@ -152,10 +152,10 @@ export default function Sidebar({ isOpen, setIsOpen, hidden = false, onHide }: S
           whileHover={{ x: hidden ? 0 : 4 }}
           whileTap={{ scale: 0.98 }}
           className={`relative flex items-center ${hidden ? 'justify-center px-2' : 'justify-between px-3.5'} py-2.5 rounded-xl font-medium text-sm transition-all ${isActive
-              ? 'ui-tab-soft-active border'
-              : hasAlert
-                ? 'text-amber-100 hover:text-white border'
-                : 'text-slate-400 hover:text-slate-100 hover:bg-slate-900/60'
+            ? 'ui-tab-soft-active border'
+            : hasAlert
+              ? 'text-amber-100 hover:text-white border'
+              : 'text-slate-400 hover:text-slate-100 hover:bg-slate-900/60'
             }`}
           style={
             !isActive && hasAlert
@@ -170,10 +170,10 @@ export default function Sidebar({ isOpen, setIsOpen, hidden = false, onHide }: S
             <div className="relative">
               <div
                 className={`p-1.5 rounded-lg transition-all ${isActive
-                    ? 'font-bold shadow-sm'
-                    : hasAlert
-                      ? 'ring-1 shadow-sm'
-                      : 'bg-slate-900 text-slate-400'
+                  ? 'font-bold shadow-sm'
+                  : hasAlert
+                    ? 'ring-1 shadow-sm'
+                    : 'bg-slate-900 text-slate-400'
                   }`}
                 style={
                   isActive
@@ -282,7 +282,7 @@ export default function Sidebar({ isOpen, setIsOpen, hidden = false, onHide }: S
                 }}
               >
                 <img
-                  src={settings.logoUrl || '/img/logo.jpeg'}
+                  src={settings.logoUrl || '/img/logo.jpg'}
                   alt={settings.companyName || 'Logo ETSGFC'}
                   className="w-full h-full object-cover"
                 />

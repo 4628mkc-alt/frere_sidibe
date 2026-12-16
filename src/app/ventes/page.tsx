@@ -574,7 +574,7 @@ export default function VentesPage() {
             <div className="flex justify-between items-start border-b border-slate-200 pb-4">
               <div className="flex items-center gap-3.5">
                 <img
-                  src={settings.logoUrl || '/img/logo.jpeg'}
+                  src={settings.logoUrl || '/img/logo.jpg'}
                   alt={settings.companyName || 'Logo Sidibé Services'}
                   className="w-12 h-12 rounded-xl object-cover border border-amber-500/30 shadow-sm"
                 />

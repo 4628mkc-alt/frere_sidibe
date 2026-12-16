@@ -435,7 +435,7 @@ export default function AchatsPage() {
       referenceAchat: achat.reference || `ACH-${achat.id}`,
       dateFacture: achat.facture.dateFacture,
       boutique: {
-        nom: achat.pointDeVente?.nom || 'Sidibe Services',
+        nom: achat.pointDeVente?.nom || 'ETSGFC',
         ville: achat.pointDeVente?.ville,
         codeBoutique: achat.pointDeVente?.codeBoutique,
       },

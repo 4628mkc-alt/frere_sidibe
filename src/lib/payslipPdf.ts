@@ -85,7 +85,7 @@ function formatModeLabel(mode: string): string {
 async function resolveLogoForPdf(
   logoUrl?: string
 ): Promise<{ dataUrl: string; format: 'JPEG' | 'PNG' }> {
-  if (!logoUrl || logoUrl === '/img/logo.jpeg' || typeof window === 'undefined') {
+  if (!logoUrl || logoUrl === '/img/logo.jpg' || typeof window === 'undefined') {
     return { dataUrl: SIDIBE_LOGO_BASE64, format: 'JPEG' };
   }
 

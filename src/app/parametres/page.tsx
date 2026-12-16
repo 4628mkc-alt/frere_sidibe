@@ -356,7 +356,7 @@ export default function ParametresPage() {
   };
 
   const handleResetDefaultLogo = async () => {
-    const ok = await updateSettings({ logoUrl: '/img/logo.jpeg' });
+    const ok = await updateSettings({ logoUrl: '/img/logo.jpg' });
     if (ok) {
       setLogoPreview(null);
       setSelectedFile(null);
@@ -1019,10 +1019,10 @@ export default function ParametresPage() {
                 <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wide mb-3">Aperçu du Logo</span>
                 <div className="relative w-28 h-28 rounded-3xl overflow-hidden border-2 border-amber-500/40 p-1 bg-gradient-to-br from-amber-500/20 to-transparent shadow-xl shadow-amber-500/10 mb-3">
                   <img
-                    src={logoPreview || settings.logoUrl || '/img/logo.jpeg'}
+                    src={logoPreview || settings.logoUrl || '/img/logo.jpg'}
                     alt="Logo Entreprise"
                     onError={(e) => {
-                      (e.currentTarget as HTMLImageElement).src = '/img/logo.jpeg';
+                      (e.currentTarget as HTMLImageElement).src = '/img/logo.jpg';
                     }}
                     className="w-full h-full object-cover rounded-2xl"
                   />
@@ -1072,7 +1072,7 @@ export default function ParametresPage() {
                   </div>
                 )}
 
-                {settings.logoUrl !== '/img/logo.jpeg' && (
+                {settings.logoUrl !== '/img/logo.jpg' && (
                   <div className="pt-2">
                     <button
                       type="button"
@@ -1619,10 +1619,10 @@ export default function ParametresPage() {
             <div className="flex items-center gap-4 p-4 rounded-2xl bg-slate-900/60 border border-slate-800">
               <div className="w-14 h-14 rounded-2xl overflow-hidden border border-amber-500/30 p-0.5 bg-black">
                 <img
-                  src={settings.logoUrl || '/img/logo.jpeg'}
+                  src={settings.logoUrl || '/img/logo.jpg'}
                   alt="Logo Officiel"
                   onError={(e) => {
-                    (e.currentTarget as HTMLImageElement).src = '/img/logo.jpeg';
+                    (e.currentTarget as HTMLImageElement).src = '/img/logo.jpg';
                   }}
                   className="w-full h-full object-cover rounded-xl"
                 />

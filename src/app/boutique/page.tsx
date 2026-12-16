@@ -398,8 +398,7 @@ export default function BoutiqueVitrinePage() {
       <div className="bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-500 text-slate-950 px-4 py-2 text-xs font-bold flex items-center justify-between shadow-md">
         <div className="w-full px-3 sm:px-5 lg:px-6 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <span className="p-1 rounded-full bg-black/10">🇬🇳</span>
-            <span>SIDIBE MULTISERVICES •</span>
+            <span className="p-1 rounded-full bg-black/10">Établissement Guinéen de Fourniture et Commerce</span>
           </div>
           <div className="hidden sm:flex items-center gap-4 text-xs font-semibold">
             <span className="flex items-center gap-1">
@@ -422,7 +421,7 @@ export default function BoutiqueVitrinePage() {
             <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-gradient-to-br from-amber-400 via-amber-500 to-yellow-600 p-0.5 shadow-lg shadow-amber-500/20 group-hover:scale-105 transition-transform">
               <div className="w-full h-full bg-[#0b101b] rounded-[14px] flex items-center justify-center overflow-hidden">
                 <img
-                  src={settings.logoUrl || '/img/logo.jpeg'}
+                  src={settings.logoUrl || '/img/logo.jpg'}
                   alt={settings.companyName || 'Logo ETSGFC'}
                   className="w-full h-full object-cover"
                 />
