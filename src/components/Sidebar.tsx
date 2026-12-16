@@ -39,7 +39,7 @@ const navItems = [
   { href: '/', label: 'Tableau de Bord', icon: LayoutDashboard, badge: null, section: 'main' },
   { href: '/boutique', label: 'Boutique', icon: Store, badge: 'En ligne', section: 'main' },
   { href: '/commandes', label: 'Commandes', icon: ShoppingBag, badge: 'À valider', section: 'main' },
-  { href: '/pos', label: 'Vente POS', icon: ShoppingCart, badge: 'Direct', section: 'main' },
+  { href: '/pos', label: 'Nouvelle Facture', icon: ShoppingCart, badge: 'Direct', section: 'main' },
   { href: '/produits', label: 'Produits & Stocks', icon: Package, badge: null, section: 'main' },
   { href: '/transferts', label: 'Transferts Stock', icon: ArrowLeftRight, badge: 'Inter-mag', section: 'main' },
   { href: '/ventes', label: 'Factures', icon: Receipt, badge: null, section: 'main' },
