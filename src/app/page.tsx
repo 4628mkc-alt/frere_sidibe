@@ -591,7 +591,7 @@ export default function DashboardPage() {
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-bold text-white flex items-center gap-2">
               <Building2 className="w-5 h-5 text-amber-400" />
-              Chiffre d&apos;Affaires, Créances & Stock par Boutique (Guinée)
+              Chiffre d&apos;Affaires, Créances & Stock par Boutique
             </h2>
             <Link href="/points-de-vente" className="text-xs text-amber-400 hover:underline">
               Gérer les Boutiques
