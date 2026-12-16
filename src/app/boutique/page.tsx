@@ -327,6 +327,23 @@ export default function BoutiqueVitrinePage() {
     );
   };
 
+  const setCartQuantity = (varianteId: number, value: string) => {
+    const raw = value.replace(/[^\d]/g, '');
+    setCart((prev) => prev.map((item) => {
+      if (item.varianteId !== varianteId) return item;
+      if (raw === '') return { ...item, quantite: 0 as unknown as number };
+      const num = Math.floor(Number(raw));
+      if (!Number.isFinite(num)) return item;
+      const capped = item.maxStock > 0 ? Math.min(num, item.maxStock) : num;
+      if (item.maxStock > 0 && num > item.maxStock) showWarning(`Stock max atteint (${item.maxStock} disponibles)`);
+      return { ...item, quantite: capped };
+    }));
+  };
+
+  const normalizeCartQuantity = (varianteId: number) => {
+    setCart((prev) => prev.map((item) => item.varianteId === varianteId ? { ...item, quantite: Math.max(1, Math.floor(Number(item.quantite) || 0)) } : item).filter((i) => i.quantite > 0));
+  };
+
   // Supprimer du panier
   const removeFromCart = (varianteId: number) => {
     setCart((prev) => prev.filter((item) => item.varianteId !== varianteId));
@@ -991,7 +1008,15 @@ export default function BoutiqueVitrinePage() {
                         >
                           <Minus className="w-3 h-3" />
                         </button>
-                        <span className="w-6 text-center text-xs font-black text-white">{item.quantite}</span>
+                        <input
+                          type="number"
+                          min={1}
+                          max={item.maxStock || undefined}
+                          value={item.quantite === 0 ? '' : item.quantite}
+                          onChange={(e) => setCartQuantity(item.varianteId, e.target.value)}
+                          onBlur={() => normalizeCartQuantity(item.varianteId)}
+                          className="w-10 bg-transparent text-center text-xs font-black text-white focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                        />
                         <button
                           onClick={() => updateCartQuantity(item.varianteId, 1)}
                           className="w-6 h-6 rounded-lg bg-slate-800 hover:bg-slate-700 text-white flex items-center justify-center text-xs font-bold"

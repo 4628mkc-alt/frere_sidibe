@@ -109,6 +109,7 @@ export default function ProduitsPage() {
   const [formCouleur, setFormCouleur] = useState('Doré / Or');
   const [formPointDeVente, setFormPointDeVente] = useState<string>('');
   const [submitting, setSubmitting] = useState(false);
+  const [pendingNewProducts, setPendingNewProducts] = useState<Array<{ nom: string; ref?: string; description?: string; imageUrl?: string; categorieNom: string; prix: string; coutAchat: string; quantiteStock: string; taille: string; couleur: string; pointDeVenteId?: string }>>([]);
 
   // Modal Edit Product
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -312,48 +313,90 @@ export default function ProduitsPage() {
   };
 
   // Création produit (Admin & Gérant uniquement)
+  const buildProductPayload = () => ({
+    nom: formNom.trim(),
+    ref: formRef || undefined,
+    description: formDescription,
+    imageUrl: formImageUrl || undefined,
+    categorieNom: formCategorie || 'Tapis',
+    prix: formPrix,
+    coutAchat: formCout,
+    quantiteStock: formStock,
+    taille: formTaille,
+    couleur: formCouleur,
+    pointDeVenteId: formPointDeVente || undefined,
+  });
+
+  const resetProductForm = (keepPointVente = true) => {
+    setFormNom('');
+    setFormRef('');
+    setFormDescription('');
+    setFormImageUrl('');
+    setFormStock('10');
+    setFormTaille('Standard');
+    setFormCouleur('Doré / Or');
+    if (!keepPointVente) setFormPointDeVente('');
+  };
+
+  const addCurrentProductToBatch = () => {
+    if (!formNom.trim()) {
+      showWarning("Veuillez renseigner le nom du produit avant de l'ajouter à la liste.");
+      return;
+    }
+    setPendingNewProducts((prev) => [...prev, buildProductPayload()]);
+    resetProductForm(true);
+    showSuccess('Produit ajouté à la liste. Vous pouvez en saisir un autre.', 'Ajouté à la liste');
+  };
+
+  // Création produit (Admin & Gérant uniquement) - supporte plusieurs produits
   const handleCreateProduct = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!canManageProducts) {
-      showError('Action non autorisée. Seuls l\'Administrateur et le Gérant peuvent ajouter des produits.', 'Accès refusé');
+      showError("Action non autorisée. Seuls l'Administrateur et le Gérant peuvent ajouter des produits.", 'Accès refusé');
       return;
     }
-    if (!formNom.trim()) {
-      showWarning('Veuillez renseigner le nom du produit.');
+
+    const payloads = [...pendingNewProducts];
+    if (formNom.trim()) {
+      payloads.push(buildProductPayload());
+    }
+
+    if (payloads.length === 0) {
+      showWarning('Veuillez renseigner au moins un produit.');
       return;
     }
 
     try {
       setSubmitting(true);
-      const res = await fetch('/api/produits', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          nom: formNom,
-          ref: formRef || undefined,
-          description: formDescription,
-          imageUrl: formImageUrl || undefined,
-          categorieNom: formCategorie || 'Tapis',
-          prix: formPrix,
-          coutAchat: formCout,
-          quantiteStock: formStock,
-          taille: formTaille,
-          couleur: formCouleur,
-          pointDeVenteId: formPointDeVente || undefined,
-        }),
-      });
+      let created = 0;
+      const errors = [];
+      for (const payload of payloads) {
+        const res = await fetch('/api/produits', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const json = await res.json().catch(() => ({}));
+        if (res.ok && json.success) {
+          created++;
+        } else {
+          errors.push(`${payload.nom}: ${json.error || 'erreur'}`);
+        }
+      }
 
-      const json = await res.json();
-      if (json.success) {
+      if (created > 0) {
         setIsAddModalOpen(false);
-        setFormNom('');
-        setFormRef('');
-        setFormDescription('');
-        setFormImageUrl('');
+        setPendingNewProducts([]);
+        resetProductForm(true);
         fetchProduits();
-        showSuccess('Le produit a été ajouté au catalogue.', 'Produit créé');
+      }
+
+      if (errors.length === 0) {
+        showSuccess(created > 1 ? `${created} produits ont été ajoutés au catalogue.` : 'Le produit a été ajouté au catalogue.', created > 1 ? 'Produits créés' : 'Produit créé');
+      } else if (created > 0) {
+        showWarning(`${created} produit(s) créé(s), mais certains ont échoué: ${errors.slice(0,2).join(' | ')}`);
       } else {
-        showError(json.error || 'Erreur lors de la création', 'Erreur produit');
+        showError(errors[0] || 'Erreur lors de la création', 'Erreur produit');
       }
     } catch (err) {
       console.error(err);
@@ -1357,21 +1400,56 @@ export default function ProduitsPage() {
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-800">
+                        {pendingNewProducts.length > 0 && (
+              <div className="p-3 rounded-2xl bg-slate-900/70 border border-slate-800 space-y-2">
+                <p className="text-xs font-bold text-amber-400 uppercase tracking-wider">
+                  Produits à créer ({pendingNewProducts.length})
+                </p>
+                <div className="space-y-1.5 max-h-40 overflow-y-auto pr-1">
+                  {pendingNewProducts.map((pp, idx) => (
+                    <div key={idx} className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs">
+                      <div className="min-w-0">
+                        <span className="font-semibold text-white truncate">{pp.nom}</span>
+                        <span className="text-slate-400 ml-2">{pp.quantiteStock} pcs • {pp.prix} GNF</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setPendingNewProducts((prev) => prev.filter((_, i) => i !== idx))}
+                        className="text-rose-400 hover:text-rose-300 text-[11px] font-semibold"
+                      >
+                        Retirer
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="flex items-center justify-between gap-3 pt-4 border-t border-slate-800 flex-wrap">
               <button
                 type="button"
-                onClick={() => setIsAddModalOpen(false)}
+                onClick={() => { setIsAddModalOpen(false); setPendingNewProducts([]); }}
                 className="px-5 py-2.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-semibold"
               >
                 Annuler
               </button>
-              <button
-                type="submit"
-                disabled={submitting}
-                className="btn-gold px-6 py-2.5 rounded-xl text-xs font-bold shadow-lg"
-              >
-                {submitting ? 'Enregistrement...' : 'Créer le Produit'}
-              </button>
+              <div className="flex items-center gap-2 ml-auto">
+                <button
+                  type="button"
+                  onClick={addCurrentProductToBatch}
+                  disabled={submitting}
+                  className="px-4 py-2.5 rounded-xl bg-slate-800 border border-amber-500/30 text-amber-300 text-xs font-bold hover:bg-slate-700 disabled:opacity-50"
+                >
+                  + Ajouter à la liste
+                </button>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="btn-gold px-6 py-2.5 rounded-xl text-xs font-bold shadow-lg"
+                >
+                  {submitting ? 'Enregistrement...' : (pendingNewProducts.length > 0 || formNom.trim() ? `Créer ${pendingNewProducts.length + (formNom.trim() ? 1 : 0)} produit(s)` : 'Créer le produit')}
+                </button>
+              </div>
             </div>
           </form>
         </AnimatedModal>

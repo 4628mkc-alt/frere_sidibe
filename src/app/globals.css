@@ -315,3 +315,14 @@ html[data-ui-custom-sidebar="light"] aside .font-extrabold,
 html[data-ui-custom-sidebar="light"] aside a > div:not(.ui-tab-soft-active) {
   color: #0f172a !important;
 }
+
+/* Masquer les flèches haut/bas des champs number (montants/quantités) */
+input[type='number']::-webkit-outer-spin-button,
+input[type='number']::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type='number'] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}

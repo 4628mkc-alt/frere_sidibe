@@ -80,6 +80,17 @@ interface CartLigne {
   stockDispo: number;
 }
 
+type ProductPick = {
+  key: string;
+  varianteId: number;
+  produitNom: string;
+  varianteInfo: string;
+  nomArticle: string;
+  stockDispo: number;
+  selected: boolean;
+  quantite: string;
+};
+
 export default function TransfertsPage() {
   const { user, isAdmin, isGerant, activePointVenteId } = useAuth();
   const { showSuccess, showError, showWarning } = useToast();
@@ -126,6 +137,7 @@ export default function TransfertsPage() {
   const [notes, setNotes] = useState('');
   const [cartLignes, setCartLignes] = useState<CartLigne[]>([]);
   const [produitSearch, setProduitSearch] = useState('');
+  const [productPicks, setProductPicks] = useState<Record<string, ProductPick>>({});
   const [submitting, setSubmitting] = useState(false);
 
   const fetchData = async () => {
@@ -197,6 +209,95 @@ export default function TransfertsPage() {
     });
   };
 
+  const toggleProductPick = (produit: ProduitAvecVariantes, variante: Variante) => {
+    if (!origineId) return;
+    const stockDispo = getStockDispo(variante, parseInt(origineId));
+    if (stockDispo <= 0) {
+      showWarning('Stock insuffisant dans cette boutique pour cet article.');
+      return;
+    }
+    const key = String(variante.id);
+    const nomArticle = `${produit.nom} - ${variante.taille || ''} ${variante.couleur || ''}`.trim();
+    setProductPicks((prev) => {
+      const existing = prev[key];
+      return {
+        ...prev,
+        [key]: existing
+          ? { ...existing, selected: !existing.selected, stockDispo }
+          : {
+              key,
+              varianteId: variante.id,
+              produitNom: produit.nom,
+              varianteInfo: `${variante.taille || ''} / ${variante.couleur || ''}`.trim(),
+              nomArticle,
+              stockDispo,
+              selected: true,
+              quantite: '1',
+            },
+      };
+    });
+  };
+
+  const updateProductPickQty = (varianteId: number, value: string) => {
+    const key = String(varianteId);
+    setProductPicks((prev) => {
+      const existing = prev[key];
+      if (!existing) return prev;
+      return { ...prev, [key]: { ...existing, quantite: value } };
+    });
+  };
+
+  const addSelectedProductsToCart = () => {
+    const picks = Object.values(productPicks).filter((p) => p.selected);
+    if (picks.length === 0) {
+      showWarning('Sélectionnez au moins un produit à ajouter.');
+      return;
+    }
+
+    let added = 0;
+    let skipped = 0;
+    setCartLignes((prev) => {
+      let next = [...prev];
+      for (const pick of picks) {
+        const qty = Math.max(1, Math.round(parseFloat(pick.quantite) || 0));
+        if (qty <= 0) { skipped++; continue; }
+        if (qty > pick.stockDispo) {
+          showWarning(`Quantité invalide pour "${pick.produitNom}" (max: ${pick.stockDispo}).`);
+          skipped++;
+          continue;
+        }
+        const existing = next.find((l) => l.varianteId === pick.varianteId);
+        if (existing) {
+          const merged = Math.min(existing.stockDispo, existing.quantite + qty);
+          if (merged === existing.quantite) { skipped++; continue; }
+          next = next.map((l) => (l.varianteId === pick.varianteId ? { ...l, quantite: merged, stockDispo: pick.stockDispo } : l));
+        } else {
+          next.push({
+            varianteId: pick.varianteId,
+            produitNom: pick.produitNom,
+            varianteInfo: pick.varianteInfo,
+            nomArticle: pick.nomArticle,
+            quantite: qty,
+            stockDispo: pick.stockDispo,
+          });
+        }
+        added++;
+      }
+      return next;
+    });
+
+    setProductPicks((prev) => {
+      const next = { ...prev };
+      for (const pick of picks) {
+        next[pick.key] = { ...pick, selected: false, quantite: '1' };
+      }
+      return next;
+    });
+
+    if (added > 0) showSuccess(`${added} produit(s) ajouté(s) au transfert.`, 'Sélection ajoutée');
+    if (added === 0 && skipped > 0) showWarning('Aucun produit ajouté. Vérifiez les quantités.');
+  };
+
   const updateQte = (varianteId: number, delta: number) => {
     setCartLignes((prev) =>
       prev
@@ -212,6 +313,31 @@ export default function TransfertsPage() {
           return l;
         })
         .filter(Boolean) as CartLigne[]
+    );
+  };
+
+  const setQte = (varianteId: number, value: string) => {
+    const raw = value.replace(/[^d]/g, '');
+    setCartLignes((prev) =>
+      prev.map((l) => {
+        if (l.varianteId !== varianteId) return l;
+        if (raw === '') return { ...l, quantite: 0 as unknown as number };
+        const n = Math.floor(Number(raw));
+        if (!Number.isFinite(n)) return l;
+        if (n > l.stockDispo) {
+          showWarning(`Stock max: ${l.stockDispo}`);
+          return { ...l, quantite: l.stockDispo };
+        }
+        return { ...l, quantite: n };
+      })
+    );
+  };
+
+  const normalizeQte = (varianteId: number) => {
+    setCartLignes((prev) =>
+      prev
+        .map((l) => (l.varianteId === varianteId ? { ...l, quantite: Math.max(1, Math.floor(Number(l.quantite) || 0)) } : l))
+        .filter((l) => l.quantite > 0)
     );
   };
 
@@ -591,6 +717,7 @@ export default function TransfertsPage() {
                 onChange={(e) => {
                   setOrigineId(e.target.value);
                   setCartLignes([]);
+                  setProductPicks({});
                 }}
                 className="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-amber-400"
               >
@@ -641,35 +768,65 @@ export default function TransfertsPage() {
                   className="w-full pl-9 pr-4 py-2 rounded-xl bg-slate-800 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-400"
                 />
               </div>
-              <div className="max-h-48 overflow-y-auto space-y-1.5 pr-1">
-                {filteredProduits.slice(0, 20).map((p) =>
+              <div className="max-h-56 overflow-y-auto space-y-1.5 pr-1">
+                {filteredProduits.slice(0, 30).map((p) =>
                   p.variantes.map((v) => {
                     const dispo = getStockDispo(v, parseInt(origineId));
+                    const pick = productPicks[String(v.id)];
+                    const selected = !!pick?.selected;
                     return (
-                      <button
+                      <div
                         key={v.id}
-                        onClick={() => addToCart(p, v)}
-                        disabled={dispo <= 0}
-                        className={`w-full text-left px-3 py-2 rounded-xl border text-xs flex items-center justify-between transition-all ${dispo > 0
-                          ? 'bg-slate-800/80 border-slate-700 hover:border-amber-400/50 hover:bg-slate-800'
-                          : 'bg-slate-900/50 border-slate-800/50 opacity-40 cursor-not-allowed'
+                        className={`w-full px-3 py-2 rounded-xl border text-xs flex items-center justify-between gap-2 transition-all ${dispo > 0
+                          ? (selected ? 'bg-amber-500/10 border-amber-400/50' : 'bg-slate-800/80 border-slate-700 hover:border-amber-400/40')
+                          : 'bg-slate-900/50 border-slate-800/50 opacity-40'
                           }`}
                       >
-                        <div>
-                          <span className="font-semibold text-white">{p.nom}</span>
-                          <span className="text-slate-400 ml-1.5">
-                            {v.taille} / {v.couleur}
+                        <label className={`flex items-center gap-2 flex-1 min-w-0 ${dispo > 0 ? 'cursor-pointer' : 'cursor-not-allowed'}`}>
+                          <input
+                            type="checkbox"
+                            checked={selected}
+                            disabled={dispo <= 0}
+                            onChange={() => toggleProductPick(p, v)}
+                            className="h-3.5 w-3.5 rounded border-slate-600 bg-slate-900 text-amber-500 focus:ring-amber-500/30"
+                          />
+                          <div className="min-w-0">
+                            <span className="font-semibold text-white truncate">{p.nom}</span>
+                            <span className="text-slate-400 ml-1.5">{v.taille} / {v.couleur}</span>
+                          </div>
+                        </label>
+                        <div className="flex items-center gap-2 flex-shrink-0">
+                          <input
+                            type="number"
+                            min={1}
+                            max={dispo}
+                            disabled={dispo <= 0 || !selected}
+                            value={pick?.quantite ?? '1'}
+                            onChange={(e) => updateProductPickQty(v.id, e.target.value)}
+                            onClick={(e) => e.stopPropagation()}
+                            className="w-16 px-2 py-1 rounded-lg bg-slate-950 border border-slate-700 text-white text-[11px] text-center disabled:opacity-40"
+                            title="Quantité à transférer"
+                          />
+                          <span className={`font-bold min-w-[52px] text-right ${dispo <= 5 ? 'text-amber-400' : 'text-emerald-400'}`}>
+                            {dispo} dispo
                           </span>
                         </div>
-                        <span
-                          className={`font-bold ${dispo <= 5 ? 'text-amber-400' : 'text-emerald-400'}`}
-                        >
-                          {dispo} dispo
-                        </span>
-                      </button>
+                      </div>
                     );
                   })
                 )}
+              </div>
+              <div className="flex items-center justify-between gap-2 pt-1">
+                <p className="text-[11px] text-slate-400">
+                  {Object.values(productPicks).filter((x) => x.selected).length} produit(s) sélectionné(s)
+                </p>
+                <button
+                  type="button"
+                  onClick={addSelectedProductsToCart}
+                  className="px-3 py-2 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-300 hover:bg-amber-500/25 text-[11px] font-bold"
+                >
+                  Ajouter la sélection au transfert
+                </button>
               </div>
             </div>
           )}
@@ -697,7 +854,15 @@ export default function TransfertsPage() {
                     >
                       -
                     </button>
-                    <span className="font-black text-amber-400 w-6 text-center">{l.quantite}</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={l.stockDispo}
+                      value={l.quantite === 0 ? '' : l.quantite}
+                      onChange={(e) => setQte(l.varianteId, e.target.value)}
+                      onBlur={() => normalizeQte(l.varianteId)}
+                      className="w-14 px-1 py-1 rounded-lg bg-slate-950 border border-slate-700 text-amber-400 font-black text-center text-xs focus:outline-none focus:border-amber-400"
+                    />
                     <button
                       onClick={() => updateQte(l.varianteId, 1)}
                       className="w-6 h-6 rounded-lg bg-slate-800 border border-slate-700 text-white flex items-center justify-center hover:bg-slate-700"

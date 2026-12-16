@@ -344,11 +344,40 @@ export default function PosPage() {
         .map((cartItem) => {
           if (cartItem.varianteId === varianteId) {
             const newQty = cartItem.quantite + delta;
-            return newQty > 0 ? { ...cartItem, quantite: newQty } : null;
+            return newQty > 0 ? { ...cartItem, quantite: newQty } : cartItem;
           }
           return cartItem;
         })
-        .filter(Boolean) as CartItem[]
+        .filter((cartItem) => cartItem.quantite > 0)
+    );
+  };
+
+  const setQuantity = (varianteId: number, value: string) => {
+    const raw = value.replace(/[^d]/g, '');
+    setCart((prev) =>
+      prev.map((item) => {
+        if (item.varianteId !== varianteId) return item;
+        if (raw === '') return { ...item, quantite: 0 as unknown as number };
+        const n = Math.floor(Number(raw));
+        if (!Number.isFinite(n)) return item;
+        if (n > item.stockDisponible) {
+          showWarning(`Stock maximum atteint (${item.stockDisponible})`);
+          return { ...item, quantite: item.stockDisponible };
+        }
+        return { ...item, quantite: n };
+      })
+    );
+  };
+
+  const normalizeQuantity = (varianteId: number) => {
+    setCart((prev) =>
+      prev
+        .map((item) =>
+          item.varianteId === varianteId
+            ? { ...item, quantite: Math.max(1, Math.floor(Number(item.quantite) || 0)) }
+            : item
+        )
+        .filter((item) => item.quantite > 0)
     );
   };
 
@@ -688,7 +717,7 @@ export default function PosPage() {
       {/* POS Grid: Catalog Left (7 cols) + Cart Right (5 cols) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* LEFT: Product Catalog */}
-        <div className="lg:col-span-7 xl:col-span-8 space-y-4">
+        <div className="lg:col-span-7 xl:col-span-6 space-y-4">
           {/* Search bar & Category filters */}
           <div className="glass-panel p-4 rounded-2xl border border-slate-800 space-y-3">
             <div className="relative">
@@ -825,7 +854,7 @@ export default function PosPage() {
         </div>
 
         {/* RIGHT: Active Cart & Checkout Panel */}
-        <div className="lg:col-span-5 xl:col-span-4 flex flex-col glass-panel rounded-3xl p-5 border border-amber-500/20 shadow-2xl relative">
+        <div className="lg:col-span-5 xl:col-span-6 flex flex-col glass-panel rounded-3xl p-5 border border-amber-500/20 shadow-2xl relative">
           {/* Cart Header */}
           <div className="flex items-center justify-between pb-4 border-b border-slate-800">
             <div className="flex items-center gap-2">
@@ -848,7 +877,7 @@ export default function PosPage() {
 
           {/* Customer Selector */}
           <div className="py-3 border-b border-slate-800 relative">
-            <label className="text-xs font-medium text-slate-400 mb-1 block flex items-center justify-between">
+            <label className="text-xl font-medium text-slate-400 mb-1 block flex items-center justify-between">
               <span>Client associé :</span>
               {selectedClient && (
                 <button
@@ -856,7 +885,7 @@ export default function PosPage() {
                     setSelectedClient(null);
                     setClientSearch('');
                   }}
-                  className="text-[10px] text-rose-400 hover:underline"
+                  className="text-[20px] text-rose-400 hover:underline"
                 >
                   Détacher
                 </button>
@@ -893,10 +922,10 @@ export default function PosPage() {
                   >
                     <div>
                       <p className="font-semibold text-white">{c.nom}</p>
-                      <p className="text-[10px] text-slate-400">{c.telephone || 'Sans numéro'}</p>
+                      <p className="text-[20px] text-slate-400">{c.telephone || 'Sans numéro'}</p>
                     </div>
                     {c.soldeDette > 0 && (
-                      <span className="text-[10px] text-rose-400 font-bold bg-rose-500/10 px-1.5 py-0.5 rounded">
+                      <span className="text-[20px] text-rose-400 font-bold bg-rose-500/10 px-1.5 py-0.5 rounded">
                         Dette: {formatCurrency(c.soldeDette)}
                       </span>
                     )}
@@ -921,15 +950,15 @@ export default function PosPage() {
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex-1 min-w-0">
-                      <p className="font-bold text-white truncate">{item.nom}</p>
-                      <p className="text-[11px] text-slate-400">
+                      <p className="font-bold text-xl text-white truncate">{item.nom}</p>
+                      <p className="text-[20px] text-slate-400">
                         {formatCurrency(item.prix)} x {item.quantite}
                         {item.prixPersonnalise && (
                           <span className="ml-1 text-amber-400">(prix modifié)</span>
                         )}
                       </p>
                       {item.prixPersonnalise && (
-                        <p className="text-[10px] text-slate-500 line-through">
+                        <p className="text-[20px] text-slate-500 line-through">
                           Prix initial: {formatCurrency(item.prixOriginal)}
                         </p>
                       )}
@@ -942,9 +971,15 @@ export default function PosPage() {
                       >
                         <Minus className="w-3.5 h-3.5" />
                       </button>
-                      <span className="font-bold text-white w-6 text-center text-xs">
-                        {item.quantite}
-                      </span>
+                      <input
+                        type="number"
+                        min={1}
+                        max={item.stockDisponible}
+                        value={item.quantite === 0 ? '' : item.quantite}
+                        onChange={(e) => setQuantity(item.varianteId, e.target.value)}
+                        onBlur={() => normalizeQuantity(item.varianteId)}
+                        className="w-12 px-1 py-1 rounded-lg bg-slate-950 border border-slate-700 text-white font-bold text-center text-xs focus:outline-none focus:border-amber-400"
+                      />
                       <button
                         onClick={() => updateQuantity(item.varianteId, 1)}
                         className="p-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors"
@@ -961,7 +996,7 @@ export default function PosPage() {
                   </div>
 
                   <div className="mt-2 pt-2 border-t border-slate-800/80">
-                    <label className="flex items-center gap-2 text-[11px] text-slate-300 cursor-pointer select-none">
+                    <label className="flex items-center gap-2 text-[20px] text-slate-300 cursor-pointer select-none">
                       <input
                         type="checkbox"
                         checked={item.prixPersonnalise}
@@ -981,7 +1016,7 @@ export default function PosPage() {
                           className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-amber-500/40 text-white text-xs focus:outline-none focus:border-amber-400"
                           placeholder="Nouveau prix de vente"
                         />
-                        <span className="text-[10px] text-slate-500 whitespace-nowrap">GNF</span>
+                        <span className="text-[20px] text-slate-500 whitespace-nowrap">GNF</span>
                       </div>
                     )}
                   </div>
@@ -993,7 +1028,7 @@ export default function PosPage() {
           {/* Cart Total & Checkout Trigger */}
           <div className="pt-4 border-t border-slate-800 space-y-3">
             <div className="flex items-center justify-between text-sm">
-              <span className="text-slate-400">Sous-total :</span>
+              <span className="text-slate-200">Sous-total :</span>
               <span className="font-semibold text-slate-200">{formatCurrency(subtotal)}</span>
             </div>
             {remiseMontant > 0 && (
