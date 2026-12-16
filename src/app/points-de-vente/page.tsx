@@ -74,24 +74,14 @@ interface PointDeVente {
 }
 
 const VILLES_GUINEE = [
-  'Conakry', 'Kindia', 'Labé', 'Kankan', 'Nzérékoré', 'Boké',
-  'Mamou', 'Faranah', 'Coyah', 'Dubréka', 'Fria', 'Kamsar',
-  'Guéckédou', 'Macenta', 'Kissidougou', 'Siguiri', 'Kérouané',
-  'Dinguiraye', 'Télimélé', 'Pita', 'Dalaba', 'Tougué', 'Koubia',
-  'Lélouma', 'Mali (Guinée)', 'Gaoual', 'Koundara', 'Boffa', 'Forécariah', 'Autre'
+  'Kankan','Siguiri','Kouroussa','Mandiana'
 ];
 
 const VILLE_COLORS: Record<string, string> = {
   Conakry: 'from-amber-500/20 to-amber-600/10 border-amber-500/30 text-amber-300',
-  Kindia: 'from-emerald-500/20 to-emerald-600/10 border-emerald-500/30 text-emerald-300',
-  Labé: 'from-blue-500/20 to-blue-600/10 border-blue-500/30 text-blue-300',
-  Kankan: 'from-purple-500/20 to-purple-600/10 border-purple-500/30 text-purple-300',
-  'Nzérékoré': 'from-rose-500/20 to-rose-600/10 border-rose-500/30 text-rose-300',
-  Boké: 'from-teal-500/20 to-teal-600/10 border-teal-500/30 text-teal-300',
-  Mamou: 'from-indigo-500/20 to-indigo-600/10 border-indigo-500/30 text-indigo-300',
-  Faranah: 'from-orange-500/20 to-orange-600/10 border-orange-500/30 text-orange-300',
-  Coyah: 'from-cyan-500/20 to-cyan-600/10 border-cyan-500/30 text-cyan-300',
   Siguiri: 'from-yellow-500/20 to-yellow-600/10 border-yellow-500/30 text-yellow-300',
+  Kouroussa: 'from-emerald-500/20 to-emerald-600/10 border-emerald-500/30 text-emerald-300',
+  Mandiana: 'from-blue-500/20 to-blue-600/10 border-blue-500/30 text-blue-300',
 };
 
 function InputField({ label, id, ...props }: { label: string; id: string } & React.InputHTMLAttributes<HTMLInputElement>) {

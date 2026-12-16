@@ -298,7 +298,7 @@ export default function ClientsPage() {
             className="btn-gold px-5 py-3 rounded-2xl flex items-center gap-2 text-sm font-bold shadow-lg"
           >
             <UserPlus className="w-4 h-4" />
-            Nouveau Client
+            Nouveau Tier
           </motion.button>
         </div>
       </div>

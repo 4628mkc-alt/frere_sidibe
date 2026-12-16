@@ -412,8 +412,8 @@ export default function VentesPage() {
           {[
             { id: '', label: 'Toutes les factures' },
             { id: 'PAYE', label: 'Payées' },
-            { id: 'PARTIEL', label: 'Acomptes' },
-            { id: 'IMPAYE', label: 'À Crédit' },
+            { id: 'PARTIEL', label: 'Commencer' },
+            { id: 'IMPAYE', label: 'Impayé' },
             { id: 'ANNULEE', label: 'Annulées' },
             { id: 'SUPPRIMEE', label: 'Supprimées' },
           ].map((s) => (
