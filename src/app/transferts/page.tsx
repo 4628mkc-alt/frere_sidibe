@@ -317,7 +317,7 @@ export default function TransfertsPage() {
   };
 
   const setQte = (varianteId: number, value: string) => {
-    const raw = value.replace(/[^d]/g, '');
+    const raw = value.replace(/[^\d]/g, '');
     setCartLignes((prev) =>
       prev.map((l) => {
         if (l.varianteId !== varianteId) return l;
@@ -855,8 +855,8 @@ export default function TransfertsPage() {
                       -
                     </button>
                     <input
-                      type="number"
-                      min={1}
+                      type="text"
+                      inputMode="numeric"
                       max={l.stockDispo}
                       value={l.quantite === 0 ? '' : l.quantite}
                       onChange={(e) => setQte(l.varianteId, e.target.value)}

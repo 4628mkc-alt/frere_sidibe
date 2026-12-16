@@ -353,7 +353,7 @@ export default function PosPage() {
   };
 
   const setQuantity = (varianteId: number, value: string) => {
-    const raw = value.replace(/[^d]/g, '');
+    const raw = value.replace(/[^\d]/g, '');
     setCart((prev) =>
       prev.map((item) => {
         if (item.varianteId !== varianteId) return item;
@@ -400,7 +400,8 @@ export default function PosPage() {
   };
 
   const updatePrixPersonnalise = (varianteId: number, value: string) => {
-    const montant = Math.max(0, Math.round(parseFloat(value) || 0));
+    const raw = value.replace(/[^\d]/g, '');
+    const montant = raw === '' ? 0 : Math.max(0, Math.round(parseFloat(raw) || 0));
     setCart((prev) =>
       prev.map((item) =>
         item.varianteId === varianteId
@@ -884,6 +885,10 @@ export default function PosPage() {
                   onClick={() => {
                     setSelectedClient(null);
                     setClientSearch('');
+                    setClientNom('');
+                    setClientTelephone('');
+                    setClientAdresse('');
+                    setClientEmail('');
                   }}
                   className="text-[20px] text-rose-400 hover:underline"
                 >
@@ -901,6 +906,10 @@ export default function PosPage() {
                 onChange={(e) => {
                   setSelectedClient(null);
                   setClientSearch(e.target.value);
+                  setClientNom('');
+                  setClientTelephone('');
+                  setClientAdresse('');
+                  setClientEmail('');
                   setShowClientDropdown(true);
                 }}
                 className="w-full pl-9 pr-4 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400"
@@ -914,10 +923,7 @@ export default function PosPage() {
                 {filteredClients.slice(0, 15).map((c) => (
                   <button
                     key={c.id}
-                    onClick={() => {
-                      setSelectedClient(c);
-                      setShowClientDropdown(false);
-                    }}
+                    onClick={() => handleSelectClient(c)}
                     className="w-full text-left p-2 rounded-lg hover:bg-slate-800 text-xs text-slate-200 flex items-center justify-between"
                   >
                     <div>
@@ -972,8 +978,8 @@ export default function PosPage() {
                         <Minus className="w-3.5 h-3.5" />
                       </button>
                       <input
-                        type="number"
-                        min={1}
+                        type="text"
+                        inputMode="numeric"
                         max={item.stockDisponible}
                         value={item.quantite === 0 ? '' : item.quantite}
                         onChange={(e) => setQuantity(item.varianteId, e.target.value)}
@@ -1008,10 +1014,9 @@ export default function PosPage() {
                     {item.prixPersonnalise && (
                       <div className="mt-2 flex items-center gap-2">
                         <input
-                          type="number"
-                          min={0}
-                          step="1"
-                          value={item.prix}
+                          type="text"
+                          inputMode="numeric"
+                          value={item.prix === 0 ? '' : item.prix}
                           onChange={(e) => updatePrixPersonnalise(item.varianteId, e.target.value)}
                           className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-amber-500/40 text-white text-xs focus:outline-none focus:border-amber-400"
                           placeholder="Nouveau prix de vente"
@@ -1193,10 +1198,7 @@ export default function PosPage() {
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
               {[
                 { id: 'ESPECES', label: 'Espèces', icon: Banknote },
-                { id: 'ORANGE_MONEY', label: 'Orange Money Guinée', icon: Smartphone },
-                { id: 'WAVE', label: 'Wave', icon: Smartphone },
-                { id: 'CARTE_BANCAIRE', label: 'Carte Bancaire', icon: CreditCard },
-                { id: 'CREDIT', label: 'À Crédit (Dette)', icon: Receipt },
+                { id: 'CREDIT', label: 'Impayé (Dette)', icon: Receipt },
               ].map((m) => {
                 const Icon = m.icon;
                 const isSelected = modePaiement === m.id;

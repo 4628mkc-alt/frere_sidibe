@@ -1009,8 +1009,8 @@ export default function BoutiqueVitrinePage() {
                           <Minus className="w-3 h-3" />
                         </button>
                         <input
-                          type="number"
-                          min={1}
+                          type="text"
+                          inputMode="numeric"
                           max={item.maxStock || undefined}
                           value={item.quantite === 0 ? '' : item.quantite}
                           onChange={(e) => setCartQuantity(item.varianteId, e.target.value)}
