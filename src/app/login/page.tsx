@@ -492,8 +492,7 @@ export default function LoginPage() {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.4, duration: 0.5 }}
                 className="text-2xl sm:text-3xl font-extrabold text-white tracking-wide flex items-center justify-center gap-2"
-              >
-                SIDIBE <span className="text-gold-gradient">SERVICES</span>
+              >ETSGFC
               </motion.h1>
               <motion.p
                 initial={{ opacity: 0 }}
