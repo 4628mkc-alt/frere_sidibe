@@ -601,7 +601,7 @@ export default function BoutiqueVitrinePage() {
               </div>
 
               <h1 className="text-3xl sm:text-5xl font-black text-white tracking-tight leading-tight">
-                Sublimez Votre Intérieur avec <span className="text-gold-gradient">ETSGFC</span>
+                Sublimez Votre Intérieur avec <span className="text-gold-gradient">ETS GFC</span>
               </h1>
 
               <p className="text-sm sm:text-base text-slate-200 leading-relaxed drop-shadow-lg">
@@ -1491,7 +1491,7 @@ export default function BoutiqueVitrinePage() {
             <div className="space-y-3">
               <div className="flex items-center gap-2">
                 <Store className="w-5 h-5 text-amber-400" />
-                <span className="font-black text-white text-sm tracking-tight">ETSGFC</span>
+                <span className="font-black text-white text-sm tracking-tight">ETS GFC</span>
               </div>
               <p className="text-[11px] leading-relaxed text-slate-400">
                 Spécialiste de la décoration d&apos;intérieur, des tapis de luxe, du linge de lit et des rideaux de qualité supérieure en République de Guinée.
@@ -1528,7 +1528,7 @@ export default function BoutiqueVitrinePage() {
           </div>
 
           <div className="pt-6 border-t border-slate-800/80 flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px] text-slate-500">
-            <p>© {new Date().getFullYear()} ETSGFC. Tous droits réservés.</p>
+            <p>© {new Date().getFullYear()} ETS GFC. Tous droits réservés.</p>
             <p>Développé par COTECH SERVICES</p>
           </div>
         </div>

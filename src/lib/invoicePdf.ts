@@ -1,10 +1,10 @@
 // src/lib/invoicePdf.ts
-// Génération de factures PDF professionnelles, téléchargement et envoi WhatsApp / Email pour Sidibe Multi-Services
+// Génération de factures PDF professionnelles, téléchargement et envoi WhatsApp / Email pour ETSGFC
 
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { emitToast } from '@/contexts/ToastContext';
-import { SIDIBE_LOGO_BASE64 } from './logoBase64';
+import { ETSGFC_LOGO_BASE64 } from './logoBase64';
 
 export interface InvoiceData {
   numeroFacture: string;
@@ -93,9 +93,9 @@ export function generateInvoicePdfDoc(data: InvoiceData): jsPDF {
   // 2. En-tête : Logo & Marque & Coordonnées
   let currentY = 20;
 
-  // Intégration du logo Sidibé Services
+  // Intégration du logo ETSGFC
   try {
-    doc.addImage(SIDIBE_LOGO_BASE64, 'JPEG', marginX, 15.5, 17, 17);
+    doc.addImage(ETSGFC_LOGO_BASE64, 'JPEG', marginX, 15.5, 17, 17);
   } catch {
     // Si l'image n'est pas disponible, on continue sans bloquer
   }
@@ -105,17 +105,13 @@ export function generateInvoicePdfDoc(data: InvoiceData): jsPDF {
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(15);
   doc.setTextColor(15, 23, 42); // Slate 900
-  doc.text('SIDIBE', textStartX, currentY);
-
-  const sidibeWidth = doc.getTextWidth('SIDIBE ');
-  doc.setTextColor(217, 119, 6); // Ambre / Or
-  doc.text('SERVICES', textStartX + sidibeWidth, currentY);
+  doc.text('ETSGFC', textStartX, currentY);
 
   currentY += 4.5;
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8);
   doc.setTextColor(100, 116, 139); // Slate 500
-  doc.text("Décoration d'Intérieur • Tapis de Luxe • Rideaux • Panneaux Muraux", textStartX, currentY);
+  doc.text("Vente • Textiles", textStartX, currentY);
 
   currentY += 4;
   doc.setFontSize(8);
@@ -344,7 +340,7 @@ export function generateInvoicePdfDoc(data: InvoiceData): jsPDF {
   doc.setFontSize(8.5);
   doc.setTextColor(100, 116, 139);
   doc.text(
-    'Merci pour votre confiance et pour votre achat chez Sidibe Multi-Services !',
+    'Merci pour votre confiance et pour votre achat chez ETSGFC !',
     pageWidth / 2,
     footerY + 5,
     { align: 'center' }
@@ -412,7 +408,7 @@ export async function sendInvoiceViaWhatsApp(data: InvoiceData): Promise<{
     : '';
 
   const remiseFacture = getRemiseFacture(data);
-  const accompagnementMessage = `Bonjour *${data.client.nom}*,\n\nVeuillez trouver ci-joint votre *facture officielle en format PDF* de chez *Sidibe Multi-Services* (${data.boutique.nom}).\n\n📄 *Facture N° :* ${data.numeroFacture}\n🔖 *Réf Vente :* ${data.referenceVente}\n📅 *Date :* ${new Date(data.dateFacture).toLocaleDateString('fr-FR')}\n🧾 *Sous-total :* ${formatGNF(getSousTotalFacture(data))}\n${remiseFacture > 0 ? `🎁 *Remise accordée :* ${formatRemise(remiseFacture)}\n` : ''} *Total TTC net :* ${formatGNF(data.total)}\n✅ *Montant réglé :* ${formatGNF(data.montantPaye)}${data.montantRestant > 0 ? `\n⚠️ *Reste à payer :* ${formatGNF(data.montantRestant)}` : ''}\n💳 *Mode :* ${data.modePaiement}\n\n🟠 *Paiement Orange Money :* Code Marchand 622 30 87 39 (*144*4*4#)\n\nMerci pour votre fidélité ! Pour toute question, contactez-nous au ${data.boutique.telephone || '+224 622 30 87 39'}.`;
+  const accompagnementMessage = `Bonjour *${data.client.nom}*,\n\nVeuillez trouver ci-joint votre *facture officielle en format PDF* de chez *ETSGFC* (${data.boutique.nom}).\n\n📄 *Facture N° :* ${data.numeroFacture}\n🔖 *Réf Vente :* ${data.referenceVente}\n📅 *Date :* ${new Date(data.dateFacture).toLocaleDateString('fr-FR')}\n🧾 *Sous-total :* ${formatGNF(getSousTotalFacture(data))}\n${remiseFacture > 0 ? `🎁 *Remise accordée :* ${formatRemise(remiseFacture)}\n` : ''} *Total TTC net :* ${formatGNF(data.total)}\n✅ *Montant réglé :* ${formatGNF(data.montantPaye)}${data.montantRestant > 0 ? `\n⚠️ *Reste à payer :* ${formatGNF(data.montantRestant)}` : ''}\n💳 *Mode :* ${data.modePaiement}\n\n🟠 *Paiement Orange Money :* Code Marchand 622 30 87 39 (*144*4*4#)\n\nMerci pour votre fidélité ! Pour toute question, contactez-nous au ${data.boutique.telephone || '+224 622 30 87 39'}.`;
 
   const waUrl = formattedPhone
     ? `https://wa.me/${formattedPhone}?text=${encodeURIComponent(accompagnementMessage)}`
@@ -430,8 +426,8 @@ export async function sendInvoiceViaWhatsApp(data: InvoiceData): Promise<{
     ) {
       await navigator.share({
         files: [pdfFile],
-        title: `Facture ${data.numeroFacture} - Sidibe Multi-Services`,
-        text: `Bonjour ${data.client.nom}, voici votre facture officielle PDF (N° ${data.numeroFacture}) de Sidibe Multi-Services.`,
+        title: `Facture ${data.numeroFacture} - ETSGFC`,
+        text: `Bonjour ${data.client.nom}, voici votre facture officielle PDF (N° ${data.numeroFacture}) de ETSGFC.`,
       });
       emitToast('Facture PDF transmise vers WhatsApp avec succès !', 'success', 'WhatsApp');
       return { success: true, mode: 'shared' };
@@ -541,9 +537,9 @@ export function printInvoice(data: InvoiceData) {
   <div class="invoice-card">
     <div class="header">
       <div class="logo-area">
-        <img src="/img/logo.jpg" alt="Logo Sidibé Services" class="brand-logo" onerror="this.style.display='none'" />
+        <img src="/img/logo.jpg" alt="Logo ETSGFC" class="brand-logo" onerror="this.style.display='none'" />
         <div>
-          <h1>SIDIBE <span>SERVICES</span></h1>
+          <h1>ETSGFC</h1>
           <p>Décoration d'Intérieur • Tapis de Luxe • Rideaux • Panneaux Muraux</p>
           <p><strong>Boutique :</strong> ${data.boutique.nom} ${data.boutique.codeBoutique ? `(${data.boutique.codeBoutique})` : ''}</p>
           <p>${data.boutique.adresse ? `${data.boutique.adresse} • ` : ''}${bVille} • Tél : ${data.boutique.telephone || '+224 622 30 87 39'}</p>
@@ -802,9 +798,9 @@ export function printVirementReceipt(data: VirementReceiptData) {
     <!-- Header -->
     <div class="header">
       <div class="logo-area">
-        <img src="/img/logo.jpg" alt="Logo Sidibé Services" class="brand-logo" onerror="this.style.display='none'" />
+        <img src="/img/logo.jpg" alt="Logo ETSGFC" class="brand-logo" onerror="this.style.display='none'" />
         <div>
-          <h1>SIDIBE <span>SERVICES</span></h1>
+          <h1>ETSGFC</h1>
           <div class="sub">Décoration d'Intérieur • Tapis de Luxe • Rideaux • Panneaux Muraux</div>
           <div class="sub"><strong>Boutique :</strong> ${data.boutique.nom}${data.boutique.codeBoutique ? ` (${data.boutique.codeBoutique})` : ''} • ${boutiqueVille}</div>
           <div class="sub">Tél : ${data.boutique.telephone || '+224 622 30 87 39'}</div>

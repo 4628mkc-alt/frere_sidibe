@@ -65,7 +65,7 @@ export async function sendEmail(params: {
       });
 
       await transporter.sendMail({
-        from: `"SIDIBE MULTI SERVICES" <${smtpUser}>`,
+        from: `"ETSGFC" <${smtpUser}>`,
         to: destinataire,
         subject: params.subject,
         text: params.text || params.subject,
@@ -149,7 +149,7 @@ const emailWrapper = (content: string, preheader: string) => `
 <html lang="fr">
 <head>
   <meta charset="utf-8">
-  <title>ETSGFC</title>
+  <title>ETS GFC</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #0f172a; margin: 0; padding: 20px; color: #f8fafc; }

@@ -1,7 +1,7 @@
 {
-  "name": "Sidibe Multi-Services",
-  "short_name": "ETSGFC ",
-  "description": "Boutique en ligne & application officielle de Sidibe Multi-Services. Décoration d'intérieur, rideaux luxueux, draps & parures de lit, tapis et mobilier en Guinée.",
+  "name": "ETSGFC",
+  "short_name": "ETSGFC",
+  "description": "Boutique en ligne & application officielle de ETSGFC. Décoration d'intérieur, rideaux luxueux, draps & parures de lit, tapis et mobilier en Guinée.",
   "id": "/boutique",
   "start_url": "/boutique?source=pwa",
   "scope": "/",
@@ -121,14 +121,14 @@
       "sizes": "1080x1920",
       "type": "image/png",
       "form_factor": "narrow",
-      "label": "Boutique Sidibe Multi-Services sur mobile"
+      "label": "Boutique ETSGFC sur mobile"
     },
     {
       "src": "/img/design3.png",
       "sizes": "1920x1080",
       "type": "image/png",
       "form_factor": "wide",
-      "label": "Boutique Sidibe Multi-Services sur ordinateur"
+      "label": "Boutique ETSGFC sur ordinateur"
     }
   ],
   "prefer_related_applications": false

@@ -154,7 +154,7 @@ export default function PWAInstallPrompt() {
                   <div className="w-full h-full bg-[#0a0f1d] rounded-[14px] flex items-center justify-center overflow-hidden">
                     <img
                       src={settings.logoUrl || '/img/logo.jpg'}
-                      alt={settings.companyName || 'Logo Sidibe Multi-Services'}
+                      alt={settings.companyName || 'Logo ETSGFC'}
                       className="w-full h-full object-cover"
                       onError={(e) => {
                         (e.target as HTMLImageElement).src = '/icons/icon-96x96.png';
@@ -173,7 +173,7 @@ export default function PWAInstallPrompt() {
                     </span>
                   </div>
                   <h4 className="text-sm sm:text-base font-black text-white mt-1 leading-snug">
-                    Installer <span className="text-amber-400">Sidibe Multi-Services</span>
+                    Installer <span className="text-amber-400">ETSGFC</span>
                   </h4>
                   <p className="text-[11px] text-slate-300 mt-1 leading-relaxed">
                     Installez l&apos;application sur votre téléphone ou PC pour commander en 1 clic et profiter d&apos;un accès rapide sans passer par le navigateur !
@@ -248,7 +248,7 @@ export default function PWAInstallPrompt() {
                   <div className="w-full h-full bg-[#0a0f1d] rounded-[22px] flex items-center justify-center overflow-hidden">
                     <img
                       src={settings.logoUrl || '/img/logo.jpg'}
-                      alt={settings.companyName || 'Logo Sidibe Multi-Services'}
+                      alt={settings.companyName || 'Logo ETSGFC'}
                       className="w-full h-full object-cover"
                       onError={(e) => {
                         (e.target as HTMLImageElement).src = '/icons/icon-192x192.png';
@@ -261,7 +261,7 @@ export default function PWAInstallPrompt() {
                   Installation Facile
                 </span>
                 <h3 className="text-lg font-black mt-2">
-                  Installer <span className="text-amber-400">Sidibe Multi-Services</span>
+                  Installer <span className="text-amber-400">ETSGFC</span>
                 </h3>
                 <p className="text-xs text-slate-300 mt-1">
                   {isIOS
@@ -309,7 +309,7 @@ export default function PWAInstallPrompt() {
                         Touchez &quot;Ajouter&quot; en haut à droite
                       </p>
                       <p className="text-[11px] text-slate-400 mt-0.5">
-                        L&apos;icône Sidibe Multi-Services apparaîtra directement sur votre écran !
+                        L&apos;icône ETS GFC apparaîtra directement sur votre écran !
                       </p>
                     </div>
                   </div>
@@ -321,7 +321,7 @@ export default function PWAInstallPrompt() {
                     <div>
                       <p className="font-bold text-white">Sur Google Chrome ou Edge :</p>
                       <p className="text-[11px] text-slate-400 mt-0.5">
-                        Cliquez sur l&apos;icône d&apos;installation <span className="text-amber-400 font-bold">⊞</span> ou les trois points ⋮ en haut à droite puis &quot;Installer Sidibe Multi-Services&quot;.
+                        Cliquez sur l&apos;icône d&apos;installation <span className="text-amber-400 font-bold">⊞</span> ou les trois points ⋮ en haut à droite puis &quot;Installer ETSGFC&quot;.
                       </p>
                     </div>
                   </div>
@@ -361,7 +361,7 @@ export default function PWAInstallPrompt() {
             className="fixed top-6 left-1/2 -translate-x-1/2 z-50 p-4 rounded-2xl bg-emerald-950/95 border border-emerald-500/50 text-white text-xs font-bold shadow-2xl flex items-center gap-3 backdrop-blur-md"
           >
             <CheckCircle2 className="w-5 h-5 text-emerald-400" />
-            <span>🎉 Félicitations ! L&apos;application Sidibe Multi-Services est installée avec succès.</span>
+            <span>🎉 Félicitations ! L&apos;application ETSGFC est installée avec succès.</span>
           </motion.div>
         )}
       </AnimatePresence>
@@ -418,7 +418,7 @@ export function InstallAppButton({
 
   const handleClick = async () => {
     if (isStandalone) {
-      showInfo("L'application Sidibe Multi-Services est déjà installée sur votre appareil !", 'Application installée');
+      showInfo("L'application ETSGFC est déjà installée sur votre appareil !", 'Application installée');
       return;
     }
 
@@ -452,7 +452,7 @@ export function InstallAppButton({
         <button
           onClick={handleClick}
           className={`flex items-center gap-2 px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-2xl bg-amber-500/15 border border-amber-500/40 hover:bg-amber-500/25 text-amber-300 font-bold text-xs transition-all shadow-md group ${className}`}
-          title="Installer l'application Sidibe Multi-Services sur votre appareil"
+          title="Installer l'application ETSGFC sur votre appareil"
         >
           <div className="relative">
             <Smartphone className="w-4 h-4 text-amber-400 group-hover:scale-110 transition-transform" />
@@ -469,7 +469,7 @@ export function InstallAppButton({
           className={`py-3 px-5 rounded-2xl bg-gradient-to-r from-amber-500 via-amber-400 to-yellow-500 text-slate-950 font-black text-xs sm:text-sm flex items-center justify-center gap-2.5 shadow-xl shadow-amber-500/20 hover:scale-105 active:scale-95 transition-all ${className}`}
         >
           <Download className="w-4 h-4 stroke-[2.5]" />
-          <span>Installer l&apos;application Sidibe Multi-Services</span>
+          <span>Installer l&apos;application ETSGFC</span>
           <Sparkles className="w-3.5 h-3.5" />
         </button>
       )}
@@ -498,7 +498,7 @@ export function InstallAppButton({
               </button>
               <div className="text-center mb-4">
                 <Smartphone className="w-10 h-10 text-amber-400 mx-auto mb-2" />
-                <h3 className="text-base font-black">Installation Sidibe Multi-Services</h3>
+                <h3 className="text-base font-black">Installation ETSGFC</h3>
                 <p className="text-xs text-slate-300 mt-1">
                   {isIOS
                     ? "Sur Safari iOS : Appuyez sur Partager ⎋ puis 'Sur l'écran d'accueil' ➕"

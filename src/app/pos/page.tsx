@@ -1395,7 +1395,7 @@ export default function PosPage() {
               <div className="flex items-center gap-3">
                 <img
                   src={settings.logoUrl || '/img/logo.jpg'}
-                  alt={settings.companyName || 'Logo Sidibé Services'}
+                  alt={settings.companyName || 'Logo ETSGFC'}
                   className="w-12 h-12 rounded-xl object-cover border border-amber-500/30 shadow-sm"
                 />
                 <div className="text-left">
@@ -1511,7 +1511,7 @@ export default function PosPage() {
 
             {/* Ticket Footer */}
             <div className="text-center pt-3 border-t border-dashed border-slate-300 text-[11px] text-slate-500 space-y-0.5">
-              <p>Merci de votre visite et à très bientôt chez Sidibé Service !</p>
+              <p>Merci de votre visite et à très bientôt chez ETSGFC !</p>
               <p className="font-semibold text-slate-700">Code Orange Money Guinée : 622 30 87 39</p>
             </div>
           </div>

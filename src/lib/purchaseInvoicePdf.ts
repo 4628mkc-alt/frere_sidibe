@@ -1,10 +1,10 @@
 // src/lib/purchaseInvoicePdf.ts
-// Génération des factures fournisseur (achats) en PDF pour Sidibe Multi-Services.
+// Génération des factures fournisseur (achats) en PDF pour ETSGFC.
 
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { emitToast } from '@/contexts/ToastContext';
-import { SIDIBE_LOGO_BASE64 } from './logoBase64';
+import { ETSGFC_LOGO_BASE64 } from './logoBase64';
 
 export interface PurchaseInvoiceData {
   numeroFacture: string;
@@ -64,7 +64,7 @@ export function generatePurchaseInvoicePdfDoc(data: PurchaseInvoiceData): jsPDF 
 
   // Logo et identité de l'entreprise
   try {
-    doc.addImage(SIDIBE_LOGO_BASE64, 'JPEG', marginX, 15.5, 17, 17);
+    doc.addImage(ETSGFC_LOGO_BASE64, 'JPEG', marginX, 15.5, 17, 17);
   } catch {
     // On continue sans logo si l'image n'est pas disponible.
   }
@@ -74,11 +74,7 @@ export function generatePurchaseInvoicePdfDoc(data: PurchaseInvoiceData): jsPDF 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(15);
   doc.setTextColor(15, 23, 42);
-  doc.text('SIDIBE', textStartX, currentY);
-
-  const sidibeWidth = doc.getTextWidth('SIDIBE ');
-  doc.setTextColor(217, 119, 6);
-  doc.text('SERVICES', textStartX + sidibeWidth, currentY);
+  doc.text('ETSGFC', textStartX, currentY);
 
   currentY += 4.5;
   doc.setFont('helvetica', 'normal');
@@ -286,7 +282,7 @@ export function generatePurchaseInvoicePdfDoc(data: PurchaseInvoiceData): jsPDF 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(8);
   doc.setTextColor(194, 65, 12);
-  doc.text('Sidibe Multi-Services • Administration centrale', pageWidth / 2, footerY + 12.5, {
+  doc.text('ETSGFC • Administration centrale', pageWidth / 2, footerY + 12.5, {
     align: 'center',
   });
 

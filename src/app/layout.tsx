@@ -8,13 +8,13 @@ import { ThemeProvider } from '@/contexts/ThemeContext';
 import { SettingsProvider } from '@/contexts/SettingsContext';
 
 export const metadata: Metadata = {
-  title: 'Sidibe Multi-Services — Boutique & Gestion',
-  description: 'Boutique officielle et gestion commerciale Sidibe Multi-Services. Décoration, rideaux, linge de lit, tapis et mobilier en Guinée.',
+  title: 'ETS GFC — Boutique & Gestion',
+  description: 'Boutique officielle et gestion commerciale ETS GFC. Décoration, rideaux, linge de lit, tapis et mobilier en Guinée.',
   manifest: '/manifest.json',
   appleWebApp: {
     capable: true,
     statusBarStyle: 'black-translucent',
-    title: 'Sidibe Multi-Services',
+    title: 'ETS GFC',
     startupImage: [
       {
         url: '/icons/icon-512x512.png',
@@ -27,9 +27,9 @@ export const metadata: Metadata = {
   },
   openGraph: {
     type: 'website',
-    siteName: 'Sidibe Multi-Services',
-    title: 'Sidibe Multi-Services — Boutique & Gestion',
-    description: 'Boutique officielle et gestion commerciale multi-boutiques Sidibe Multi-Services',
+    siteName: 'ETS GFC',
+    title: 'ETS GFC — Boutique & Gestion',
+    description: 'Boutique officielle et gestion commerciale multi-boutiques ETS GFC',
   },
   icons: {
     icon: [
@@ -64,13 +64,13 @@ export default function RootLayout({
         {/* PWA Meta Tags — iOS Safari */}
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-        <meta name="apple-mobile-web-app-title" content="Sidibe Multi-Services" />
+        <meta name="apple-mobile-web-app-title" content="ETS GFC" />
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
         <link rel="apple-touch-icon" sizes="152x152" href="/icons/icon-152x152.png" />
         <link rel="apple-touch-icon" sizes="192x192" href="/icons/icon-192x192.png" />
 
         {/* PWA Meta Tags — Android & général */}
-        <meta name="application-name" content="Sidibe Multi-Services" />
+        <meta name="application-name" content="ETS GFC" />
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="msapplication-TileColor" content="#090d16" />
         <meta name="msapplication-TileImage" content="/icons/icon-144x144.png" />

@@ -428,7 +428,7 @@ export default function TransfertsPage() {
 </head>
 <body>
 <div class="header">
-  <h2>SIDIBE MULTI-SERVICES</h2>
+  <h2>ETS GFC</h2>
   <p>Commerce Général, Import-Export &amp; Services</p>
   <p>Système Multi-Points de Vente</p>
 </div>

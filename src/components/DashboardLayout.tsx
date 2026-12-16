@@ -57,7 +57,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           <div className="absolute inset-0 rounded-2xl bg-amber-500/20 animate-ping" />
           <div className="relative w-16 h-16 rounded-2xl border-2 border-amber-400 border-t-transparent animate-spin flex items-center justify-center bg-slate-900/80 shadow-xl" />
         </div>
-        <p className="text-sm font-semibold text-amber-400 tracking-wide">ETSGFC</p>
+        <p className="text-sm font-semibold text-amber-400 tracking-wide">ETS GFC</p>
         <p className="text-xs text-slate-500 mt-1">Vérification de l&apos;authentification...</p>
       </div>
     );

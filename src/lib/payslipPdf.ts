@@ -3,7 +3,7 @@
 
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import { SIDIBE_LOGO_BASE64 } from './logoBase64';
+import { ETSGFC_LOGO_BASE64 } from './logoBase64';
 import { parseSalaireMetadata, PayslipDetails } from './payrollUtils';
 
 export interface PayslipRecordInput {
@@ -74,10 +74,6 @@ function formatModeLabel(mode: string): string {
   const map: Record<string, string> = {
     ESPECES: 'Espèces',
     ORANGE_MONEY: 'Orange Money',
-    WAVE: 'Wave',
-    VIREMENT: 'Virement Bancaire',
-    CHEQUE: 'Chèque',
-    CARTE: 'Carte Bancaire',
   };
   return map[mode] || mode || 'Espèces';
 }
@@ -86,7 +82,7 @@ async function resolveLogoForPdf(
   logoUrl?: string
 ): Promise<{ dataUrl: string; format: 'JPEG' | 'PNG' }> {
   if (!logoUrl || logoUrl === '/img/logo.jpg' || typeof window === 'undefined') {
-    return { dataUrl: SIDIBE_LOGO_BASE64, format: 'JPEG' };
+    return { dataUrl: ETSGFC_LOGO_BASE64, format: 'JPEG' };
   }
 
   try {
@@ -123,7 +119,7 @@ async function resolveLogoForPdf(
 
     return { dataUrl, format: 'PNG' };
   } catch {
-    return { dataUrl: SIDIBE_LOGO_BASE64, format: 'JPEG' };
+    return { dataUrl: ETSGFC_LOGO_BASE64, format: 'JPEG' };
   }
 }
 
@@ -209,14 +205,10 @@ export async function generatePayslipPdfDoc(
   const brandTextX = logoX + logoSize + 4.5;
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(14);
+  doc.setTextColor(15, 23, 42);
   if (companyName.toUpperCase() === 'ETSGFC') {
-    doc.setTextColor(15, 23, 42);
-    doc.text('SIDIBE', brandTextX, 20.5);
-    const w = doc.getTextWidth('SIDIBE ');
-    doc.setTextColor(217, 119, 6);
-    doc.text('SERVICES', brandTextX + w, 20.5);
+    doc.text('ETSGFC', brandTextX, 20.5);
   } else {
-    doc.setTextColor(15, 23, 42);
     doc.text(companyName, brandTextX, 20.5, { maxWidth: 92 });
   }
 

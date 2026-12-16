@@ -847,7 +847,7 @@ export default function PointsDeVentePage() {
             Points de Vente
           </h1>
           <p className="text-slate-400 text-sm mt-1">
-            {points.length} boutique(s) actives — Vue multi-villes ETSGFC
+            {points.length} boutique(s) actives — Vue multi-villes ETS GFC
           </p>
         </div>
 

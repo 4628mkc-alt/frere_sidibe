@@ -196,7 +196,7 @@ export default function DashboardPage() {
               {isAdmin ? 'Tableau de bord exécutif • Vue Multi-Boutiques' : 'Espace de Vente & Gestion'}
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-              Bienvenue sur <span className="text-gold-gradient">ETSGFC</span>
+              Bienvenue sur <span className="text-gold-gradient">ETS GFC</span>
             </h1>
             <p className="text-slate-400 text-sm max-w-xl">
               {isAdmin

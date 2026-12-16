@@ -267,7 +267,7 @@ export default function DepensesPage() {
 </head>
 <body>
 <div class="header">
-  <h2>SIDIBE MULTI-SERVICES</h2>
+  <h2>ETS GFC</h2>
   <p>Commerce Général, Import-Export &amp; Services</p>
 </div>
 <div class="title-box">
@@ -297,7 +297,7 @@ ${d.utilisateur ? `<div class="info-row"><span>Enregistré par :</span><span>${d
   </div>
 </div>
 <div class="footer">
-  Imprimé le ${new Date().toLocaleString('fr-FR')} — ETSGFC v1.0 — Document d'archive officiel
+  Imprimé le ${new Date().toLocaleString('fr-FR')} — ETS GFC v1.0 — Document d'archive officiel
 </div>
 <script>window.onload=()=>{window.print();setTimeout(()=>window.close(),1000);}</script>
 </body>

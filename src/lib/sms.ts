@@ -1,5 +1,5 @@
 // src/lib/sms.ts
-// Service de notification SMS et alertes pour Sidibe Multi-Services (Guinée)
+// Service de notification SMS et alertes pour ETSGFC (Guinée)
 
 export interface SmsNotification {
   id: string;
@@ -58,7 +58,7 @@ export async function sendSms(params: {
         body: JSON.stringify({
           to: params.to,
           message: params.message,
-          sender: 'SIDIBE-SRV',
+          sender: 'ETSGFC',
         }),
       });
       if (res.ok) {

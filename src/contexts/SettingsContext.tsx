@@ -48,9 +48,9 @@ export interface CompanySettings {
 }
 
 const defaultSettings: CompanySettings = {
-  companyName: 'ETSGFC',
+  companyName: 'ETS GFC',
   logoUrl: '/img/logo.jpg',
-  description: 'Décoration, rideaux, linge de lit, tapis et mobilier en Guinée',
+  description: 'Vente de Textiles',
   telephone: '+224 622 30 87 39',
   email: 'aboubacar622308739@gmail.com',
   adresse: 'Kankan • Siguiri • Conakry — République de Guinée',

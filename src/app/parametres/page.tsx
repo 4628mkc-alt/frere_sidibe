@@ -1663,7 +1663,7 @@ export default function ParametresPage() {
               <div>
                 <p className="text-sm font-semibold text-slate-300">Modification du mot de passe</p>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  La modification du mot de passe est réservée à l&apos;administrateur. Contactez la Direction Générale Sidibé si vous souhaitez changer votre mot de passe d&apos;accès.
+                  La modification du mot de passe est réservée à l&apos;administrateur. Contactez la Direction Générale ETSGFC si vous souhaitez changer votre mot de passe d&apos;accès.
                 </p>
               </div>
             </div>

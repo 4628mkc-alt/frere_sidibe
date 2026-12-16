@@ -683,7 +683,7 @@ export default function VentesPage() {
               <div className="flex items-center gap-3.5">
                 <img
                   src={settings.logoUrl || '/img/logo.jpg'}
-                  alt={settings.companyName || 'Logo Sidibé Services'}
+                  alt={settings.companyName || 'Logo ETSGFC'}
                   className="w-12 h-12 rounded-xl object-cover border border-amber-500/30 shadow-sm"
                 />
                 <div>
