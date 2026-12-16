@@ -68,7 +68,9 @@ interface CartItem {
   nom: string;
   taille?: string;
   couleur?: string;
-  prix: number;
+  prix: number; // prix effectif (utilisé pour la vente)
+  prixOriginal: number; // prix catalogue initial
+  prixPersonnalise: boolean; // si vrai, "prix" est un nouveau prix saisi
   coutAchat?: number;
   quantite: number;
   stockDisponible: number;
@@ -319,6 +321,8 @@ export default function PosPage() {
           taille: selectedVar.taille,
           couleur: selectedVar.couleur,
           prix: selectedVar.prix,
+          prixOriginal: selectedVar.prix,
+          prixPersonnalise: false,
           coutAchat: selectedVar.coutAchat,
           quantite: 1,
           stockDisponible: stockReel,
@@ -351,6 +355,30 @@ export default function PosPage() {
   // Remove item from cart
   const removeFromCart = (varianteId: number) => {
     setCart((prev) => prev.filter((item) => item.varianteId !== varianteId));
+  };
+
+  // Activer/désactiver le prix de vente personnalisé (le prix initial est ignoré quand activé)
+  const togglePrixPersonnalise = (varianteId: number, enabled: boolean) => {
+    setCart((prev) =>
+      prev.map((item) => {
+        if (item.varianteId !== varianteId) return item;
+        if (enabled) {
+          return { ...item, prixPersonnalise: true, prix: item.prixOriginal };
+        }
+        return { ...item, prixPersonnalise: false, prix: item.prixOriginal };
+      })
+    );
+  };
+
+  const updatePrixPersonnalise = (varianteId: number, value: string) => {
+    const montant = Math.max(0, Math.round(parseFloat(value) || 0));
+    setCart((prev) =>
+      prev.map((item) =>
+        item.varianteId === varianteId
+          ? { ...item, prixPersonnalise: true, prix: montant }
+          : item
+      )
+    );
   };
 
   // Clear cart
@@ -410,6 +438,12 @@ export default function PosPage() {
     }
     if (!targetPointVenteId) {
       showWarning('Sélectionnez la boutique de vente avant de valider.');
+      return;
+    }
+
+    const lignePrixInvalide = cart.find((item) => item.prixPersonnalise && (!Number.isFinite(item.prix) || item.prix <= 0));
+    if (lignePrixInvalide) {
+      showWarning(`Saisissez un nouveau prix de vente valide pour "${lignePrixInvalide.nom}".`);
       return;
     }
 
@@ -883,37 +917,73 @@ export default function PosPage() {
               cart.map((item) => (
                 <div
                   key={item.varianteId}
-                  className="p-3 rounded-2xl bg-slate-900/80 border border-slate-800/90 flex items-center justify-between gap-3 text-xs"
+                  className="p-3 rounded-2xl bg-slate-900/80 border border-slate-800/90 text-xs"
                 >
-                  <div className="flex-1 min-w-0">
-                    <p className="font-bold text-white truncate">{item.nom}</p>
-                    <p className="text-[11px] text-slate-400">
-                      {formatCurrency(item.prix)} x {item.quantite}
-                    </p>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex-1 min-w-0">
+                      <p className="font-bold text-white truncate">{item.nom}</p>
+                      <p className="text-[11px] text-slate-400">
+                        {formatCurrency(item.prix)} x {item.quantite}
+                        {item.prixPersonnalise && (
+                          <span className="ml-1 text-amber-400">(prix modifié)</span>
+                        )}
+                      </p>
+                      {item.prixPersonnalise && (
+                        <p className="text-[10px] text-slate-500 line-through">
+                          Prix initial: {formatCurrency(item.prixOriginal)}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        onClick={() => updateQuantity(item.varianteId, -1)}
+                        className="p-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors"
+                      >
+                        <Minus className="w-3.5 h-3.5" />
+                      </button>
+                      <span className="font-bold text-white w-6 text-center text-xs">
+                        {item.quantite}
+                      </span>
+                      <button
+                        onClick={() => updateQuantity(item.varianteId, 1)}
+                        className="p-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        onClick={() => removeFromCart(item.varianteId)}
+                        className="p-1 rounded-lg text-slate-500 hover:text-rose-400 transition-colors ml-1"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </div>
 
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      onClick={() => updateQuantity(item.varianteId, -1)}
-                      className="p-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors"
-                    >
-                      <Minus className="w-3.5 h-3.5" />
-                    </button>
-                    <span className="font-bold text-white w-6 text-center text-xs">
-                      {item.quantite}
-                    </span>
-                    <button
-                      onClick={() => updateQuantity(item.varianteId, 1)}
-                      className="p-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      onClick={() => removeFromCart(item.varianteId)}
-                      className="p-1 rounded-lg text-slate-500 hover:text-rose-400 transition-colors ml-1"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                  <div className="mt-2 pt-2 border-t border-slate-800/80">
+                    <label className="flex items-center gap-2 text-[11px] text-slate-300 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={item.prixPersonnalise}
+                        onChange={(e) => togglePrixPersonnalise(item.varianteId, e.target.checked)}
+                        className="h-3.5 w-3.5 rounded border-slate-600 bg-slate-900 text-amber-500 focus:ring-amber-500/40"
+                      />
+                      Nouveau prix de vente
+                    </label>
+                    {item.prixPersonnalise && (
+                      <div className="mt-2 flex items-center gap-2">
+                        <input
+                          type="number"
+                          min={0}
+                          step="1"
+                          value={item.prix}
+                          onChange={(e) => updatePrixPersonnalise(item.varianteId, e.target.value)}
+                          className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-amber-500/40 text-white text-xs focus:outline-none focus:border-amber-400"
+                          placeholder="Nouveau prix de vente"
+                        />
+                        <span className="text-[10px] text-slate-500 whitespace-nowrap">GNF</span>
+                      </div>
+                    )}
                   </div>
                 </div>
               ))
