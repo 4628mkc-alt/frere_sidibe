@@ -1,10 +1,10 @@
 // src/lib/invoicePdf.ts
-// Génération de factures PDF professionnelles, téléchargement et envoi WhatsApp / Email pour ETSGFC
+// Génération de factures PDF professionnelles, téléchargement et envoi WhatsApp / Email pour ETS GFC
 
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { emitToast } from '@/contexts/ToastContext';
-import { ETSGFC_LOGO_BASE64 } from './logoBase64';
+import { ETS GFC_LOGO_BASE64 } from './logoBase64';
 
 export interface InvoiceData {
   numeroFacture: string;
@@ -93,9 +93,9 @@ export function generateInvoicePdfDoc(data: InvoiceData): jsPDF {
   // 2. En-tête : Logo & Marque & Coordonnées
   let currentY = 20;
 
-  // Intégration du logo ETSGFC
+  // Intégration du logo ETS GFC
   try {
-    doc.addImage(ETSGFC_LOGO_BASE64, 'JPEG', marginX, 15.5, 17, 17);
+    doc.addImage(ETS GFC_LOGO_BASE64, 'JPEG', marginX, 15.5, 17, 17);
   } catch {
     // Si l'image n'est pas disponible, on continue sans bloquer
   }
@@ -105,7 +105,7 @@ export function generateInvoicePdfDoc(data: InvoiceData): jsPDF {
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(15);
   doc.setTextColor(15, 23, 42); // Slate 900
-  doc.text('ETSGFC', textStartX, currentY);
+  doc.text('ETS GFC', textStartX, currentY);
 
   currentY += 4.5;
   doc.setFont('helvetica', 'normal');
@@ -340,7 +340,7 @@ export function generateInvoicePdfDoc(data: InvoiceData): jsPDF {
   doc.setFontSize(8.5);
   doc.setTextColor(100, 116, 139);
   doc.text(
-    'Merci pour votre confiance et pour votre achat chez ETSGFC !',
+    'Merci pour votre confiance et pour votre achat chez ETS GFC !',
     pageWidth / 2,
     footerY + 5,
     { align: 'center' }
@@ -392,6 +392,7 @@ export function downloadInvoicePdf(data: InvoiceData): void {
  *   ouvre la discussion WhatsApp Web / Desktop avec le message d'introduction pré-rempli,
  *   et guide l'utilisateur avec un toast pour glisser le PDF dans la discussion.
  */
+
 export async function sendInvoiceViaWhatsApp(data: InvoiceData): Promise<{
   success: boolean;
   mode: 'shared' | 'downloaded_and_opened';
@@ -408,7 +409,7 @@ export async function sendInvoiceViaWhatsApp(data: InvoiceData): Promise<{
     : '';
 
   const remiseFacture = getRemiseFacture(data);
-  const accompagnementMessage = `Bonjour *${data.client.nom}*,\n\nVeuillez trouver ci-joint votre *facture officielle en format PDF* de chez *ETSGFC* (${data.boutique.nom}).\n\n📄 *Facture N° :* ${data.numeroFacture}\n🔖 *Réf Vente :* ${data.referenceVente}\n📅 *Date :* ${new Date(data.dateFacture).toLocaleDateString('fr-FR')}\n🧾 *Sous-total :* ${formatGNF(getSousTotalFacture(data))}\n${remiseFacture > 0 ? `🎁 *Remise accordée :* ${formatRemise(remiseFacture)}\n` : ''} *Total TTC net :* ${formatGNF(data.total)}\n✅ *Montant réglé :* ${formatGNF(data.montantPaye)}${data.montantRestant > 0 ? `\n⚠️ *Reste à payer :* ${formatGNF(data.montantRestant)}` : ''}\n💳 *Mode :* ${data.modePaiement}\n\n🟠 *Paiement Orange Money :* Code Marchand 622 30 87 39 (*144*4*4#)\n\nMerci pour votre fidélité ! Pour toute question, contactez-nous au ${data.boutique.telephone || '+224 622 30 87 39'}.`;
+  const accompagnementMessage = `Bonjour *${data.client.nom}*,\n\nVeuillez trouver ci-joint votre *facture officielle en format PDF* de chez *ETS GFC* (${data.boutique.nom}).\n\n📄 *Facture N° :* ${data.numeroFacture}\n🔖 *Réf Vente :* ${data.referenceVente}\n📅 *Date :* ${new Date(data.dateFacture).toLocaleDateString('fr-FR')}\n🧾 *Sous-total :* ${formatGNF(getSousTotalFacture(data))}\n${remiseFacture > 0 ? `🎁 *Remise accordée :* ${formatRemise(remiseFacture)}\n` : ''} *Total TTC net :* ${formatGNF(data.total)}\n✅ *Montant réglé :* ${formatGNF(data.montantPaye)}${data.montantRestant > 0 ? `\n⚠️ *Reste à payer :* ${formatGNF(data.montantRestant)}` : ''}\n💳 *Mode :* ${data.modePaiement}\n\n🟠 *Paiement Orange Money :* Code Marchand 622 30 87 39 (*144*4*4#)\n\nMerci pour votre fidélité ! Pour toute question, contactez-nous au ${data.boutique.telephone || '+224 622 30 87 39'}.`;
 
   const waUrl = formattedPhone
     ? `https://wa.me/${formattedPhone}?text=${encodeURIComponent(accompagnementMessage)}`
@@ -426,8 +427,8 @@ export async function sendInvoiceViaWhatsApp(data: InvoiceData): Promise<{
     ) {
       await navigator.share({
         files: [pdfFile],
-        title: `Facture ${data.numeroFacture} - ETSGFC`,
-        text: `Bonjour ${data.client.nom}, voici votre facture officielle PDF (N° ${data.numeroFacture}) de ETSGFC.`,
+        title: `Facture ${data.numeroFacture} - ETS GFC`,
+        text: `Bonjour ${data.client.nom}, voici votre facture officielle PDF (N° ${data.numeroFacture}) de ETS GFC.`,
       });
       emitToast('Facture PDF transmise vers WhatsApp avec succès !', 'success', 'WhatsApp');
       return { success: true, mode: 'shared' };
@@ -480,7 +481,7 @@ export function printInvoice(data: InvoiceData) {
 <html lang="fr">
 <head>
   <meta charset="UTF-8">
-  <title>Facture ${data.numeroFacture} - ETSGFC</title>
+  <title>Facture ${data.numeroFacture} - ETS GFC</title>
   <style>
     @page { size: A4; margin: 12mm; }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
@@ -537,9 +538,9 @@ export function printInvoice(data: InvoiceData) {
   <div class="invoice-card">
     <div class="header">
       <div class="logo-area">
-        <img src="/img/logo.jpg" alt="Logo ETSGFC" class="brand-logo" onerror="this.style.display='none'" />
+        <img src="/img/logo.jpg" alt="Logo ETS GFC" class="brand-logo" onerror="this.style.display='none'" />
         <div>
-          <h1>ETSGFC</h1>
+          <h1>ETS GFC</h1>
           <p>Décoration d'Intérieur • Tapis de Luxe • Rideaux • Panneaux Muraux</p>
           <p><strong>Boutique :</strong> ${data.boutique.nom} ${data.boutique.codeBoutique ? `(${data.boutique.codeBoutique})` : ''}</p>
           <p>${data.boutique.adresse ? `${data.boutique.adresse} • ` : ''}${bVille} • Tél : ${data.boutique.telephone || '+224 622 30 87 39'}</p>
@@ -644,7 +645,7 @@ export function printInvoice(data: InvoiceData) {
     </div>
 
     <div class="footer">
-      <p>Merci pour votre confiance et pour votre achat chez <strong>ETSGFC</strong> !</p>
+      <p>Merci pour votre confiance et pour votre achat chez <strong>ETS GFC</strong> !</p>
       <p>Pour tout règlement à distance Orange Money Guinée :</p>
       <div class="orange-money-box">
         🟠 Code Marchand Orange Money : <strong>622 30 87 39</strong> (Composez le *144*4*4#)
@@ -722,7 +723,7 @@ export function printVirementReceipt(data: VirementReceiptData) {
 <html lang="fr">
 <head>
   <meta charset="UTF-8">
-  <title>Bordereau de Virement ${data.reference} - ETSGFC</title>
+  <title>Bordereau de Virement ${data.reference} - ETS GFC</title>
   <style>
     @page { size: A4; margin: 12mm; }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
@@ -798,9 +799,9 @@ export function printVirementReceipt(data: VirementReceiptData) {
     <!-- Header -->
     <div class="header">
       <div class="logo-area">
-        <img src="/img/logo.jpg" alt="Logo ETSGFC" class="brand-logo" onerror="this.style.display='none'" />
+        <img src="/img/logo.jpg" alt="Logo ETS GFC" class="brand-logo" onerror="this.style.display='none'" />
         <div>
-          <h1>ETSGFC</h1>
+          <h1>ETS GFC</h1>
           <div class="sub">Décoration d'Intérieur • Tapis de Luxe • Rideaux • Panneaux Muraux</div>
           <div class="sub"><strong>Boutique :</strong> ${data.boutique.nom}${data.boutique.codeBoutique ? ` (${data.boutique.codeBoutique})` : ''} • ${boutiqueVille}</div>
           <div class="sub">Tél : ${data.boutique.telephone || '+224 622 30 87 39'}</div>
@@ -881,7 +882,7 @@ export function printVirementReceipt(data: VirementReceiptData) {
         </tr>
         <tr>
           <td>Destinataire</td>
-          <td>Caisse Centrale — Administration ETSGFC</td>
+          <td>Caisse Centrale — Administration ETS GFC</td>
         </tr>
         <tr>
           <td>Statut du Virement</td>
@@ -923,7 +924,7 @@ export function printVirementReceipt(data: VirementReceiptData) {
 
     <!-- Footer -->
     <div class="footer">
-      <p><strong>ETSGFC</strong> — Commerce Général, Import-Export &amp; Décoration d'Intérieur</p>
+      <p><strong>ETS GFC</strong> — Commerce Général, Import-Export &amp; Décoration d'Intérieur</p>
       <p>Ce bordereau fait foi de versement d'espèces de la boutique vers la caisse administrative centrale.</p>
       <p style="margin-top: 6px; color: #cbd5e1;">Document généré le ${new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })} • Réf. ${data.reference}</p>
     </div>
@@ -953,7 +954,7 @@ export function getWhatsAppInvoiceUrl(data: InvoiceData): string {
   const formattedPhone = phone.startsWith('224') ? phone : `224${phone}`;
 
   const remiseFacture = getRemiseFacture(data);
-  const message = `Bonjour ${data.client.nom},\n\nVoici votre facture de chez *ETSGFC* (${data.boutique.nom}) :\n\n📄 *Facture N° :* ${data.numeroFacture}\n🔖 *Réf Vente :* ${data.referenceVente}\n *Date :* ${new Date(data.dateFacture).toLocaleDateString('fr-FR')}\n\n*Articles commandés :*\n${data.lignes.map((l) => `• ${l.designation} (${l.varianteInfo || 'Standard'}) x${l.quantite} = ${formatGNF(l.totalLigne)}`).join('\n')}\n\n🧾 *Sous-total :* ${formatGNF(getSousTotalFacture(data))}\n${remiseFacture > 0 ? `🎁 *Remise accordée :* ${formatRemise(remiseFacture)}\n` : ''} *Total net :* ${formatGNF(data.total)}\n✅ *Montant réglé :* ${formatGNF(data.montantPaye)}${data.montantRestant > 0 ? `\n⚠️ *Reste à payer :* ${formatGNF(data.montantRestant)}` : ''}\n💳 *Mode :* ${data.modePaiement}\n\n🟠 *Paiement Orange Money :* Code Marchand 622 30 87 39\n\nMerci pour votre fidélité ! Pour toute question, contactez-nous au ${data.boutique.telephone || '+224 622 30 87 39'}.`;
+  const message = `Bonjour ${data.client.nom},\n\nVoici votre facture de chez *ETS GFC* (${data.boutique.nom}) :\n\n📄 *Facture N° :* ${data.numeroFacture}\n🔖 *Réf Vente :* ${data.referenceVente}\n *Date :* ${new Date(data.dateFacture).toLocaleDateString('fr-FR')}\n\n*Articles commandés :*\n${data.lignes.map((l) => `• ${l.designation} (${l.varianteInfo || 'Standard'}) x${l.quantite} = ${formatGNF(l.totalLigne)}`).join('\n')}\n\n🧾 *Sous-total :* ${formatGNF(getSousTotalFacture(data))}\n${remiseFacture > 0 ? `🎁 *Remise accordée :* ${formatRemise(remiseFacture)}\n` : ''} *Total net :* ${formatGNF(data.total)}\n✅ *Montant réglé :* ${formatGNF(data.montantPaye)}${data.montantRestant > 0 ? `\n⚠️ *Reste à payer :* ${formatGNF(data.montantRestant)}` : ''}\n💳 *Mode :* ${data.modePaiement}\n\n🟠 *Paiement Orange Money :* Code Marchand 622 30 87 39\n\nMerci pour votre fidélité ! Pour toute question, contactez-nous au ${data.boutique.telephone || '+224 622 30 87 39'}.`;
 
   return `https://wa.me/${formattedPhone}?text=${encodeURIComponent(message)}`;
 }
@@ -963,9 +964,9 @@ export function getWhatsAppInvoiceUrl(data: InvoiceData): string {
  */
 export function getEmailInvoiceUrl(data: InvoiceData): string {
   const email = data.client.email || '';
-  const subject = `Facture ${data.numeroFacture} — ETSGFC`;
+  const subject = `Facture ${data.numeroFacture} — ETS GFC`;
   const remiseFacture = getRemiseFacture(data);
-  const body = `Bonjour ${data.client.nom},\n\nVeuillez trouver ci-dessous le récapitulatif de votre achat auprès de ETSGFC (${data.boutique.nom}) :\n\nNuméro de Facture : ${data.numeroFacture}\nDate : ${new Date(data.dateFacture).toLocaleDateString('fr-FR')}\nBoutique : ${data.boutique.nom} (${data.boutique.ville || 'Guinée'})\n\nDétail des articles :\n${data.lignes.map((l) => `- ${l.designation} (${l.varianteInfo || 'Standard'}) x${l.quantite} : ${formatGNF(l.totalLigne)}`).join('\n')}\n\nSous-total : ${formatGNF(getSousTotalFacture(data))}\n${remiseFacture > 0 ? `Remise accordée : ${formatRemise(remiseFacture)}\n` : ''}Montant Total net : ${formatGNF(data.total)}\nMontant Payé : ${formatGNF(data.montantPaye)}\n${data.montantRestant > 0 ? `Reste Dû : ${formatGNF(data.montantRestant)}\n` : ''}Mode de paiement : ${data.modePaiement}\n\nCode Marchand Orange Money Guinée : 622 30 87 39\n\nCordialement,\nService Commercial ETSGFC\n${data.boutique.telephone || '+224 622 30 87 39'}`;
+  const body = `Bonjour ${data.client.nom},\n\nVeuillez trouver ci-dessous le récapitulatif de votre achat auprès de ETS GFC (${data.boutique.nom}) :\n\nNuméro de Facture : ${data.numeroFacture}\nDate : ${new Date(data.dateFacture).toLocaleDateString('fr-FR')}\nBoutique : ${data.boutique.nom} (${data.boutique.ville || 'Guinée'})\n\nDétail des articles :\n${data.lignes.map((l) => `- ${l.designation} (${l.varianteInfo || 'Standard'}) x${l.quantite} : ${formatGNF(l.totalLigne)}`).join('\n')}\n\nSous-total : ${formatGNF(getSousTotalFacture(data))}\n${remiseFacture > 0 ? `Remise accordée : ${formatRemise(remiseFacture)}\n` : ''}Montant Total net : ${formatGNF(data.total)}\nMontant Payé : ${formatGNF(data.montantPaye)}\n${data.montantRestant > 0 ? `Reste Dû : ${formatGNF(data.montantRestant)}\n` : ''}Mode de paiement : ${data.modePaiement}\n\nCode Marchand Orange Money Guinée : 622 30 87 39\n\nCordialement,\nService Commercial ETS GFC\n${data.boutique.telephone || '+224 622 30 87 39'}`;
 
   return `mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }
