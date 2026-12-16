@@ -13,6 +13,7 @@ import {
   ChevronDown,
   Clock,
   AlertTriangle,
+  ArrowLeft,
   ArrowLeftRight,
   Truck,
   Banknote,
@@ -28,6 +29,8 @@ import { InstallAppButton } from '@/components/PWAInstallPrompt';
 
 interface HeaderProps {
   onMenuClick: () => void;
+  menuHidden?: boolean;
+  onShowMenu?: () => void;
 }
 
 interface NotificationItem {
@@ -42,7 +45,7 @@ interface NotificationItem {
   reference?: string;
 }
 
-export default function Header({ onMenuClick }: HeaderProps) {
+export default function Header({ onMenuClick, menuHidden = false, onShowMenu }: HeaderProps) {
   const { user, activePointVenteNom, logout, isAdmin } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const [notifOpen, setNotifOpen] = useState(false);
@@ -101,9 +104,20 @@ export default function Header({ onMenuClick }: HeaderProps) {
         <button
           onClick={onMenuClick}
           className="p-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-400 hover:text-white lg:hidden"
+          title="Ouvrir le menu"
         >
           <Menu className="w-5 h-5" />
         </button>
+
+        {menuHidden && onShowMenu && (
+          <button
+            onClick={onShowMenu}
+            className="hidden lg:inline-flex p-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+            title="Afficher le menu"
+          >
+            <ArrowLeft className="w-5 h-5" />
+          </button>
+        )}
 
         <div className="relative w-full max-w-md hidden sm:block">
           <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />

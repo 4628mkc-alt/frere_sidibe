@@ -14,6 +14,7 @@ import {
   Truck,
   BarChart3,
   ChevronRight,
+  ChevronLeft,
   ShieldCheck,
   ArrowLeftRight,
   Wallet,
@@ -30,6 +31,8 @@ import { useSettings } from '@/contexts/SettingsContext';
 interface SidebarProps {
   isOpen: boolean;
   setIsOpen: (open: boolean) => void;
+  hidden?: boolean;
+  onHide?: () => void;
 }
 
 const navItems = [
@@ -89,7 +92,7 @@ function countForHref(href: string, counts: AlertCounts): number {
   }
 }
 
-export default function Sidebar({ isOpen, setIsOpen }: SidebarProps) {
+export default function Sidebar({ isOpen, setIsOpen, hidden = false, onHide }: SidebarProps) {
   const pathname = usePathname();
   const { user, isAdmin, isGerant, activePointVenteNom, activePointVenteId } = useAuth();
   const { settings } = useSettings();
@@ -144,11 +147,11 @@ export default function Sidebar({ isOpen, setIsOpen }: SidebarProps) {
     const hasAlert = alertCount > 0;
 
     return (
-      <Link key={item.href} href={item.href} onClick={() => setIsOpen(false)}>
+      <Link key={item.href} href={item.href} onClick={() => setIsOpen(false)} title={item.label}>
         <motion.div
-          whileHover={{ x: 4 }}
+          whileHover={{ x: hidden ? 0 : 4 }}
           whileTap={{ scale: 0.98 }}
-          className={`relative flex items-center justify-between px-3.5 py-2.5 rounded-xl font-medium text-sm transition-all ${
+          className={`relative flex items-center ${hidden ? 'justify-center px-2' : 'justify-between px-3.5'} py-2.5 rounded-xl font-medium text-sm transition-all ${
             isActive
               ? 'ui-tab-soft-active border'
               : hasAlert
@@ -164,7 +167,7 @@ export default function Sidebar({ isOpen, setIsOpen }: SidebarProps) {
               : undefined
           }
         >
-          <div className="flex items-center gap-3">
+          <div className={`flex items-center ${hidden ? 'justify-center' : 'gap-3'}`}>
             <div className="relative">
               <div
                 className={`p-1.5 rounded-lg transition-all ${
@@ -192,7 +195,6 @@ export default function Sidebar({ isOpen, setIsOpen }: SidebarProps) {
                 <Icon className="w-4 h-4" />
               </div>
 
-              {/* Point lumineux clignotant sur l'icône du menu UNIQUEMENT s'il y a des notifications */}
               {hasAlert && (
                 <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5">
                   <span
@@ -206,42 +208,43 @@ export default function Sidebar({ isOpen, setIsOpen }: SidebarProps) {
                 </span>
               )}
             </div>
-            <span>{item.label}</span>
+            {!hidden && <span>{item.label}</span>}
           </div>
 
-          <div className="flex items-center gap-1.5">
-            {/* Badge clignotant avec cloche et compteur d'alertes */}
-            {hasAlert && (
-              <span
-                className="relative inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black shadow-md animate-pulse"
-                style={{
-                  backgroundColor: 'var(--ui-accent)',
-                  color: 'var(--ui-btn-contrast)',
-                }}
-                title={`${alertCount} alerte${alertCount > 1 ? 's' : ''} en attente`}
-              >
-                <Bell className="w-2.5 h-2.5 animate-bounce" />
-                <span>{alertCount > 99 ? '99+' : alertCount}</span>
-              </span>
-            )}
-            {item.badge && (
-              <span
-                className={`text-xs px-2 py-0.5 rounded-full font-semibold ${
-                  isActive ? '' : 'bg-slate-800 text-slate-300'
-                }`}
-                style={
-                  isActive
-                    ? {
-                        backgroundColor: 'var(--ui-tab)',
-                        color: 'var(--ui-tab-contrast)',
-                      }
-                    : undefined
-                }
-              >
-                {item.badge}
-              </span>
-            )}
-          </div>
+          {!hidden && (
+            <div className="flex items-center gap-1.5">
+              {hasAlert && (
+                <span
+                  className="relative inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black shadow-md animate-pulse"
+                  style={{
+                    backgroundColor: 'var(--ui-accent)',
+                    color: 'var(--ui-btn-contrast)',
+                  }}
+                  title={`${alertCount} alerte${alertCount > 1 ? 's' : ''} en attente`}
+                >
+                  <Bell className="w-2.5 h-2.5 animate-bounce" />
+                  <span>{alertCount > 99 ? '99+' : alertCount}</span>
+                </span>
+              )}
+              {item.badge && (
+                <span
+                  className={`text-xs px-2 py-0.5 rounded-full font-semibold ${
+                    isActive ? '' : 'bg-slate-800 text-slate-300'
+                  }`}
+                  style={
+                    isActive
+                      ? {
+                          backgroundColor: 'var(--ui-tab)',
+                          color: 'var(--ui-tab-contrast)',
+                        }
+                      : undefined
+                  }
+                >
+                  {item.badge}
+                </span>
+              )}
+            </div>
+          )}
 
           {isActive && (
             <motion.div
@@ -267,84 +270,115 @@ export default function Sidebar({ isOpen, setIsOpen }: SidebarProps) {
 
       {/* Sidebar container */}
       <aside
-        className={`fixed top-0 left-0 bottom-0 z-40 w-72 bg-slate-950/95 border-r border-slate-800/80 backdrop-blur-xl flex flex-col transition-transform duration-300 ease-in-out lg:translate-x-0 ${
+        className={`fixed top-0 left-0 bottom-0 z-40 ${hidden ? 'w-72 lg:w-20' : 'w-72'} bg-slate-950/95 border-r border-slate-800/80 backdrop-blur-xl flex flex-col transition-transform duration-300 ease-in-out ${
           isOpen ? 'translate-x-0' : '-translate-x-full'
-        }`}
+        } lg:translate-x-0`}
       >
         {/* Brand Header */}
-        <div className="p-5 border-b border-slate-800/60">
-          <Link href="/" className="flex items-center gap-3 group" onClick={() => setIsOpen(false)}>
-            <div
-              className="relative w-11 h-11 rounded-2xl overflow-hidden flex items-center justify-center shadow-lg transition-all border"
-              style={{
-                backgroundColor: 'var(--ui-accent-soft-bg)',
-                borderColor: 'var(--ui-accent-border)',
-              }}
-            >
-              <img
-                src={settings.logoUrl || '/img/logo.jpeg'}
-                alt={settings.companyName || 'Logo SIDIBE SERVICES'}
-                className="w-full h-full object-cover"
-              />
-            </div>
-            <div>
-              <div className="flex items-center gap-1.5">
-                <span className="font-extrabold text-base tracking-wide text-white transition-colors leading-tight">
-                  {settings.companyName || 'SIDIBE SERVICES'}
-                </span>
+        <div className={`${hidden ? 'p-3' : 'p-5'} border-b border-slate-800/60`}>
+          <div className={`flex items-center ${hidden ? 'justify-center' : 'justify-between'} gap-2`}>
+            <Link href="/" className={`flex items-center ${hidden ? 'justify-center' : 'gap-3'} group min-w-0`} onClick={() => setIsOpen(false)} title={settings.companyName || 'SIDIBE SERVICES'}>
+              <div
+                className="relative w-11 h-11 rounded-2xl overflow-hidden flex items-center justify-center shadow-lg transition-all border shrink-0"
+                style={{
+                  backgroundColor: 'var(--ui-accent-soft-bg)',
+                  borderColor: 'var(--ui-accent-border)',
+                }}
+              >
+                <img
+                  src={settings.logoUrl || '/img/logo.jpeg'}
+                  alt={settings.companyName || 'Logo SIDIBE SERVICES'}
+                  className="w-full h-full object-cover"
+                />
               </div>
-            </div>
-          </Link>
+              {!hidden && (
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <span className="font-extrabold text-base tracking-wide text-white transition-colors leading-tight truncate">
+                      {settings.companyName || 'SIDIBE SERVICES'}
+                    </span>
+                  </div>
+                </div>
+              )}
+            </Link>
+            {!hidden && onHide && (
+              <button
+                type="button"
+                onClick={onHide}
+                className="p-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-400 hover:text-white hover:bg-slate-800 transition-colors shrink-0"
+                title="Masquer le menu"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+          {hidden && onHide && (
+            <button
+              type="button"
+              onClick={onHide}
+              className="mt-3 w-full p-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-400 hover:text-white hover:bg-slate-800 transition-colors flex items-center justify-center"
+              title="Afficher le menu"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          )}
         </div>
 
         {/* Active Point de Vente */}
-        <div className="px-5 py-2.5 bg-slate-900/50 border-b border-slate-800/40">
-          <div className="flex items-center justify-between text-xs text-slate-400">
-            <span className="flex items-center gap-1.5">
+        <div className={`${hidden ? 'px-2' : 'px-5'} py-2.5 bg-slate-900/50 border-b border-slate-800/40`}>
+          <div className={`flex items-center ${hidden ? 'justify-center' : 'justify-between'} text-xs text-slate-400`}>
+            <span className="flex items-center gap-1.5" title={isAdmin ? (activePointVenteNom || 'Toutes boutiques') : (user?.pointVenteNom || 'Non affecté')}>
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-              {isAdmin ? 'Vue consolidée globale' : 'Boutique affectée :'}
+              {!hidden && (isAdmin ? 'Vue consolidée globale' : 'Boutique affectée :')}
             </span>
-            <span className="font-semibold text-amber-400 text-[11px] truncate max-w-[130px]">
-              {isAdmin ? activePointVenteNom || 'Toutes boutiques' : (user?.pointVenteNom || 'Non affecté')}
-            </span>
+            {!hidden && (
+              <span className="font-semibold text-amber-400 text-[11px] truncate max-w-[130px]">
+                {isAdmin ? activePointVenteNom || 'Toutes boutiques' : (user?.pointVenteNom || 'Non affecté')}
+              </span>
+            )}
           </div>
         </div>
 
-        {/* Navigation List */}
-        <div className="flex-1 px-4 py-4 space-y-1 overflow-y-auto">
-          {/* Main Navigation */}
+                {/* Navigation List */}
+        <div className={`flex-1 ${hidden ? 'px-2' : 'px-4'} py-4 space-y-1 overflow-y-auto`}>
           {visibleNavItems.map(renderNavItem)}
 
-          {/* Admin Section — Salaires (Rapports est dans le menu principal, aussi pour les vendeurs) */}
           {(isAdmin || isGerant) && (
             <>
-              <div className="pt-3 pb-1">
-                <p className="text-[10px] font-bold text-slate-600 uppercase tracking-widest px-1">
-                  Administration
-                </p>
-              </div>
+              {!hidden && (
+                <div className="pt-3 pb-1">
+                  <p className="text-[10px] font-bold text-slate-600 uppercase tracking-widest px-1">
+                    Administration
+                  </p>
+                </div>
+              )}
+              {hidden && <div className="pt-2" />}
               {adminNavItems.map(renderNavItem)}
             </>
           )}
         </div>
 
         {/* User Footer */}
-        <div className="p-4 border-t border-slate-800/80 bg-slate-950/80">
-          <div className="flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-900/80 border border-slate-800">
-            <div className="w-8 h-8 rounded-lg ui-accent-badge border flex items-center justify-center font-black text-sm">
+        <div className={`${hidden ? 'p-2' : 'p-4'} border-t border-slate-800/80 bg-slate-950/80`}>
+          <div className={`flex items-center ${hidden ? 'justify-center' : 'gap-2.5'} p-2.5 rounded-xl bg-slate-900/80 border border-slate-800`} title={user?.nom || 'Utilisateur'}>
+            <div className="w-8 h-8 rounded-lg ui-accent-badge border flex items-center justify-center font-black text-sm shrink-0">
               {displayInitial}
             </div>
-            <div className="text-left flex-1 min-w-0">
-              <p className="text-xs font-semibold text-white truncate">{user?.nom || 'Utilisateur'}</p>
-              <p className="text-[10px] flex items-center gap-1" style={{ color: 'var(--ui-accent-text-dark)' }}>
-                <ShieldCheck className="w-3 h-3" />
-                {roleLabel}
-              </p>
-            </div>
-            <ChevronRight className="w-4 h-4 text-slate-500 flex-shrink-0" />
+            {!hidden && (
+              <>
+                <div className="text-left flex-1 min-w-0">
+                  <p className="text-xs font-semibold text-white truncate">{user?.nom || 'Utilisateur'}</p>
+                  <p className="text-[10px] flex items-center gap-1" style={{ color: 'var(--ui-accent-text-dark)' }}>
+                    <ShieldCheck className="w-3 h-3" />
+                    {roleLabel}
+                  </p>
+                </div>
+                <ChevronRight className="w-4 h-4 text-slate-500 flex-shrink-0" />
+              </>
+            )}
           </div>
         </div>
-      </aside>
+</aside>
     </>
   );
 }

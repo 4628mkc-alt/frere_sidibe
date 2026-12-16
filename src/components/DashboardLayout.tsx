@@ -8,12 +8,30 @@ import { useAuth } from '@/contexts/AuthContext';
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [menuHidden, setMenuHidden] = useState(false);
   const pathname = usePathname();
   const router = useRouter();
   const { user, isLoadingSession } = useAuth();
 
   const isLoginPage = pathname === '/login';
   const isBoutiquePage = pathname === '/boutique' || pathname?.startsWith('/boutique/');
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('sidibe_menu_hidden');
+      if (saved === '1') setMenuHidden(true);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const toggleMenuHidden = () => {
+    setMenuHidden((prev) => {
+      const next = !prev;
+      try { localStorage.setItem('sidibe_menu_hidden', next ? '1' : '0'); } catch {}
+      return next;
+    });
+  };
 
   useEffect(() => {
     if (!isLoadingSession) {
@@ -47,9 +65,18 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   return (
     <div className="min-h-screen bg-[#090d16] text-slate-100 flex flex-col">
-      <Sidebar isOpen={sidebarOpen} setIsOpen={setSidebarOpen} />
-      <div className="lg:pl-72 flex flex-col min-h-screen">
-        <Header onMenuClick={() => setSidebarOpen(true)} />
+      <Sidebar
+        isOpen={sidebarOpen}
+        setIsOpen={setSidebarOpen}
+        hidden={menuHidden}
+        onHide={toggleMenuHidden}
+      />
+      <div className={`${menuHidden ? 'lg:pl-20' : 'lg:pl-72'} flex flex-col min-h-screen transition-all duration-300`}>
+        <Header
+          onMenuClick={() => setSidebarOpen(true)}
+          menuHidden={menuHidden}
+          onShowMenu={toggleMenuHidden}
+        />
         <main className="flex-1 p-4 sm:p-6 lg:p-8 w-full">{children}</main>
       </div>
     </div>

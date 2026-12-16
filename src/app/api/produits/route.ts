@@ -123,16 +123,21 @@ export async function GET(request: NextRequest) {
           }
 
           // Calculer uniquement les quantités ajoutées à un stock existant (hors stock initial de création)
+          // Les corrections manuelles négatives (AJUSTEMENT) réduisent la quantité ajoutée nette.
           varMovsPdv.forEach((m, idx) => {
-            if (m.quantite <= 0) return;
+            if (m.quantite === 0) return;
 
             const motifLower = (m.motif || '').toLowerCase();
             const isInitialEntry =
               motifLower.includes('stock initial') ||
-              motifLower.startsWith('création produit') ||
+              motifLower.toLowerCase().startsWith('cr') && motifLower.includes('ation produit') ||
+              motifLower.includes('crǸation produit') ||
+              motifLower.includes('création produit') ||
               (idx === 0 && m.stockAvant === 0 && m.typeMouvement !== 'AJUSTEMENT');
 
-            if (!isInitialEntry) {
+            if (isInitialEntry) return;
+
+            if (m.quantite > 0) {
               qteAjouteeBoutique += m.quantite;
               if (m.id >= lastAjoutMovId) {
                 lastAjoutMovId = m.id;
@@ -142,6 +147,10 @@ export async function GET(request: NextRequest) {
                 globalLastAjoutMovId = m.id;
                 totalDernierAjout = m.quantite;
               }
+            } else if (m.typeMouvement === 'AJUSTEMENT') {
+              // Correction manuelle à la baisse : retire du net ajouté
+              qteAjouteeBoutique += m.quantite; // quantite négative
+              if (qteAjouteeBoutique < 0) qteAjouteeBoutique = 0;
             }
           });
         }
