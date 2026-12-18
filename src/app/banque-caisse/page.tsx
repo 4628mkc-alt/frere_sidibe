@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Banknote,
+  Ban,
   ArrowDownToLine,
   ArrowUpRight,
   Plus,
@@ -316,7 +317,7 @@ function BanqueCaisseContent() {
                 utilisateurId: user.id,
                 montant: numericMontant,
                 notes: motif.trim(),
-                statut: isAdmin ? 'VALIDEE' : 'EN_ATTENTE',
+                statut: 'VALIDEE',
               }
             : {
                 pointDeVenteId: targetPdvId,
@@ -336,9 +337,7 @@ function BanqueCaisseContent() {
         await fetchData();
         showSuccess(
           isVirement
-            ? isAdmin
-              ? 'Virement enregistré et validé avec succès.'
-              : 'Virement enregistré. En attente de validation Admin.'
+            ? 'Virement enregistré et validé automatiquement.'
             : 'La dépense a été enregistrée avec succès.',
           isVirement ? 'Virement créé' : 'Dépense créée'
         );
@@ -654,9 +653,7 @@ function BanqueCaisseContent() {
               )}
               <span className="text-[11px] text-slate-500">
                 {operationType === 'VIREMENT'
-                  ? isAdmin
-                    ? 'Virement enregistré directement comme validé (Admin).'
-                    : 'Le virement sera transmis à l\'Admin pour validation.'
+                  ? 'Virement validé automatiquement. Il reste annulable depuis l\'historique.'
                   : 'La dépense est enregistrée en espèces sur la boutique sélectionnée.'}
               </span>
             </div>
@@ -1045,6 +1042,41 @@ function BanqueCaisseContent() {
                       >
                         <Printer className="w-4 h-4" />
                       </button>
+
+                      {isAdmin &&
+                        !isAttente &&
+                        (confirmingId === v.id ? (
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs text-rose-300 font-bold whitespace-nowrap">
+                              Annuler ce virement ?
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => handleAnnulerVirement(v.id)}
+                              disabled={cancellingId === v.id}
+                              className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-md shadow-rose-600/30 transition-colors disabled:opacity-50"
+                            >
+                              <span>{cancellingId === v.id ? 'Annulation...' : 'Oui, annuler'}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmingId(null)}
+                              className="px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-300 hover:text-white text-xs font-bold transition-colors"
+                            >
+                              Non
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmingId(v.id)}
+                            className="px-3 py-2 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-400 hover:bg-rose-500/20 text-xs font-bold flex items-center gap-1.5 transition-colors"
+                            title="Annuler ce virement"
+                          >
+                            <Ban className="w-3.5 h-3.5" />
+                            <span>Annuler</span>
+                          </button>
+                        ))}
 
                       {isAdmin && (
                         <button

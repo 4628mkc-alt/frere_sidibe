@@ -247,7 +247,7 @@ export async function POST(req: NextRequest) {
         soldeTheorique: soldeTheoriqueDispo,
         soldeReel: montantVirer,
         ecart,
-        statut: statut || 'EN_ATTENTE',
+        statut: statut || 'VALIDEE',
         notes: notes || `Virement d'espèces vers la Caisse Admin`,
       },
       include: {
