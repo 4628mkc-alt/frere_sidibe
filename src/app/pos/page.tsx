@@ -1276,7 +1276,7 @@ export default function PosPage() {
           {/* Client Notice if Debt */}
           {(modePaiement === 'CREDIT' || resteDu > 0) && (
             <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs">
-              <p className="font-bold">⚠️ Vente à crédit ou acompte partiel :</p>
+              <p className="font-bold">Vente à crédit ou commencer partiel :</p>
               <p className="mt-0.5">
                 Le montant restant dû ({formatCurrency(modePaiement === 'CREDIT' ? totalNet : resteDu)}) sera automatiquement ajouté au solde de dette du client{' '}
                 <span className="font-bold underline">{clientNom || selectedClient?.nom || clientSearch || 'Client sélectionné'}</span>.

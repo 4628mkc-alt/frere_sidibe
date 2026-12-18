@@ -205,7 +205,7 @@ export default function DettesPage() {
           <p className="text-slate-400 text-sm mt-1">
             {isVendeur
               ? `Créances et ventes à crédit enregistrées pour votre boutique (${user?.pointVenteNom || 'Ma Boutique'}).`
-              : 'Recouvrement consolidé, acomptes partiels et créances de toutes les boutiques.'}
+              : 'Recouvrement consolidé, commencer partiels et créances de toutes les boutiques.'}
           </p>
         </div>
 
@@ -333,7 +333,7 @@ export default function DettesPage() {
                         className="btn-gold px-4 py-2 rounded-xl text-xs font-bold shadow-md shadow-amber-500/10 inline-flex items-center gap-1.5"
                       >
                         <Banknote className="w-3.5 h-3.5" />
-                        <span>Encaisser Acompte</span>
+                        <span>Encaisser Commencer</span>
                       </button>
                     </td>
                   </tr>

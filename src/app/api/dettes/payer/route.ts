@@ -101,7 +101,7 @@ export async function POST(request: NextRequest) {
           modePaiement: modePaiement,
           referenceRecu: refRecu,
           recuParId: recuParId ? parseInt(String(recuParId)) : undefined,
-          notes: notes || `Remboursement dette / acompte client ${client.nom}`,
+          notes: notes || `Remboursement dette / Commencer client ${client.nom}`,
         },
       });
 

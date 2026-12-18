@@ -119,12 +119,15 @@ export async function GET(req: NextRequest) {
 
     let totalVireValide = 0;
     let totalVireEnAttente = 0;
+    let totalVireAnnule = 0;
 
     for (const vir of virements) {
       if (vir.statut === 'VALIDEE') {
         totalVireValide += vir.soldeReel;
       } else if (vir.statut === 'EN_ATTENTE') {
         totalVireEnAttente += vir.soldeReel;
+      } else if (vir.statut === 'ANNULEE') {
+        totalVireAnnule += vir.soldeReel;
       }
     }
 
@@ -181,6 +184,7 @@ export async function GET(req: NextRequest) {
         totalDepensesEspeces,
         totalVireValide,
         totalVireEnAttente,
+        totalVireAnnule,
         differenceCaisse,
         soldeCaisseCentrale: totalVireValide,
       },
@@ -223,7 +227,7 @@ export async function POST(req: NextRequest) {
         _sum: { montant: true },
       }),
       prisma.clotureCaisse.aggregate({
-        where: { pointDeVenteId: pdvId },
+        where: { pointDeVenteId: pdvId, statut: { not: 'ANNULEE' } },
         _sum: { soldeReel: true },
       }),
     ]);
@@ -359,13 +363,25 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json({ success: false, error: 'Virement introuvable' }, { status: 404 });
     }
 
-    await prisma.clotureCaisse.delete({
+    if (searchParams.get('definitif') === '1') {
+      await prisma.clotureCaisse.delete({
+        where: { id },
+      });
+
+      return NextResponse.json({
+        success: true,
+        message: `Le virement ${virement.reference} (${virement.pointDeVente.nom}) a été définitivement supprimé.`,
+      });
+    }
+
+    await prisma.clotureCaisse.update({
       where: { id },
+      data: { statut: 'ANNULEE' },
     });
 
     return NextResponse.json({
       success: true,
-      message: `Le virement ${virement.reference} (${virement.pointDeVente.nom}) a été définitivement supprimé.`,
+      message: `Le virement ${virement.reference} (${virement.pointDeVente.nom}) a été annulé.`,
     });
   } catch (error) {
     console.error('Erreur API Virements DELETE:', error);

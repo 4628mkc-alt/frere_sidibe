@@ -80,7 +80,7 @@ export async function GET(request: NextRequest) {
           _sum: { montant: true },
         }),
         prisma.clotureCaisse.aggregate({
-          where: { pointDeVenteId: pointVenteId },
+          where: { pointDeVenteId: pointVenteId, statut: { not: 'ANNULEE' } },
           _sum: { soldeReel: true },
         }),
         prisma.clotureCaisse.aggregate({
@@ -398,6 +398,7 @@ export async function GET(request: NextRequest) {
         _sum: { montant: true },
       }),
       prisma.clotureCaisse.aggregate({
+        where: { statut: { not: 'ANNULEE' } },
         _sum: { soldeReel: true },
       }),
       prisma.clotureCaisse.aggregate({
@@ -414,6 +415,7 @@ export async function GET(request: NextRequest) {
       }),
       prisma.clotureCaisse.groupBy({
         by: ['pointDeVenteId'],
+        where: { statut: { not: 'ANNULEE' } },
         _sum: { soldeReel: true },
       }),
       prisma.clotureCaisse.groupBy({

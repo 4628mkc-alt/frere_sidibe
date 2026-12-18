@@ -80,6 +80,7 @@ interface Stats {
   totalDepensesEspeces: number;
   totalVireValide: number;
   totalVireEnAttente: number;
+  totalVireAnnule: number;
   differenceCaisse: number;
   soldeCaisseCentrale: number;
 }
@@ -97,6 +98,7 @@ const EMPTY_STATS: Stats = {
   totalDepensesEspeces: 0,
   totalVireValide: 0,
   totalVireEnAttente: 0,
+  totalVireAnnule: 0,
   differenceCaisse: 0,
   soldeCaisseCentrale: 0,
 };
@@ -363,7 +365,7 @@ function BanqueCaisseContent() {
     if (!virementToDelete) return;
     try {
       setDeletingVirement(true);
-      const res = await fetch(`/api/virements?id=${virementToDelete.id}`, {
+      const res = await fetch(`/api/virements?id=${virementToDelete.id}&definitif=1`, {
         method: 'DELETE',
       });
       const data = await res.json();
@@ -721,20 +723,20 @@ function BanqueCaisseContent() {
           </p>
         </div>
 
-        <div className="glass-panel p-5 rounded-3xl border border-amber-500/30 bg-amber-500/5 relative overflow-hidden">
+        <div className="glass-panel p-5 rounded-3xl border border-slate-500/30 bg-slate-500/5 relative overflow-hidden">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-amber-400 uppercase tracking-wider">
-              Virements En Attente
+            <span className="text-xs font-bold text-slate-300 uppercase tracking-wider">
+              Virements Annulés
             </span>
-            <div className="p-2 rounded-xl bg-amber-500/20 text-amber-400 border border-amber-500/30">
-              <Clock className="w-4 h-4" />
+            <div className="p-2 rounded-xl bg-slate-500/20 text-slate-300 border border-slate-500/30">
+              <Ban className="w-4 h-4" />
             </div>
           </div>
-          <p className="text-xl font-black text-amber-400 mt-2">
-            {formatCurrency(stats.totalVireEnAttente)}
+          <p className="text-xl font-black text-slate-300 mt-2">
+            {formatCurrency(stats.totalVireAnnule)}
           </p>
-          <p className="text-[11px] text-amber-300/70 mt-1">
-            Expédiés par les boutiques, à valider
+          <p className="text-[11px] text-slate-400 mt-1">
+            Virements annulés, exclus des soldes
           </p>
         </div>
 
@@ -943,6 +945,7 @@ function BanqueCaisseContent() {
               if (item.kind === 'VIREMENT') {
                 const v = item.virement;
                 const isAttente = v.statut === 'EN_ATTENTE';
+                const isAnnule = v.statut === 'ANNULEE';
                 return (
                   <motion.div
                     key={`vir-${v.id}`}
@@ -952,12 +955,14 @@ function BanqueCaisseContent() {
                     <div className="flex items-start sm:items-center gap-3.5 min-w-0">
                       <div
                         className={`p-3 rounded-xl border flex-shrink-0 ${
-                          isAttente
-                            ? 'bg-amber-500/15 border-amber-500/30 text-amber-400'
-                            : 'bg-emerald-500/15 border-emerald-500/30 text-emerald-400'
+                          isAnnule
+                            ? 'bg-slate-500/15 border-slate-500/30 text-slate-300'
+                            : isAttente
+                              ? 'bg-amber-500/15 border-amber-500/30 text-amber-400'
+                              : 'bg-emerald-500/15 border-emerald-500/30 text-emerald-400'
                         }`}
                       >
-                        {isAttente ? <Clock className="w-5 h-5" /> : <CheckCircle className="w-5 h-5" />}
+                        {isAnnule ? <Ban className="w-5 h-5" /> : isAttente ? <Clock className="w-5 h-5" /> : <CheckCircle className="w-5 h-5" />}
                       </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
@@ -969,12 +974,14 @@ function BanqueCaisseContent() {
                           </span>
                           <span
                             className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
-                              isAttente
-                                ? 'bg-amber-500/15 text-amber-400 border-amber-500/30'
-                                : 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+                              isAnnule
+                                ? 'bg-slate-500/15 text-slate-300 border-slate-500/30'
+                                : isAttente
+                                  ? 'bg-amber-500/15 text-amber-400 border-amber-500/30'
+                                  : 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
                             }`}
                           >
-                            {isAttente ? 'EN ATTENTE RÉCEPTION' : 'REÇU & ENCAISSÉ ADMIN'}
+                            {isAnnule ? 'ANNULÉ' : isAttente ? 'EN ATTENTE RÉCEPTION' : 'REÇU & ENCAISSÉ ADMIN'}
                           </span>
                         </div>
                         <p className="text-xs text-white font-semibold mt-1">
@@ -1045,6 +1052,7 @@ function BanqueCaisseContent() {
 
                       {isAdmin &&
                         !isAttente &&
+                        !isAnnule &&
                         (confirmingId === v.id ? (
                           <div className="flex items-center gap-2">
                             <span className="text-xs text-rose-300 font-bold whitespace-nowrap">

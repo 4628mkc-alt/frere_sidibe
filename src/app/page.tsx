@@ -748,7 +748,7 @@ export default function DashboardPage() {
                                   : 'bg-rose-500/15 text-rose-400 border border-rose-500/30'
                               }`}
                           >
-                            {v.statutPaiement === 'PAYE' ? 'Payé' : v.statutPaiement === 'PARTIEL' ? 'Acompte' : 'À crédit'}
+                            {v.statutPaiement === 'PAYE' ? 'Payé' : v.statutPaiement === 'PARTIEL' ? 'Commencer' : 'Impyé'}
                           </span>
                         </td>
                       </tr>

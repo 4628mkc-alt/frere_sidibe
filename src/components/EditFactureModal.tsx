@@ -422,7 +422,7 @@ export default function EditFactureModal({ vente, onClose, onSaved }: EditFactur
       : statutPrevu === 'PAYE'
         ? 'Payé'
         : statutPrevu === 'PARTIEL'
-          ? 'Acompte / Partiel'
+          ? 'Commencer / Partiel'
           : 'Impayé';
 
   return (

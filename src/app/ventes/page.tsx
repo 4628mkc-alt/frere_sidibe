@@ -560,8 +560,8 @@ export default function VentesPage() {
                               : v.statutPaiement === 'PAYE'
                               ? 'Payé'
                               : v.statutPaiement === 'PARTIEL'
-                                ? 'Acompte'
-                                : 'À crédit'}
+                                ? 'Commencer'
+                                : 'Impayé'}
                       </span>
                     </td>
                     <td className="px-6 py-4 text-right">
