@@ -567,8 +567,8 @@ function BanqueCaisseContent() {
                     : 'bg-slate-950 border-slate-700 text-slate-400 hover:text-white hover:border-slate-600'
                 }`}
               >
-                <ArrowUpRight className="w-4 h-4" />
-                <span>Virement</span>
+                {/*<ArrowUpRight className="w-4 h-4" />*/}
+                <span>PDG</span>
               </button>
               <button
                 type="button"
@@ -579,8 +579,8 @@ function BanqueCaisseContent() {
                     : 'bg-slate-950 border-slate-700 text-slate-400 hover:text-white hover:border-slate-600'
                 }`}
               >
-                <TrendingDown className="w-4 h-4" />
-                <span>Dépense</span>
+                {/*<TrendingDown className="w-4 h-4" />*/}
+                <span>DEPENSE</span>
               </button>
             </div>
           </div>
