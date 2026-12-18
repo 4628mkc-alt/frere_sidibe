@@ -41,7 +41,7 @@ const navItems = [
   { href: '/ventes', label: 'Factures Client', icon: Receipt, badge: null, section: 'main' },
   { href: '/produits', label: 'Produits & Stocks', icon: Package, badge: null, section: 'main' },
   //{ href: '/transferts', label: 'Transferts Stock', icon: ArrowLeftRight, badge: 'Inter-mag', section: 'main' },
-  //{ href: '/mouvements-stock', label: 'Mouvements Stock', icon: History, badge: null, section: 'main' },
+  //{ href: '/mouvements-stock', label: 'Mouvements Stocks, icon: History, badge: null, section: 'main' },
   //{ href: '/dettes', label: 'Impayé', icon: CreditCard, badge: 'Suivi', section: 'main' },
   { href: '/clients', label: 'Tiers', icon: Users, badge: null, section: 'main' },
   { href: '/banque-caisse', label: 'Banque | Caisse', icon: Banknote, badge: null, section: 'main' },
