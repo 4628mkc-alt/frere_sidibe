@@ -710,7 +710,7 @@ function BanqueCaisseContent() {
         <div className="glass-panel p-5 rounded-3xl border border-emerald-500/30 bg-emerald-500/5 relative overflow-hidden">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-emerald-400 uppercase tracking-wider">
-              Montant Viré & Encaissé
+              Montant Viré PDG
             </span>
             <div className="p-2 rounded-xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
               <ShieldCheck className="w-4 h-4" />
