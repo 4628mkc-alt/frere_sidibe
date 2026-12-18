@@ -277,7 +277,7 @@ export default function DashboardPage() {
                 <strong className="text-amber-400 font-bold">{user?.pointVenteNom || 'Ma Boutique'}</strong>
               </div>
               <span className="text-[11px] text-slate-400">
-                (Vos chiffres d&apos;affaires, stocks, factures et créances sont cloisonnés à votre magasin)
+                (Vos stocks, factures et créances sont cloisonnés à votre magasin)
               </span>
             </div>
           )}
@@ -290,8 +290,9 @@ export default function DashboardPage() {
       </motion.div>
 
       {/* KPI Cards Grid — 5 CARDS AVEC VALEUR DU STOCK */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-        {/* Total Sales */}
+      <div className={`grid grid-cols-1 sm:grid-cols-2 gap-4 ${isVendeur ? 'lg:grid-cols-2' : 'lg:grid-cols-5'}`}>
+        {/* Total Sales — masqué pour le vendeur */}
+        {!isVendeur && (
         <motion.div
           initial={{ opacity: 0, y: 15 }}
           animate={{ opacity: 1, y: 0 }}
@@ -316,8 +317,10 @@ export default function DashboardPage() {
             </div>
           </div>
         </motion.div>
+        )}
 
-        {/* Total Collected */}
+        {/* Total Collected — masquée pour le vendeur */}
+        {!isVendeur && (
         <motion.div
           initial={{ opacity: 0, y: 15 }}
           animate={{ opacity: 1, y: 0 }}
@@ -337,6 +340,7 @@ export default function DashboardPage() {
             <div className="mt-1 text-[11px] text-slate-400">Trésorerie cash</div>
           </div>
         </motion.div>
+        )}
 
         {/* Total Debts */}
         <motion.div
@@ -364,7 +368,8 @@ export default function DashboardPage() {
           </div>
         </motion.div>
 
-        {/* VALEUR TOTALE DU STOCK — CARD 4 SPÉCIALE */}
+        {/* VALEUR TOTALE DU STOCK — masquée pour le vendeur */}
+        {!isVendeur && (
         <motion.div
           initial={{ opacity: 0, y: 15 }}
           animate={{ opacity: 1, y: 0 }}
@@ -389,6 +394,7 @@ export default function DashboardPage() {
             </div>
           </div>
         </motion.div>
+        )}
 
         {/* Catalog / Products */}
         <motion.div
@@ -702,7 +708,7 @@ export default function DashboardPage() {
                     <th className="px-5 py-3.5">Client</th>
                     {isAdmin && !activePointVenteId && <th className="px-5 py-3.5">Boutique</th>}
                     <th className="px-5 py-3.5">Date</th>
-                    <th className="px-5 py-3.5">Montant</th>
+                    {!isVendeur && <th className="px-5 py-3.5">Montant</th>}
                     <th className="px-5 py-3.5">Statut</th>
                   </tr>
                 </thead>
@@ -730,7 +736,9 @@ export default function DashboardPage() {
                           </td>
                         )}
                         <td className="px-5 py-3.5 text-xs text-slate-400">{formatDate(v.dateVente)}</td>
-                        <td className="px-5 py-3.5 font-bold text-amber-400">{formatCurrency(v.total)}</td>
+                        {!isVendeur && (
+                          <td className="px-5 py-3.5 font-bold text-amber-400">{formatCurrency(v.total)}</td>
+                        )}
                         <td className="px-5 py-3.5">
                           <span
                             className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${v.statutPaiement === 'PAYE'
