@@ -879,8 +879,8 @@ function BanqueCaisseContent() {
         <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-950 border border-slate-800 self-start lg:self-auto">
           {([
             { key: 'TOUS', label: 'Tous' },
-            { key: 'VIREMENT', label: 'Virements' },
-            { key: 'DEPENSE', label: 'Dépenses' },
+            { key: 'VIREMENT', label: 'PDG' },
+            { key: 'DEPENSE', label: 'DEPENSE' },
           ] as const).map((tab) => (
             <button
               key={tab.key}
