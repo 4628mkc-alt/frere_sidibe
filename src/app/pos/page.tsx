@@ -586,7 +586,7 @@ export default function PosPage() {
         setIsReceiptModalOpen(true);
         clearCart();
         setVenteBrouillon(false);
-        showSuccess(json.deduped ? 'Vente d?j? synchronis?e.' : venteBrouillon ? 'Facture enregistr?e en brouillon.' : 'La vente a ?t? enregistr?e.', venteBrouillon ? 'Vente en brouillon' : 'Vente valid?e');
+        showSuccess(json.deduped ? 'Vente d?j? synchronis?e.' : venteBrouillon ? 'Facture enregistr?e en brouillon.' : 'La vente a ?t? enregistr?e.', venteBrouillon ? 'Brouillon' : 'Vente valid?e');
       } else {
         showError(json.error || 'Erreur lors de la vente', 'Erreur vente');
       }

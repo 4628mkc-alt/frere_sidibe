@@ -479,7 +479,7 @@ export default function VentesPage() {
         {/* Status filters */}
         <div className="flex items-center gap-2 overflow-x-auto pb-1">
           {[
-            { id: '', label: 'Toutes les factures' },
+            { id: '', label: 'Liste' },
             { id: 'PAYE', label: 'Payées' },
             { id: 'PARTIEL', label: 'Commencer' },
             { id: 'IMPAYE', label: 'Impayé' },
