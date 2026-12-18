@@ -219,12 +219,14 @@ export default function DashboardPage() {
                 <span>Banque|Caisse</span>
               </button>
             </Link>
-            <Link href="/transferts">
-              <button className="px-4 py-3 rounded-2xl bg-slate-900/80 border border-slate-700 text-slate-300 hover:text-white text-sm font-bold flex items-center gap-2 transition-all">
-                <ArrowLeftRight className="w-4 h-4" />
-                <span className="hidden sm:inline">Transferts</span>
-              </button>
-            </Link>
+            {!isVendeur && (
+              <Link href="/transferts">
+                <button className="px-4 py-3 rounded-2xl bg-slate-900/80 border border-slate-700 text-slate-300 hover:text-white text-sm font-bold flex items-center gap-2 transition-all">
+                  <ArrowLeftRight className="w-4 h-4" />
+                  <span className="hidden sm:inline">Transferts</span>
+                </button>
+              </Link>
+            )}
             <Link href="/pos">
               <motion.button
                 whileHover={{ scale: 1.03 }}

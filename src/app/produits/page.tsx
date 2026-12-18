@@ -771,14 +771,16 @@ export default function ProduitsPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <Link
-            href="/transferts"
-            className="flex items-center gap-2 px-4 py-3 rounded-2xl bg-slate-900 border border-slate-700 text-slate-200 hover:text-white hover:border-amber-500/50 transition-colors text-sm font-semibold"
-          >
-            <ArrowLeftRight className="w-4 h-4 text-amber-400" />
-            <span>Transferts Stock</span>
-            <span className="text-[10px] font-bold text-slate-500">Inter-mag</span>
-          </Link>
+          {!isVendeur && (
+            <Link
+              href="/transferts"
+              className="flex items-center gap-2 px-4 py-3 rounded-2xl bg-slate-900 border border-slate-700 text-slate-200 hover:text-white hover:border-amber-500/50 transition-colors text-sm font-semibold"
+            >
+              <ArrowLeftRight className="w-4 h-4 text-amber-400" />
+              <span>Transferts Stock</span>
+              <span className="text-[10px] font-bold text-slate-500">Inter-mag</span>
+            </Link>
+          )}
           <Link
             href="/mouvements-stock"
             className="flex items-center gap-2 px-4 py-3 rounded-2xl bg-slate-900 border border-slate-700 text-slate-200 hover:text-white hover:border-amber-500/50 transition-colors text-sm font-semibold"

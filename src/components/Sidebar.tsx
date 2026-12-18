@@ -37,18 +37,18 @@ interface SidebarProps {
 
 const navItems = [
   { href: '/', label: 'Tableau de Bord', icon: LayoutDashboard, badge: null, section: 'main' },
-  { href: '/boutique', label: 'Boutique', icon: Store, badge: 'En ligne', section: 'main' },
-  { href: '/commandes', label: 'Commandes', icon: ShoppingBag, badge: 'À valider', section: 'main' },
  //{ href: '/pos', label: 'Nouvelle Facture', icon: ShoppingCart, badge: 'Direct', section: 'main' },
+  { href: '/ventes', label: 'Factures Client', icon: Receipt, badge: null, section: 'main' },
   { href: '/produits', label: 'Produits & Stocks', icon: Package, badge: null, section: 'main' },
   //{ href: '/transferts', label: 'Transferts Stock', icon: ArrowLeftRight, badge: 'Inter-mag', section: 'main' },
   //{ href: '/mouvements-stock', label: 'Mouvements Stock', icon: History, badge: null, section: 'main' },
-  { href: '/ventes', label: 'Factures Client', icon: Receipt, badge: null, section: 'main' },
   //{ href: '/dettes', label: 'Impayé', icon: CreditCard, badge: 'Suivi', section: 'main' },
   { href: '/clients', label: 'Tiers', icon: Users, badge: null, section: 'main' },
-  { href: '/achats', label: 'Achats Fournisseurs', icon: Truck, badge: null, section: 'main' },
   { href: '/banque-caisse', label: 'Banque | Caisse', icon: Banknote, badge: null, section: 'main' },
   { href: '/rapports', label: 'Rapports & Finances', icon: BarChart3, badge: null, section: 'main' },
+  { href: '/achats', label: 'Achats Fournisseurs', icon: Truck, badge: null, section: 'main' },
+  { href: '/boutique', label: 'Boutique', icon: Store, badge: 'En ligne', section: 'main' },
+  { href: '/commandes', label: 'Commandes', icon: ShoppingBag, badge: 'À valider', section: 'main' },
   { href: '/parametres', label: 'Paramètres', icon: Settings, badge: null, section: 'main' },
 ];
 
@@ -132,9 +132,9 @@ export default function Sidebar({ isOpen, setIsOpen, hidden = false, onHide }: S
   const displayInitial = displayName[0]?.toUpperCase() || 'A';
   const roleLabel = user?.role === 'ADMIN' ? 'Admin Global' : user?.role === 'GERANT' ? 'Gérant' : 'Vendeur';
 
-  // Les vendeurs ne doivent pas voir le menu Achats Fournisseurs
+  // Les vendeurs ne doivent pas voir les menus Achats Fournisseurs ni Rapports & Finances
   const visibleNavItems = navItems.filter((item) => {
-    if (item.href === '/achats' && !isAdmin && !isGerant) {
+    if ((item.href === '/achats' || item.href === '/rapports') && !isAdmin && !isGerant) {
       return false;
     }
     return true;
