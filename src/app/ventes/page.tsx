@@ -2,8 +2,10 @@
 
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
+import Link from 'next/link';
 import {
   Receipt,
+  Plus,
   Search,
   Printer,
   Eye,
@@ -402,12 +404,28 @@ export default function VentesPage() {
           </p>
         </div>
 
-        <button
-          onClick={fetchVentes}
-          className="p-3 rounded-2xl bg-slate-900 border border-slate-700 text-slate-300 hover:text-white transition-colors self-start sm:self-auto"
-        >
-          <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-        </button>
+        <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto">
+          <Link
+            href="/pos"
+            className="btn-gold px-5 py-3 rounded-2xl flex items-center gap-2 text-sm font-bold shadow-lg"
+          >
+            <Plus className="w-4 h-4" />
+            Nouvelle Facture
+          </Link>
+          <Link
+            href="/dettes"
+            className="px-5 py-3 rounded-2xl flex items-center gap-2 text-sm font-bold bg-rose-500/10 border border-rose-500/30 text-rose-400 hover:bg-rose-500/20 transition-colors"
+          >
+            <CreditCard className="w-4 h-4" />
+            Impayé
+          </Link>
+          <button
+            onClick={fetchVentes}
+            className="p-3 rounded-2xl bg-slate-900 border border-slate-700 text-slate-300 hover:text-white transition-colors"
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+          </button>
+        </div>
       </div>
 
       {/* Boutique notice / filter */}
