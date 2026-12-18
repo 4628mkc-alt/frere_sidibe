@@ -505,7 +505,7 @@ export default function DashboardPage() {
           >
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-semibold text-amber-400 uppercase tracking-wider">
-                {isAdmin && !activePointVenteId ? 'Total Espèces Virées' : 'Montant Viré Boutique'}
+                {isAdmin && !activePointVenteId ? 'Total Espèces Virées' : 'Montant Viré PDG'}
               </span>
               <div className="p-2 rounded-xl bg-amber-500/20 text-amber-400 border border-amber-500/30">
                 <SendHorizontal className="w-4 h-4" />
@@ -540,7 +540,7 @@ export default function DashboardPage() {
           >
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-semibold text-emerald-400 uppercase tracking-wider">
-                {isAdmin && !activePointVenteId ? 'Virements Reçus (Caisse Centrale)' : 'Virements Reçus & Validés'}
+                {isAdmin && !activePointVenteId ? 'Virements Reçus (Caisse Centrale)' : 'Virements Validés PDG'}
               </span>
               <div className="p-2 rounded-xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
                 <ShieldCheck className="w-4 h-4" />
