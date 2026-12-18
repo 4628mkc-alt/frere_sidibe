@@ -325,7 +325,7 @@ export default function DashboardPage() {
           className="glass-card p-5 rounded-2xl relative overflow-hidden"
         >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Encaissé</span>
+            <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Caisse</span>
             <div className="p-2 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
               <Receipt className="w-4 h-4" />
             </div>
@@ -347,7 +347,7 @@ export default function DashboardPage() {
         >
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
-              {isAdmin && !activePointVenteId ? 'Créances Générales' : 'Créances Boutique'}
+              {isAdmin && !activePointVenteId ? 'Total Impayé' : 'Impayé'}
             </span>
             <div className="p-2 rounded-xl bg-rose-500/10 text-rose-400 border border-rose-500/20">
               <CreditCard className="w-4 h-4" />

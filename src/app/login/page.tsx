@@ -449,6 +449,38 @@ export default function LoginPage() {
         transition={{ duration: 6, repeat: Infinity, ease: 'easeInOut' }}
       />
 
+      {/* ===== TISSUS ANIMÉS EN ARRIÈRE-PLAN ===== */}
+      {[
+        { src: '/img/textiles/textile-1.svg', pos: 'top-[8%] left-[6%]', size: 180, rotate: -12, duration: 14, delay: 0 },
+        { src: '/img/textiles/textile-2.svg', pos: 'top-[12%] right-[7%]', size: 150, rotate: 10, duration: 16, delay: 1 },
+        { src: '/img/textiles/textile-3.svg', pos: 'bottom-[10%] left-[10%]', size: 160, rotate: 8, duration: 18, delay: 2 },
+        { src: '/img/textiles/textile-4.svg', pos: 'bottom-[8%] right-[9%]', size: 190, rotate: -10, duration: 15, delay: 0.5 },
+      ].map((t, i) => (
+        <motion.div
+          key={t.src}
+          className={`absolute ${t.pos} hidden sm:block rounded-3xl overflow-hidden border border-amber-500/20 shadow-2xl shadow-black/60 pointer-events-none opacity-40`}
+          style={{ width: t.size, height: t.size }}
+          initial={{ opacity: 0, rotate: t.rotate }}
+          animate={{
+            opacity: [0.25, 0.5, 0.25],
+            y: [0, -28, 0],
+            x: i % 2 === 0 ? [0, 16, 0] : [0, -16, 0],
+            rotate: [t.rotate, t.rotate + 6, t.rotate],
+          }}
+          transition={{ duration: t.duration, repeat: Infinity, ease: 'easeInOut', delay: t.delay }}
+        >
+          <Image
+            src={t.src}
+            alt=""
+            width={t.size}
+            height={t.size}
+            unoptimized
+            loading="eager"
+            className="w-full h-full object-cover"
+          />
+        </motion.div>
+      ))}
+
       {/* ===== CARTE DE LOGIN ===== */}
       <motion.div
         initial={{ opacity: 0, scale: 0.95, y: 20 }}

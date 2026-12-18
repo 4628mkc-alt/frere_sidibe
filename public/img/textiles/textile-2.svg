@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400">
+  <defs>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fde68a"/>
+      <stop offset="0.5" stop-color="#d97706"/>
+      <stop offset="1" stop-color="#fef3c7"/>
+    </linearGradient>
+    <pattern id="brocade" width="60" height="60" patternUnits="userSpaceOnUse">
+      <rect width="60" height="60" fill="#78350f"/>
+      <path d="M30 6 C44 18 44 42 30 54 C16 42 16 18 30 6 Z" fill="url(#gold)"/>
+      <circle cx="30" cy="30" r="4" fill="#fef3c7"/>
+      <circle cx="0" cy="0" r="6" fill="#d97706"/>
+      <circle cx="60" cy="0" r="6" fill="#d97706"/>
+      <circle cx="0" cy="60" r="6" fill="#d97706"/>
+      <circle cx="60" cy="60" r="6" fill="#d97706"/>
+    </pattern>
+  </defs>
+  <rect width="400" height="400" fill="url(#brocade)"/>
+</svg>

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400">
+  <defs>
+    <linearGradient id="silk" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#064e3b"/>
+      <stop offset="0.45" stop-color="#10b981"/>
+      <stop offset="0.7" stop-color="#6ee7b7"/>
+      <stop offset="1" stop-color="#065f46"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="400" fill="url(#silk)"/>
+  <path d="M0 80 C100 40 160 140 260 90 S380 60 400 100" stroke="#ecfdf5" stroke-width="10" fill="none" opacity="0.35"/>
+  <path d="M0 200 C90 160 170 260 270 210 S380 180 400 220" stroke="#ecfdf5" stroke-width="14" fill="none" opacity="0.25"/>
+  <path d="M0 320 C110 280 180 370 290 330 S380 300 400 340" stroke="#ecfdf5" stroke-width="8" fill="none" opacity="0.3"/>
+</svg>

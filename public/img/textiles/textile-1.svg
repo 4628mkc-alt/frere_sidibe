@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400">
+  <defs>
+    <pattern id="wax" width="80" height="80" patternUnits="userSpaceOnUse">
+      <rect width="80" height="80" fill="#b45309"/>
+      <circle cx="40" cy="40" r="26" fill="#1e3a8a"/>
+      <circle cx="40" cy="40" r="16" fill="#f5deb3"/>
+      <circle cx="40" cy="40" r="7" fill="#b45309"/>
+      <path d="M0 0 L20 0 L0 20 Z M80 0 L60 0 L80 20 Z M0 80 L20 80 L0 60 Z M80 80 L60 80 L80 60 Z" fill="#fef3c7"/>
+    </pattern>
+  </defs>
+  <rect width="400" height="400" fill="url(#wax)"/>
+</svg>
