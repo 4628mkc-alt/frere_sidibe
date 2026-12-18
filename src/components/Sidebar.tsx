@@ -18,12 +18,12 @@ import {
   ShieldCheck,
   ArrowLeftRight,
   Wallet,
-  TrendingDown,
   Store,
   Banknote,
   ShoppingBag,
   Settings,
   Bell,
+  History,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSettings } from '@/contexts/SettingsContext';
@@ -42,12 +42,12 @@ const navItems = [
   { href: '/pos', label: 'Nouvelle Facture', icon: ShoppingCart, badge: 'Direct', section: 'main' },
   { href: '/produits', label: 'Produits & Stocks', icon: Package, badge: null, section: 'main' },
   { href: '/transferts', label: 'Transferts Stock', icon: ArrowLeftRight, badge: 'Inter-mag', section: 'main' },
+  { href: '/mouvements-stock', label: 'Mouvements Stock', icon: History, badge: null, section: 'main' },
   { href: '/ventes', label: 'Factures', icon: Receipt, badge: null, section: 'main' },
   { href: '/dettes', label: 'Impayé', icon: CreditCard, badge: 'Suivi', section: 'main' },
   { href: '/clients', label: 'Tiers', icon: Users, badge: null, section: 'main' },
   { href: '/achats', label: 'Achats Fournisseurs', icon: Truck, badge: null, section: 'main' },
-  { href: '/depenses', label: 'Dépenses & Charges', icon: TrendingDown, badge: null, section: 'main' },
-  { href: '/virements', label: 'Caisse de Virement', icon: Banknote, badge: 'Espèces', section: 'main' },
+  { href: '/banque-caisse', label: 'Banque | Caisse', icon: Banknote, badge: null, section: 'main' },
   { href: '/rapports', label: 'Rapports & Finances', icon: BarChart3, badge: null, section: 'main' },
   { href: '/parametres', label: 'Paramètres', icon: Settings, badge: null, section: 'main' },
 ];
@@ -79,7 +79,7 @@ function countForHref(href: string, counts: AlertCounts): number {
       return counts.commandes + counts.virements + counts.transferts + counts.produits + counts.dettes;
     case '/commandes':
       return counts.commandes;
-    case '/virements':
+    case '/banque-caisse':
       return counts.virements;
     case '/transferts':
       return counts.transferts;

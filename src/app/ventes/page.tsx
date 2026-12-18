@@ -21,9 +21,11 @@ import {
   AlertTriangle,
   RotateCcw,
   CheckCircle,
+  Pencil,
 } from 'lucide-react';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import AnimatedModal from '@/components/AnimatedModal';
+import EditFactureModal from '@/components/EditFactureModal';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { useSettings } from '@/contexts/SettingsContext';
@@ -38,15 +40,19 @@ interface Vente {
   id: number;
   reference: string;
   dateVente: string;
-  nomClient?: string;
-  telephoneClient?: string;
+  typeVente?: string;
+  pointVenteId?: number;
+  nomClient?: string | null;
+  telephoneClient?: string | null;
+  clientId?: number | null;
   total: number;
-  sousTotal?: number;
-  remise?: number;
+  sousTotal?: number | null;
+  remise?: number | null;
   montantPaye: number;
   montantRestant: number;
   modePaiement: string;
   statutPaiement: string;
+  notes?: string | null;
   pointVenteNom?: string;
   pointVente?: {
     id: number;
@@ -55,24 +61,28 @@ interface Vente {
     adresse?: string;
     telephone?: string;
     codeBoutique?: string;
-  };
+  } | null;
   client?: {
+    id?: number;
     nom: string;
-    telephone?: string;
+    telephone?: string | null;
     adresse?: string;
     email?: string;
     ville?: string;
-  };
+  } | null;
   vendeur?: {
     id: number;
     nom: string;
-  };
+  } | null;
   lignes: Array<{
     id: number;
+    produitId?: number | null;
+    varianteId?: number | null;
     nomProduit: string;
-    varianteInfo?: string;
+    varianteInfo?: string | null;
     quantite: number;
     prixUnitaire: number;
+    coutUnitaire?: number | null;
     totalLigne: number;
   }>;
   factures: Array<{
@@ -108,10 +118,15 @@ export default function VentesPage() {
   const [restoring, setRestoring] = useState(false);
   const [venteToValidate, setVenteToValidate] = useState<Vente | null>(null);
   const [validatingDraft, setValidatingDraft] = useState(false);
+  const [venteToEdit, setVenteToEdit] = useState<Vente | null>(null);
 
   const canDeleteInvoice = isAdmin || isGerant;
   const canCancelSale = isAdmin || isGerant;
   const canValidateDraft = isAdmin || isGerant || isVendeur;
+  const canEditInvoice = isAdmin || isGerant;
+
+  const estFactureModifiable = (statut: string) =>
+    statut === 'BROUILLON' || statut === 'PAYE' || statut === 'PARTIEL' || statut === 'IMPAYE';
 
   const handleConfirmValidateDraft = async () => {
     if (!venteToValidate) return;
@@ -320,8 +335,8 @@ export default function VentesPage() {
         codeBoutique: vente.pointVente?.codeBoutique,
       },
       client: {
-        nom: vente.client?.nom || vente.nomClient || 'Client Comptant',
-        telephone: vente.client?.telephone || vente.telephoneClient,
+        nom: vente.nomClient || vente.client?.nom || 'Client Comptant',
+        telephone: vente.telephoneClient || vente.client?.telephone || undefined,
         adresse: vente.client?.adresse || undefined,
         email: vente.client?.email || undefined,
         ville: vente.client?.ville || bVille,
@@ -330,7 +345,7 @@ export default function VentesPage() {
         vente.lignes && vente.lignes.length > 0
           ? vente.lignes.map((l) => ({
             designation: l.nomProduit,
-            varianteInfo: l.varianteInfo,
+            varianteInfo: l.varianteInfo || undefined,
             quantite: l.quantite,
             prixUnitaire: l.prixUnitaire,
             totalLigne: l.totalLigne,
@@ -557,7 +572,7 @@ export default function VentesPage() {
                           title="Visualiser et imprimer la facture"
                         >
                           <Eye className="w-3.5 h-3.5" />
-                          <span>Voir</span>
+                          <span>Afficher</span>
                         </button>
                         {v.statutPaiement === 'SUPPRIMEE' ? (
                           canDeleteInvoice && (
@@ -587,7 +602,17 @@ export default function VentesPage() {
                                 className="p-2 rounded-xl bg-orange-500/10 border border-orange-500/30 text-orange-400 hover:bg-orange-500/20 transition-colors"
                                 title="Annuler cette vente (stock restauré)"
                               >
-                                <Ban className="w-4 h-4" />
+                               {/*<Ban className="w-4 h-4" />*/}
+                                <span>Annuler </span>
+                              </button>
+                            )}
+                            {canEditInvoice && estFactureModifiable(v.statutPaiement) && (
+                              <button
+                                onClick={() => setVenteToEdit(v)}
+                                className="p-2 rounded-xl bg-sky-500/10 border border-sky-500/30 text-sky-400 hover:bg-sky-500/20 transition-colors"
+                                title="Modifier cette facture (correction)"
+                              >
+                                <Pencil className="w-4 h-4" />
                               </button>
                             )}
                             {canDeleteInvoice && (
@@ -846,6 +871,24 @@ export default function VentesPage() {
               Imprimer
             </button>
 
+            {canEditInvoice &&
+              selectedVente &&
+              estFactureModifiable(selectedVente.statutPaiement) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const v = selectedVente;
+                    setSelectedVente(null);
+                    setVenteToEdit(v);
+                  }}
+                  className="px-4 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/40 text-xs font-bold flex items-center gap-2 transition-colors cursor-pointer"
+                  title="Modifier cette facture (correction)"
+                >
+                  <Pencil className="w-4 h-4" />
+                  Modifier
+                </button>
+              )}
+
             {selectedVente?.statutPaiement === 'SUPPRIMEE' ? (
               canDeleteInvoice && (
                 <button
@@ -1030,6 +1073,14 @@ export default function VentesPage() {
           </div>
         </div>
       </AnimatedModal>
+      {/* MODAL MODIFICATION FACTURE (CORRECTION) */}
+      <EditFactureModal
+        vente={venteToEdit}
+        onClose={() => setVenteToEdit(null)}
+        onSaved={() => {
+          fetchVentes();
+        }}
+      />
     </div>
   );
 }

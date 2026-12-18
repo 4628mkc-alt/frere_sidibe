@@ -35,6 +35,8 @@ const nextConfig: NextConfig = {
     return [
       { source: '/dashboard/admin', destination: '/', permanent: false },
       { source: '/dashboard', destination: '/', permanent: false },
+      { source: '/virements', destination: '/banque-caisse?type=VIREMENT', permanent: false },
+      { source: '/depenses', destination: '/banque-caisse?type=DEPENSE', permanent: false },
     ];
   },
 };

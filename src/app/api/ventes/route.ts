@@ -36,6 +36,25 @@ function deriveVenteStatus(montantPaye: number, montantRestant: number): string 
   return montantPaye > 0 ? 'PARTIEL' : 'IMPAYE';
 }
 
+class HttpError extends Error {
+  status: number;
+  constructor(message: string, status = 400) {
+    super(message);
+    this.name = 'HttpError';
+    this.status = status;
+  }
+}
+
+function parseStrictNumber(value: unknown): number | null {
+  if (value === null || value === undefined || value === '') return null;
+  const normalized = typeof value === 'number' ? value : Number(String(value).replace(',', '.'));
+  return Number.isFinite(normalized) ? normalized : null;
+}
+
+function roundQty(value: number): number {
+  return Math.round(value * 1000) / 1000;
+}
+
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
@@ -432,6 +451,479 @@ export async function PATCH(request: NextRequest) {
   } catch (error) {
     console.error('Erreur API Ventes PATCH (annulation):', error);
     return NextResponse.json({ success: false, error: "Erreur lors de l'annulation de la vente" }, { status: 500 });
+  }
+}
+
+// Modifier entièrement une facture / vente (correction d'erreur)
+export async function PUT(request: NextRequest) {
+  try {
+    const body = await request.json().catch(() => ({}));
+    const id = parseInt(String(body?.id ?? ''));
+    if (!id || isNaN(id)) {
+      return NextResponse.json({ success: false, error: 'ID de la facture / vente requis' }, { status: 400 });
+    }
+
+    const rawLignes = body?.lignes;
+    if (!Array.isArray(rawLignes) || rawLignes.length === 0) {
+      return NextResponse.json(
+        { success: false, error: 'La facture doit contenir au moins un article.' },
+        { status: 400 }
+      );
+    }
+
+    const result = await prisma.$transaction(
+      async (tx) => {
+        const vente = await tx.vente.findUnique({
+          where: { id },
+          include: {
+            lignes: {
+              include: {
+                variante: { include: { produit: true } },
+              },
+            },
+            factures: true,
+          },
+        });
+
+        if (!vente) throw new HttpError('Facture / vente introuvable', 404);
+        if (vente.statutPaiement === 'SUPPRIMEE') {
+          throw new HttpError("Cette facture est dans la corbeille. Restaurez-la avant de la modifier.", 400);
+        }
+        if (vente.statutPaiement === 'ANNULEE') {
+          throw new HttpError('Cette facture est annulée et ne peut pas être modifiée.', 400);
+        }
+        if (vente.statutPaiement === 'EN_ATTENTE') {
+          throw new HttpError(
+            'Cette commande en ligne est en attente de validation et ne peut pas être modifiée depuis les factures.',
+            400
+          );
+        }
+
+        const estBrouillon = vente.statutPaiement === 'BROUILLON';
+
+        // 1. Lire et valider les lignes envoyées
+        const lignesRequete: Array<{
+          varianteId: number | null;
+          nomProduitSaisi: string;
+          varianteInfoSaisie: string | null;
+          quantite: number;
+          prixUnitaire: number;
+          coutUnitaireSaisi: number;
+        }> = [];
+        const varianteIdsDemandes = new Set<number>();
+
+        rawLignes.forEach((raw: Record<string, unknown>, index: number) => {
+          let varianteId: number | null = null;
+          if (raw?.varianteId !== null && raw?.varianteId !== undefined && String(raw.varianteId).trim() !== '') {
+            const parsed = parseInt(String(raw.varianteId), 10);
+            if (!Number.isFinite(parsed)) {
+              throw new HttpError(`Ligne ${index + 1} : variante invalide.`, 400);
+            }
+            varianteId = parsed;
+            varianteIdsDemandes.add(parsed);
+          }
+
+          const quantite = parseStrictNumber(raw?.quantite);
+          if (quantite === null || quantite <= 0) {
+            throw new HttpError(`Ligne ${index + 1} : la quantité doit être supérieure à 0.`, 400);
+          }
+
+          const prix = parseStrictNumber(raw?.prixUnitaire);
+          if (prix === null || prix < 0) {
+            throw new HttpError(`Ligne ${index + 1} : le prix unitaire est invalide.`, 400);
+          }
+
+          const cout = parseStrictNumber(raw?.coutUnitaire);
+          lignesRequete.push({
+            varianteId,
+            nomProduitSaisi: String(raw?.nomProduit ?? raw?.nom ?? '').trim(),
+            varianteInfoSaisie:
+              raw?.varianteInfo !== null && raw?.varianteInfo !== undefined
+                ? String(raw.varianteInfo).trim() || null
+                : null,
+            quantite: roundQty(quantite),
+            prixUnitaire: Math.max(0, Math.round(prix)),
+            coutUnitaireSaisi: cout !== null && cout >= 0 ? Math.round(cout) : 0,
+          });
+        });
+
+        // 2. Charger les variantes concernées (anciennes + nouvelles)
+        const tousVarianteIds = new Set<number>();
+        for (const ligne of vente.lignes) {
+          if (ligne.varianteId) tousVarianteIds.add(ligne.varianteId);
+        }
+        for (const varianteId of varianteIdsDemandes) tousVarianteIds.add(varianteId);
+
+        const variantesDb =
+          tousVarianteIds.size > 0
+            ? await tx.produitVariante.findMany({
+                where: { id: { in: Array.from(tousVarianteIds) } },
+                include: { produit: { select: { id: true, nom: true } } },
+              })
+            : [];
+        const varianteMap = new Map(variantesDb.map((v) => [v.id, v]));
+
+        const coutHistoriqueParVariante = new Map<number, number>();
+        for (const ligne of vente.lignes) {
+          if (ligne.varianteId && !coutHistoriqueParVariante.has(ligne.varianteId)) {
+            coutHistoriqueParVariante.set(ligne.varianteId, Number(ligne.coutUnitaire) || 0);
+          }
+        }
+
+        const nouvellesLignes = lignesRequete.map((ligne, index) => {
+          if (ligne.varianteId) {
+            const variante = varianteMap.get(ligne.varianteId);
+            if (!variante) {
+              throw new HttpError(
+                `Ligne ${index + 1} : article / variante introuvable (ID ${ligne.varianteId}).`,
+                400
+              );
+            }
+            const nomProduit = variante.produit?.nom || ligne.nomProduitSaisi || 'Article';
+            const varianteInfo =
+              `${variante.taille || ''} ${variante.couleur || ''}`.trim() ||
+              ligne.varianteInfoSaisie ||
+              null;
+            const coutUnitaire = coutHistoriqueParVariante.has(ligne.varianteId)
+              ? coutHistoriqueParVariante.get(ligne.varianteId)!
+              : Number(variante.coutAchat) || 0;
+
+            return {
+              varianteId: ligne.varianteId as number | null,
+              produitId: variante.produitId as number | null,
+              nomProduit,
+              varianteInfo,
+              quantite: ligne.quantite,
+              prixUnitaire: ligne.prixUnitaire,
+              coutUnitaire,
+              totalLigne: Math.round(ligne.quantite * ligne.prixUnitaire),
+            };
+          }
+
+          if (!ligne.nomProduitSaisi) {
+            throw new HttpError(`Ligne ${index + 1} : le nom de l'article est requis.`, 400);
+          }
+
+          return {
+            varianteId: null as number | null,
+            produitId: null as number | null,
+            nomProduit: ligne.nomProduitSaisi,
+            varianteInfo: ligne.varianteInfoSaisie,
+            quantite: ligne.quantite,
+            prixUnitaire: ligne.prixUnitaire,
+            coutUnitaire: ligne.coutUnitaireSaisi,
+            totalLigne: Math.round(ligne.quantite * ligne.prixUnitaire),
+          };
+        });
+
+        // 3. Client lié
+        let nouveauClientId: number | null = vente.clientId ?? null;
+        if (Object.prototype.hasOwnProperty.call(body, 'clientId')) {
+          const rawClientId = body.clientId;
+          if (rawClientId === null || rawClientId === undefined || String(rawClientId).trim() === '') {
+            nouveauClientId = null;
+          } else {
+            const parsedClientId = parseInt(String(rawClientId), 10);
+            if (!Number.isFinite(parsedClientId)) {
+              throw new HttpError('Client sélectionné invalide.', 400);
+            }
+            nouveauClientId = parsedClientId;
+          }
+        }
+
+        const clientCible = nouveauClientId
+          ? await tx.client.findUnique({
+              where: { id: nouveauClientId },
+              select: { id: true, nom: true, telephone: true, soldeDette: true },
+            })
+          : null;
+        if (nouveauClientId && !clientCible) {
+          throw new HttpError('Client sélectionné introuvable.', 400);
+        }
+
+        const nomClientSaisi =
+          body?.nomClient !== undefined ? String(body.nomClient ?? '').trim() : (vente.nomClient ?? '');
+        const telephoneSaisi =
+          body?.telephoneClient !== undefined
+            ? String(body.telephoneClient ?? '').trim()
+            : (vente.telephoneClient ?? '');
+        const nomClient = nomClientSaisi || clientCible?.nom || null;
+        const telephoneClient = telephoneSaisi || clientCible?.telephone || null;
+
+        // 4. Date, mode de paiement, notes
+        let dateVente = vente.dateVente;
+        if (body?.dateVente !== undefined && body.dateVente !== null && String(body.dateVente).trim() !== '') {
+          const parsedDate = new Date(String(body.dateVente));
+          if (isNaN(parsedDate.getTime())) {
+            throw new HttpError('Date de facture invalide.', 400);
+          }
+          dateVente = parsedDate;
+        }
+
+        const modePaiement =
+          body?.modePaiement !== undefined && String(body.modePaiement).trim() !== ''
+            ? String(body.modePaiement).trim()
+            : vente.modePaiement;
+
+        const notes =
+          body?.notes !== undefined ? String(body.notes ?? '').trim() || null : vente.notes;
+
+        // 5. Recalcul des totaux
+        const sousTotal = nouvellesLignes.reduce((sum, l) => sum + l.totalLigne, 0);
+        const remiseSaisie = body?.remise !== undefined ? parseStrictNumber(body.remise) : null;
+        const remiseBrute = remiseSaisie !== null ? remiseSaisie : Number(vente.remise) || 0;
+        const remise = Math.min(Math.max(0, Math.round(remiseBrute)), sousTotal);
+        const total = Math.max(0, sousTotal - remise);
+
+        const paiementSaisi = body?.montantPaye !== undefined ? parseStrictNumber(body.montantPaye) : null;
+        const montantPaye = Math.max(
+          0,
+          Math.round(paiementSaisi !== null ? paiementSaisi : Number(vente.montantPaye) || 0)
+        );
+        const montantRestant = Math.max(0, total - montantPaye);
+        const statutPaiement = estBrouillon ? 'BROUILLON' : deriveVenteStatus(montantPaye, montantRestant);
+
+        // 6. Ajuster le stock de la boutique et les mouvements (hors brouillon)
+        if (!estBrouillon) {
+          let utilisateurId: number | null = null;
+          const utilisateurCandidat = parseInt(String(body?.utilisateurId ?? ''), 10);
+          if (Number.isFinite(utilisateurCandidat)) {
+            const u = await tx.user.findUnique({ where: { id: utilisateurCandidat }, select: { id: true } });
+            if (u) utilisateurId = u.id;
+          }
+
+          const quantiteAncienne = new Map<number, number>();
+          for (const ligne of vente.lignes) {
+            if (ligne.varianteId && ligne.quantite > 0) {
+              quantiteAncienne.set(
+                ligne.varianteId,
+                (quantiteAncienne.get(ligne.varianteId) || 0) + ligne.quantite
+              );
+            }
+          }
+          const quantiteNouvelle = new Map<number, number>();
+          for (const ligne of nouvellesLignes) {
+            if (ligne.varianteId) {
+              quantiteNouvelle.set(
+                ligne.varianteId,
+                (quantiteNouvelle.get(ligne.varianteId) || 0) + ligne.quantite
+              );
+            }
+          }
+
+          const variantesImpactees = new Set<number>([
+            ...Array.from(quantiteAncienne.keys()),
+            ...Array.from(quantiteNouvelle.keys()),
+          ]);
+
+          for (const varianteId of variantesImpactees) {
+            const qteAvant = quantiteAncienne.get(varianteId) || 0;
+            const qteApres = quantiteNouvelle.get(varianteId) || 0;
+            // delta > 0 : stock remis en boutique ; delta < 0 : stock supplémentaire sorti
+            const delta = roundQty(qteAvant - qteApres);
+            if (Math.abs(delta) < 1e-9) continue;
+
+            const variante = varianteMap.get(varianteId);
+            if (!variante) continue;
+
+            const stockPoint = await tx.stockParPoint.findUnique({
+              where: {
+                varianteId_pointDeVenteId: {
+                  varianteId,
+                  pointDeVenteId: vente.pointVenteId,
+                },
+              },
+            });
+            const stockPointAvant = Number(stockPoint?.quantite ?? 0);
+
+            if (delta < 0 && stockPointAvant + 1e-9 < -delta) {
+              const infoVar = [variante.taille, variante.couleur].filter(Boolean).join(' ');
+              const nomVar = variante.produit?.nom || `Variante #${varianteId}`;
+              throw new HttpError(
+                `Stock insuffisant pour « ${nomVar}${infoVar ? ` (${infoVar})` : ''} » dans cette boutique : disponible ${stockPointAvant}, il manque ${roundQty(-delta)}.`,
+                400
+              );
+            }
+
+            const stockPointApres = Math.max(0, roundQty(stockPointAvant + delta));
+
+            if (stockPoint) {
+              await tx.stockParPoint.update({
+                where: { id: stockPoint.id },
+                data: { quantite: stockPointApres },
+              });
+            } else {
+              await tx.stockParPoint.create({
+                data: {
+                  varianteId,
+                  pointDeVenteId: vente.pointVenteId,
+                  quantite: stockPointApres,
+                  stockMin: 3,
+                },
+              });
+            }
+
+            const stockGlobalAvant = Number(variante.quantiteStock ?? 0);
+            await tx.produitVariante.update({
+              where: { id: varianteId },
+              data: { quantiteStock: Math.max(0, roundQty(stockGlobalAvant + delta)) },
+            });
+
+            await tx.stockMouvement.create({
+              data: {
+                varianteId,
+                pointDeVenteId: vente.pointVenteId,
+                typeMouvement: 'AJUSTEMENT',
+                quantite: delta,
+                stockAvant: roundQty(stockPointAvant),
+                stockApres: stockPointApres,
+                motif: `Correction facture ${vente.reference}`,
+                referenceDoc: vente.reference,
+                utilisateurId: utilisateurId ?? undefined,
+              },
+            });
+          }
+        }
+
+        // 7. Ajuster la dette du client (hors brouillon)
+        if (!estBrouillon) {
+          const ancienRestant = Math.max(0, Math.round(Number(vente.montantRestant) || 0));
+          const ancienClientId = vente.clientId ?? null;
+
+          if (ancienClientId && ancienClientId !== nouveauClientId && ancienRestant > 0) {
+            const ancienClient = await tx.client.findUnique({
+              where: { id: ancienClientId },
+              select: { id: true, soldeDette: true },
+            });
+            if (ancienClient) {
+              await tx.client.update({
+                where: { id: ancienClientId },
+                data: {
+                  soldeDette: Math.max(
+                    0,
+                    roundQty((Number(ancienClient.soldeDette) || 0) - ancienRestant)
+                  ),
+                },
+              });
+            }
+          }
+
+          if (nouveauClientId && clientCible) {
+            if (nouveauClientId === ancienClientId) {
+              const deltaDette = montantRestant - ancienRestant;
+              if (Math.abs(deltaDette) > 1e-6) {
+                await tx.client.update({
+                  where: { id: nouveauClientId },
+                  data: {
+                    soldeDette: Math.max(
+                      0,
+                      roundQty((Number(clientCible.soldeDette) || 0) + deltaDette)
+                    ),
+                  },
+                });
+              }
+            } else if (montantRestant > 0) {
+              await tx.client.update({
+                where: { id: nouveauClientId },
+                data: {
+                  soldeDette: roundQty((Number(clientCible.soldeDette) || 0) + montantRestant),
+                },
+              });
+            }
+          }
+        }
+
+        // 8. Remplacer les lignes et mettre à jour la vente
+        await tx.venteLigne.deleteMany({ where: { venteId: vente.id } });
+
+        const venteMiseAJour = await tx.vente.update({
+          where: { id: vente.id },
+          data: {
+            dateVente,
+            nomClient,
+            telephoneClient,
+            clientId: nouveauClientId,
+            modePaiement,
+            total,
+            sousTotal,
+            remise,
+            montantPaye,
+            montantRestant,
+            statutPaiement,
+            notes,
+            lignes: {
+              create: nouvellesLignes.map((l) => ({
+                produitId: l.produitId,
+                varianteId: l.varianteId,
+                nomProduit: l.nomProduit,
+                varianteInfo: l.varianteInfo ?? undefined,
+                quantite: l.quantite,
+                prixUnitaire: l.prixUnitaire,
+                coutUnitaire: l.coutUnitaire,
+                totalLigne: l.totalLigne,
+              })),
+            },
+          },
+          include: {
+            client: true,
+            vendeur: true,
+            pointVente: true,
+            lignes: true,
+            factures: true,
+          },
+        });
+
+        // 9. Synchroniser la / les facture(s) associée(s)
+        const statutFacture = estBrouillon ? 'BROUILLON' : montantRestant <= 0 ? 'PAYEE' : 'IMPAYEE';
+        for (const facture of vente.factures) {
+          await tx.factureLigne.deleteMany({ where: { factureId: facture.id } });
+          await tx.facture.update({
+            where: { id: facture.id },
+            data: {
+              dateFacture: dateVente,
+              totalFacture: total,
+              sousTotal,
+              remise,
+              statut: statutFacture,
+              lignes: {
+                create: nouvellesLignes.map((l) => ({
+                  varianteId: l.varianteId,
+                  description: l.nomProduit,
+                  quantite: l.quantite,
+                  prixUnitaire: l.prixUnitaire,
+                  totalLigne: l.totalLigne,
+                })),
+              },
+            },
+          });
+        }
+
+        return venteMiseAJour;
+      },
+      {
+        maxWait: 20000,
+        timeout: 45000,
+      }
+    );
+
+    return NextResponse.json({
+      success: true,
+      message: `La facture ${result.reference} a été modifiée avec succès.`,
+      vente: result,
+    });
+  } catch (error) {
+    if (error instanceof HttpError || (error as { name?: string })?.name === 'HttpError') {
+      const httpError = error as HttpError;
+      return NextResponse.json(
+        { success: false, error: httpError.message || 'Requête invalide' },
+        { status: httpError.status || 400 }
+      );
+    }
+    console.error('Erreur API Ventes PUT (modification):', error);
+    return NextResponse.json(
+      { success: false, error: 'Erreur lors de la modification de la facture' },
+      { status: 500 }
+    );
   }
 }
 

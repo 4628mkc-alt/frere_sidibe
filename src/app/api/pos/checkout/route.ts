@@ -245,9 +245,8 @@ export async function POST(request: NextRequest) {
 
           // Update stock spécifique boutique
           const stockPoint = stockPointMap.get(item.varianteId);
-          const stockBoutiqueApres = stockPoint
-            ? Math.max(0, stockPoint.quantite - item.quantite)
-            : stockApres;
+          const stockBoutiqueAvant = stockPoint?.quantite ?? stockAvant;
+          const stockBoutiqueApres = Math.max(0, stockBoutiqueAvant - item.quantite);
 
           if (stockPoint) {
             updatePromises.push(
@@ -258,14 +257,14 @@ export async function POST(request: NextRequest) {
             );
           }
 
-          // Préparer le mouvement de stock
+          // Préparer le mouvement de stock (basé sur le stock de la boutique)
           mouvementsData.push({
             varianteId: item.varianteId,
             pointDeVenteId: pvId,
             typeMouvement: 'VENTE',
             quantite: -item.quantite,
-            stockAvant,
-            stockApres,
+            stockAvant: stockBoutiqueAvant,
+            stockApres: stockBoutiqueApres,
             motif: `Vente ${referenceVente}`,
             referenceDoc: referenceVente,
           });

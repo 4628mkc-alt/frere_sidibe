@@ -213,10 +213,10 @@ export default function DashboardPage() {
               <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
               <span className="hidden sm:inline">Actualiser</span>
             </button>
-            <Link href="/virements">
+            <Link href="/banque-caisse?type=VIREMENT">
               <button className="px-4 py-3 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-400 hover:bg-amber-500/20 text-sm font-bold flex items-center gap-2 transition-all">
                 <Banknote className="w-4 h-4" />
-                <span>Caisse Virement</span>
+                <span>Banque|Caisse</span>
               </button>
             </Link>
             <Link href="/transferts">
@@ -519,7 +519,7 @@ export default function DashboardPage() {
                 )}
               </div>
             </div>
-            <Link href="/virements" className="mt-2 inline-flex items-center gap-1 text-[10px] text-amber-400 hover:underline font-semibold">
+            <Link href="/banque-caisse?type=VIREMENT" className="mt-2 inline-flex items-center gap-1 text-[10px] text-amber-400 hover:underline font-semibold">
               <span>Voir les virements</span>
               <ArrowUpRight className="w-3 h-3" />
             </Link>
@@ -548,7 +548,7 @@ export default function DashboardPage() {
                 Reçu et confirmé dans la caisse centrale Admin
               </div>
             </div>
-            <Link href="/virements" className="mt-2 inline-flex items-center gap-1 text-[10px] text-emerald-400 hover:underline font-semibold">
+            <Link href="/banque-caisse?type=VIREMENT" className="mt-2 inline-flex items-center gap-1 text-[10px] text-emerald-400 hover:underline font-semibold">
               <span>Rapprochement caisse</span>
               <ArrowUpRight className="w-3 h-3" />
             </Link>
@@ -577,7 +577,7 @@ export default function DashboardPage() {
                 Charges et dépenses déduites de la caisse
               </div>
             </div>
-            <Link href="/depenses" className="mt-2 inline-flex items-center gap-1 text-[10px] text-rose-400 hover:underline font-semibold">
+            <Link href="/banque-caisse?type=DEPENSE" className="mt-2 inline-flex items-center gap-1 text-[10px] text-rose-400 hover:underline font-semibold">
               <span>Voir les dépenses</span>
               <ArrowUpRight className="w-3 h-3" />
             </Link>

@@ -96,6 +96,12 @@ export default function ClientsPage() {
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterPurchasesOnly, setFilterPurchasesOnly] = useState(false);
+  const [boutiquesList, setBoutiquesList] = useState<
+    Array<{ id: number; nom: string; codeBoutique?: string; ville?: string }>
+  >([]);
+  const [filterPdv, setFilterPdv] = useState<string>(
+    activePointVenteId ? String(activePointVenteId) : ''
+  );
 
   // Modal Historique et Factures du client
   const [selectedClientForHistory, setSelectedClientForHistory] = useState<Client | null>(null);
@@ -114,14 +120,45 @@ export default function ClientsPage() {
   const [ville, setVille] = useState('Kankan');
   const [submitting, setSubmitting] = useState(false);
 
-  const targetPdv = !isAdmin && (user?.pointVenteId || activePointVenteId) ? (user?.pointVenteId || activePointVenteId) : null;
+  // Admin : boutique sélectionnée dans le filtre ; non-admin : sa boutique affectée
+  const targetPdv = !isAdmin
+    ? (user?.pointVenteId || activePointVenteId || null)
+    : filterPdv
+      ? Number(filterPdv)
+      : null;
+
+  const selectedBoutique = boutiquesList.find((b) => String(b.id) === filterPdv);
+  const activeBoutiqueLabel = !isAdmin
+    ? (user?.pointVenteNom || 'votre boutique')
+    : selectedBoutique?.nom || null;
+
+  useEffect(() => {
+    if (!isAdmin) return;
+    fetch('/api/points-de-vente')
+      .then((res) => res.json())
+      .then((json) => {
+        if (json.success && Array.isArray(json.pointsDeVente)) {
+          setBoutiquesList(
+            json.pointsDeVente
+              .filter((p: { active?: boolean }) => p.active !== false)
+              .map((p: { id: number; nom: string; codeBoutique?: string; ville?: string }) => ({
+                id: p.id,
+                nom: p.nom,
+                codeBoutique: p.codeBoutique,
+                ville: p.ville,
+              }))
+          );
+        }
+      })
+      .catch(console.error);
+  }, [isAdmin]);
 
   const fetchClients = async () => {
     try {
       setLoading(true);
       const pdvParam = targetPdv ? `&pointVenteId=${targetPdv}` : '';
-      const url = `/api/clients?q=${encodeURIComponent(searchTerm)}${filterPurchasesOnly ? '&avecAchats=true' : ''
-        }${pdvParam}`;
+      const achatsParam = filterPurchasesOnly ? '&avecAchats=true' : '';
+      const url = `/api/clients?q=${encodeURIComponent(searchTerm)}${achatsParam}${pdvParam}`;
       const res = await fetch(url);
       const json = await res.json();
       if (json.success) {
@@ -279,7 +316,8 @@ export default function ClientsPage() {
             Répertoire des Clients & Factures
           </h1>
           <p className="text-slate-400 text-sm mt-1">
-            Gestion de {clients.length} client(s) — Téléchargement des factures PDF, envoi WhatsApp et Email.
+            Gestion de {clients.length} client(s)
+            {activeBoutiqueLabel ? ` • Boutique : ${activeBoutiqueLabel}` : ''} — Téléchargement des factures PDF, envoi WhatsApp et Email.
           </p>
         </div>
 
@@ -302,6 +340,53 @@ export default function ClientsPage() {
           </motion.button>
         </div>
       </div>
+
+      {/* Filtre par Boutique */}
+      {!isAdmin ? (
+        <div className="p-3.5 rounded-2xl bg-slate-900/80 border border-slate-800 text-xs text-slate-300 flex items-center gap-2.5">
+          <Store className="w-4 h-4 text-amber-400 flex-shrink-0" />
+          <span>
+            Boutique Affectée : <strong className="text-amber-400 font-bold">{user?.pointVenteNom || 'Ma Boutique'}</strong>. Seuls les clients ayant effectué un achat dans votre boutique sont affichés.
+          </span>
+        </div>
+      ) : (
+        <div className="p-3.5 rounded-2xl bg-slate-900/60 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            <Store className="w-4 h-4 text-amber-400" />
+            <span className="text-slate-300 font-semibold">Filtrer par Boutique :</span>
+            <select
+              value={filterPdv}
+              onChange={(e) => setFilterPdv(e.target.value)}
+              className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:outline-none focus:border-amber-400 font-medium"
+            >
+              <option value="">Toutes les Boutiques (Global)</option>
+              {boutiquesList.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.nom}
+                  {b.codeBoutique ? ` (${b.codeBoutique})` : ''}
+                  {b.ville ? ` • ${b.ville}` : ''}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="text-slate-400">
+            {selectedBoutique ? (
+              <>
+                Clients ayant acheté dans{' '}
+                <strong className="text-amber-400">{selectedBoutique.nom}</strong> :{' '}
+                <strong className="text-white">{clients.length}</strong>
+              </>
+            ) : (
+              <>
+                Total affiché :{' '}
+                <strong className="text-amber-400">
+                  {clients.length} client{clients.length > 1 ? 's' : ''}
+                </strong>
+              </>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Filter and Search Bar */}
       <div className="glass-panel p-4 rounded-2xl border border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -351,12 +436,18 @@ export default function ClientsPage() {
           </div>
         ) : clients.length === 0 ? (
           <div className="col-span-full py-16 text-center text-slate-500">
-            Aucun client trouvé.
+            {activeBoutiqueLabel
+              ? `Aucun client ayant acheté dans ${activeBoutiqueLabel}.`
+              : 'Aucun client trouvé.'}
           </div>
         ) : (
           clients.map((c) => {
             const nbAchats = c.ventes?.length || 0;
             const totalDepense = (c.ventes || []).reduce((sum, v) => sum + v.total, 0);
+            // Avec un filtre boutique, la dette affichée se limite aux ventes de cette boutique
+            const detteAffichee = targetPdv
+              ? (c.ventes || []).reduce((sum, v) => sum + (v.montantRestant || 0), 0)
+              : c.soldeDette;
 
             return (
               <motion.div
@@ -372,9 +463,9 @@ export default function ClientsPage() {
                       </h3>
                       <p className="text-xs text-slate-400">{c.codeClient || `CLI-${c.id}`}</p>
                     </div>
-                    {c.soldeDette > 0 ? (
+                    {detteAffichee > 0 ? (
                       <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-rose-500/15 text-rose-400 border border-rose-500/30">
-                        Dette : {formatCurrency(c.soldeDette)}
+                        Dette : {formatCurrency(detteAffichee)}
                       </span>
                     ) : (
                       <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400">

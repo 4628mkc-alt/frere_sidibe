@@ -1,3 +1,4 @@
+//C:\xampp\htdocs\projets\frere_sidibe\gestion_com\src\app\produits\page.tsx
 'use client';
 
 import React, { useState, useEffect } from 'react';

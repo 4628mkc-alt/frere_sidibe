@@ -18,13 +18,36 @@ export async function GET(request: NextRequest) {
     }
 
     const avecAchats = searchParams.get('avecAchats') === 'true';
+    const simple = searchParams.get('simple') === 'true' || searchParams.get('simple') === '1';
     const pointVenteId = searchParams.get('pointVenteId');
     const pvId = pointVenteId && !isNaN(parseInt(pointVenteId)) ? parseInt(pointVenteId) : undefined;
 
-    if (avecAchats) {
+    // Dès qu'une boutique est ciblée (ou avec achats demandé), ne garder que les clients
+    // ayant au moins un achat dans cette boutique. Sans boutique, on conserve tous les clients.
+    if (avecAchats || pvId) {
       whereClause.ventes = {
         some: pvId ? { pointVenteId: pvId } : {},
       };
+    }
+
+    if (simple) {
+      const clientsSimples = await prisma.client.findMany({
+        where: whereClause,
+        select: {
+          id: true,
+          nom: true,
+          telephone: true,
+          soldeDette: true,
+          ville: true,
+        },
+        orderBy: { nom: 'asc' },
+        take: 1000,
+      });
+
+      return NextResponse.json({
+        success: true,
+        clients: clientsSimples,
+      });
     }
 
     const clients = await prisma.client.findMany({

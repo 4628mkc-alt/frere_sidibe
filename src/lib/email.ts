@@ -326,11 +326,11 @@ export async function notifyAdminVirementEmail(virement: {
     </div>
 
     <p style="font-size: 13px; color: #94a3b8;">
-      Rendez-vous dans la Caisse de Virement de l'ERP pour valider la réception effective des espèces dans la caisse centrale Admin.
+      Rendez-vous dans le menu Banque|Caisse de l'ERP pour valider la réception effective des espèces dans la caisse centrale Admin.
     </p>
 
     <div style="text-align: center; margin-top: 24px;">
-      <a href="https://www.sidibemultiservices.shop/virements" class="btn">Valider le Virement</a>
+      <a href="https://www.sidibemultiservices.shop/banque-caisse?type=VIREMENT" class="btn">Valider le Virement</a>
     </div>
   `;
 
