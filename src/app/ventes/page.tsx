@@ -483,7 +483,7 @@ export default function VentesPage() {
             { id: 'PAYE', label: 'Payées' },
             { id: 'PARTIEL', label: 'Commencer' },
             { id: 'IMPAYE', label: 'Impayé' },
-            { id: 'BROUILLON', label: 'Ventes en brouillon' },
+            { id: 'BROUILLON', label: 'Brouillon' },
             { id: 'ANNULEE', label: 'Annulées' },
             { id: 'SUPPRIMEE', label: 'Supprimées' },
           ].map((s) => (
