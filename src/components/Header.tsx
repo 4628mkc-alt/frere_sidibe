@@ -23,14 +23,13 @@ import {
   Moon,
   Settings,
 } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import { InstallAppButton } from '@/components/PWAInstallPrompt';
 
 interface HeaderProps {
   onMenuClick: () => void;
-  menuHidden?: boolean;
-  onShowMenu?: () => void;
 }
 
 interface NotificationItem {
@@ -45,7 +44,8 @@ interface NotificationItem {
   reference?: string;
 }
 
-export default function Header({ onMenuClick, menuHidden = false, onShowMenu }: HeaderProps) {
+export default function Header({ onMenuClick }: HeaderProps) {
+  const router = useRouter();
   const { user, activePointVenteNom, logout, isAdmin } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const [notifOpen, setNotifOpen] = useState(false);
@@ -109,15 +109,18 @@ export default function Header({ onMenuClick, menuHidden = false, onShowMenu }: 
           <Menu className="w-5 h-5" />
         </button>
 
-        {menuHidden && onShowMenu && (
-          <button
-            onClick={onShowMenu}
-            className="hidden lg:inline-flex p-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
-            title="Afficher le menu"
-          >
-            <ArrowLeft className="w-5 h-5" />
-          </button>
-        )}
+        {/* Retour à la page précédente dans l'application */}
+        <button
+          onClick={() => {
+            if (window.history.length > 1) router.back();
+            else router.push('/');
+          }}
+          className="p-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+          title="Retour à la page précédente"
+          aria-label="Retour à la page précédente"
+        >
+          <ArrowLeft className="w-5 h-5" />
+        </button>
 
         <div className="relative w-full max-w-md hidden sm:block">
           <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />

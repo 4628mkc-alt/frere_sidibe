@@ -1077,7 +1077,7 @@ export default function SalairesPage() {
           <div className="max-w-md mx-auto border-2 border-black p-6 space-y-4">
             <div className="text-center border-b pb-3">
               <h2 className="text-xl font-bold uppercase tracking-wider">
-                {settings.companyName || 'ETSGFC'}
+                {settings.companyName || 'ETS GFC'}
               </h2>
               <p className="text-xs text-gray-600">
                 {settings.description || 'Commerce Général, Import-Export & Services'}

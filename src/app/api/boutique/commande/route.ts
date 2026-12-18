@@ -62,11 +62,20 @@ export async function POST(request: NextRequest) {
       typeLivraison = 'LIVRAISON',
       modePaiement = 'A_LA_LIVRAISON',
       notes = '',
+      pointVenteId: pointVenteIdSaisi,
     } = body;
 
     if (!items || !Array.isArray(items) || items.length === 0) {
       return NextResponse.json(
         { success: false, error: 'Votre panier est vide' },
+        { status: 400 }
+      );
+    }
+
+    const pvIdChoisi = parseInt(String(pointVenteIdSaisi ?? ''));
+    if (!pvIdChoisi || isNaN(pvIdChoisi)) {
+      return NextResponse.json(
+        { success: false, error: 'Veuillez choisir la boutique avant de commander' },
         { status: 400 }
       );
     }
@@ -87,17 +96,42 @@ export async function POST(request: NextRequest) {
     }
     totalCommande = Math.round(totalCommande);
 
-    // Récupération d'un point de vente actif
-    let pointVente = await prisma.pointDeVente.findFirst({
-      where: { active: true },
+    // La commande est rattachée à la boutique choisie par le client
+    const pointVente = await prisma.pointDeVente.findFirst({
+      where: { id: pvIdChoisi, active: true },
     });
 
     if (!pointVente) {
-      pointVente = await prisma.pointDeVente.findFirst();
+      return NextResponse.json(
+        { success: false, error: 'Cette boutique n\'est pas disponible pour la commande' },
+        { status: 400 }
+      );
     }
 
-    const pointVenteId = pointVente ? pointVente.id : 1;
-    const pointVenteNom = pointVente ? pointVente.nom : 'ETSGFC Boutique';
+    const pointVenteId = pointVente.id;
+    const pointVenteNom = pointVente.nom;
+
+    // Vérifier que la boutique choisie a bien le stock demandé
+    const varianteIds = items
+      .map((item: { varianteId?: number | string }) => parseInt(String(item.varianteId ?? '')))
+      .filter((id: number) => !isNaN(id));
+    const stocksBoutique = await prisma.stockParPoint.findMany({
+      where: { pointDeVenteId: pointVenteId, varianteId: { in: varianteIds } },
+    });
+    for (const item of items as Array<{ varianteId?: number | string; nom?: string; nomProduit?: string; quantite?: number | string }>) {
+      const varianteId = parseInt(String(item.varianteId ?? ''));
+      const quantite = parseInt(String(item.quantite || 1));
+      const disponible = stocksBoutique.find((s) => s.varianteId === varianteId)?.quantite ?? 0;
+      if (quantite > disponible) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: `Stock insuffisant pour « ${item.nomProduit || item.nom || 'cet article'} » dans ${pointVenteNom} (disponible : ${disponible}). Retirez l'article ou choisissez une autre boutique.`,
+          },
+          { status: 400 }
+        );
+      }
+    }
 
     // Générer une référence unique
     const refDate = new Date();
@@ -109,6 +143,7 @@ export async function POST(request: NextRequest) {
     // Note enrichie
     const noteComplete = [
       `[COMMANDE EN LIGNE]`,
+      `Boutique: ${pointVenteNom}`,
       `Livraison: ${typeLivraison === 'RETRAIT_BOUTIQUE' ? 'Retrait en boutique' : 'Livraison à domicile'}`,
       `Ville: ${ville}`,
       adresse ? `Adresse: ${adresse}` : null,

@@ -114,6 +114,302 @@ function SelectField({ label, id, children, ...props }: { label: string; id: str
 
 // Modal de création d'un point de vente
 // Modal de création ou modification d'un point de vente
+interface UtilisateurBoutique {
+  id: number;
+  nom: string;
+  login: string;
+  role: string;
+  active: boolean;
+  pointVenteId?: number | null;
+  pointVenteDefaut?: { nom: string } | null;
+}
+
+// Équipe d'une boutique : ajout et retrait d'un ou plusieurs utilisateurs
+function EquipeBoutique({ pointVenteId, onChange }: { pointVenteId: number; onChange: () => void }) {
+  const { showSuccess, showError } = useToast();
+  const [utilisateurs, setUtilisateurs] = useState<UtilisateurBoutique[]>([]);
+  const [selection, setSelection] = useState<number[]>([]);
+  const [chargement, setChargement] = useState(true);
+  const [enCours, setEnCours] = useState(false);
+  const [creationOuverte, setCreationOuverte] = useState(false);
+  const [nouveau, setNouveau] = useState({
+    nom: '',
+    login: '',
+    telephone: '',
+    role: 'VENDEUR',
+    motDePasse: '',
+  });
+
+  const chargerUtilisateurs = async () => {
+    try {
+      const res = await fetch('/api/users');
+      const json = await res.json();
+      if (json.success) setUtilisateurs(json.users || []);
+    } catch {
+      showError('Impossible de charger les utilisateurs.', 'Erreur réseau');
+    } finally {
+      setChargement(false);
+    }
+  };
+
+  useEffect(() => {
+    chargerUtilisateurs();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const membres = utilisateurs.filter((u) => u.pointVenteId === pointVenteId && u.role !== 'ADMIN');
+  const disponibles = utilisateurs.filter((u) => u.pointVenteId !== pointVenteId && u.role !== 'ADMIN' && u.active);
+
+  const toggleSelection = (id: number) =>
+    setSelection((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
+
+  const appliquer = async (action: 'AJOUTER' | 'RETIRER', ids: number[]) => {
+    if (ids.length === 0) return;
+    setEnCours(true);
+    try {
+      const res = await fetch('/api/points-de-vente/equipe', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pointVenteId, action, userIds: ids }),
+      });
+      const json = await res.json();
+      if (json.success) {
+        showSuccess(json.message, 'Équipe mise à jour');
+        setSelection([]);
+        await chargerUtilisateurs();
+        onChange();
+      } else {
+        showError(json.error || 'Erreur lors de la mise à jour de l\'équipe', 'Équipe');
+      }
+    } catch {
+      showError('Erreur réseau lors de la mise à jour de l\'équipe', 'Erreur réseau');
+    } finally {
+      setEnCours(false);
+    }
+  };
+
+  const creerUtilisateur = async () => {
+    if (!nouveau.nom.trim() || !nouveau.login.trim()) {
+      showError('Le nom et l\'identifiant (login) sont obligatoires.', 'Création utilisateur');
+      return;
+    }
+    setEnCours(true);
+    try {
+      const res = await fetch('/api/users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          nom: nouveau.nom.trim(),
+          login: nouveau.login.trim(),
+          telephone: nouveau.telephone.trim() || null,
+          role: nouveau.role,
+          pointVenteId,
+          motDePasse: nouveau.motDePasse.trim() || undefined,
+        }),
+      });
+      const json = await res.json();
+      if (json.success) {
+        showSuccess(
+          nouveau.motDePasse.trim()
+            ? `${json.user.nom} a été créé et rattaché à cette boutique.`
+            : `${json.user.nom} a été créé et rattaché à cette boutique (mot de passe par défaut : 123456).`,
+          'Utilisateur créé'
+        );
+        setNouveau({ nom: '', login: '', telephone: '', role: 'VENDEUR', motDePasse: '' });
+        setCreationOuverte(false);
+        await chargerUtilisateurs();
+        onChange();
+      } else {
+        showError(json.error || 'Erreur lors de la création de l\'utilisateur', 'Création utilisateur');
+      }
+    } catch {
+      showError('Erreur réseau lors de la création de l\'utilisateur', 'Erreur réseau');
+    } finally {
+      setEnCours(false);
+    }
+  };
+
+  const champ = 'w-full bg-slate-950/80 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder:text-slate-600 focus:outline-none focus:border-amber-500/60';
+
+  return (
+    <div className="space-y-3 p-4 rounded-2xl bg-slate-950/60 border border-slate-800">
+      <div className="flex items-center justify-between">
+        <p className="text-xs font-black text-white uppercase tracking-wider flex items-center gap-2">
+          <Users className="w-4 h-4 text-amber-400" />
+          Équipe de la boutique
+        </p>
+        <span className="text-[11px] text-slate-400">{membres.length} membre(s)</span>
+      </div>
+
+      {chargement ? (
+        <p className="text-xs text-slate-500">Chargement...</p>
+      ) : (
+        <>
+          {membres.length === 0 ? (
+            <p className="text-xs text-slate-500">Aucun utilisateur affecté à cette boutique.</p>
+          ) : (
+            <div className="space-y-1.5">
+              {membres.map((u) => (
+                <div key={u.id} className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-900 border border-slate-800">
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-white truncate">{u.nom}</p>
+                    <p className="text-[10px] text-slate-400">
+                      @{u.login} • {u.role}{!u.active ? ' • inactif' : ''}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={enCours}
+                    onClick={() => appliquer('RETIRER', [u.id])}
+                    className="p-1.5 rounded-lg text-rose-400 hover:bg-rose-500/10 disabled:opacity-50"
+                    title="Retirer de la boutique"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Création directe d'un utilisateur rattaché à cette boutique */}
+          <div className="pt-2 border-t border-slate-800 space-y-2">
+            <button
+              type="button"
+              onClick={() => setCreationOuverte((v) => !v)}
+              className="flex items-center gap-1.5 text-[11px] font-bold text-amber-400 hover:text-amber-300"
+            >
+              <UserPlus className="w-3.5 h-3.5" />
+              {creationOuverte ? 'Fermer la création' : 'Créer un nouvel utilisateur'}
+            </button>
+
+            {creationOuverte && (
+              <div className="space-y-2 p-3 rounded-xl bg-slate-900 border border-amber-500/30">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-[10px] font-semibold text-slate-400 mb-0.5">Nom complet *</label>
+                    <input
+                      type="text"
+                      value={nouveau.nom}
+                      onChange={(e) => setNouveau((f) => ({ ...f, nom: e.target.value }))}
+                      placeholder="Ex. Mamadou Camara"
+                      className={champ}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-semibold text-slate-400 mb-0.5">Identifiant (login) *</label>
+                    <input
+                      type="text"
+                      value={nouveau.login}
+                      onChange={(e) => setNouveau((f) => ({ ...f, login: e.target.value }))}
+                      placeholder="Ex. mamadou.kankan"
+                      className={champ}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-semibold text-slate-400 mb-0.5">Téléphone</label>
+                    <input
+                      type="tel"
+                      value={nouveau.telephone}
+                      onChange={(e) => setNouveau((f) => ({ ...f, telephone: e.target.value }))}
+                      placeholder="Optionnel"
+                      className={champ}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-semibold text-slate-400 mb-0.5">Rôle</label>
+                    <select
+                      value={nouveau.role}
+                      onChange={(e) => setNouveau((f) => ({ ...f, role: e.target.value }))}
+                      className={champ}
+                    >
+                      <option value="VENDEUR">Vendeur</option>
+                      <option value="GERANT">Gérant</option>
+                    </select>
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="block text-[10px] font-semibold text-slate-400 mb-0.5">Mot de passe</label>
+                    <input
+                      type="text"
+                      value={nouveau.motDePasse}
+                      onChange={(e) => setNouveau((f) => ({ ...f, motDePasse: e.target.value }))}
+                      placeholder="Laisser vide pour 123456"
+                      className={champ}
+                    />
+                  </div>
+                </div>
+                <div className="flex items-center justify-between gap-2 pt-1">
+                  <p className="text-[10px] text-slate-500">Le compte sera automatiquement rattaché à cette boutique.</p>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setCreationOuverte(false)}
+                      className="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 text-xs font-bold hover:bg-slate-700"
+                    >
+                      Annuler
+                    </button>
+                    <button
+                      type="button"
+                      disabled={enCours}
+                      onClick={creerUtilisateur}
+                      className="px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 text-xs font-bold disabled:opacity-50 flex items-center gap-1.5"
+                    >
+                      <UserPlus className="w-3.5 h-3.5" />
+                      Créer et ajouter
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="pt-2 border-t border-slate-800 space-y-2">
+            <p className="text-[11px] font-semibold text-slate-300">Ajouter des utilisateurs existants</p>
+            {disponibles.length === 0 ? (
+              <p className="text-xs text-slate-500">Tous les utilisateurs actifs sont déjà dans cette boutique.</p>
+            ) : (
+              <>
+                <div className="max-h-40 overflow-y-auto space-y-1 pr-1">
+                  {disponibles.map((u) => (
+                    <label
+                      key={u.id}
+                      className="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 cursor-pointer hover:border-amber-500/40"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={selection.includes(u.id)}
+                        onChange={() => toggleSelection(u.id)}
+                        className="accent-amber-500"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-bold text-white truncate">{u.nom}</p>
+                        <p className="text-[10px] text-slate-400">
+                          @{u.login} • {u.role} • {u.pointVenteDefaut ? `actuellement : ${u.pointVenteDefaut.nom}` : 'sans boutique'}
+                        </p>
+                      </div>
+                    </label>
+                  ))}
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[10px] text-slate-500">Un utilisateur ajouté quitte sa boutique actuelle.</p>
+                  <button
+                    type="button"
+                    disabled={enCours || selection.length === 0}
+                    onClick={() => appliquer('AJOUTER', selection)}
+                    className="px-3 py-2 rounded-xl bg-amber-500 text-slate-950 text-xs font-bold disabled:opacity-50 flex items-center gap-1.5 shrink-0"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    Ajouter{selection.length > 0 ? ` (${selection.length})` : ''}
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 function PDVFormModal({
   pdv,
   onClose,
@@ -192,7 +488,7 @@ function PDVFormModal({
         initial={{ opacity: 0, scale: 0.95, y: 20 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.95, y: 20 }}
-        className="relative w-full max-w-lg bg-slate-900 border border-slate-700 rounded-3xl p-6 shadow-2xl z-10"
+        className="relative w-full max-w-lg bg-slate-900 border border-slate-700 rounded-3xl p-6 shadow-2xl z-10 max-h-[90vh] overflow-y-auto"
       >
         <div className="flex items-center justify-between mb-6">
           <div className="flex items-center gap-3">
@@ -264,6 +560,10 @@ function PDVFormModal({
               onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
             />
           </div>
+
+          {isEdit && (
+            <EquipeBoutique pointVenteId={pdv!.id} onChange={onSuccess} />
+          )}
 
           {error && (
             <div className="flex items-center gap-2 p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-400 text-sm">

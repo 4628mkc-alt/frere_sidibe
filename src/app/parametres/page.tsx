@@ -35,11 +35,14 @@ import {
   ArrowRight,
   Palette,
   RotateCcw,
+  Layers,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useSettings } from '@/contexts/SettingsContext';
 import { useToast } from '@/contexts/ToastContext';
+import PointsDeVentePage from '@/app/points-de-vente/page';
+import UsersPage from '@/app/utilisateurs/page';
 import {
   DEFAULT_UI_THEME_COLORS,
   getContrastText,
@@ -126,11 +129,54 @@ function SectionHeader({
 }
 
 // ─── Main Page ────────────────────────────────────────────────────────────────
+type MenuId =
+  | 'theme'
+  | 'entreprise'
+  | 'identite'
+  | 'boutiques'
+  | 'stock'
+  | 'notifications'
+  | 'utilisateurs'
+  | 'profil';
+
+const MENU_GROUPES: Array<{
+  titre: string;
+  items: Array<{ id: MenuId; label: string; icon: typeof Palette; roles: 'all' | 'admin' | 'vendeur' }>;
+}> = [
+  {
+    titre: 'Général',
+    items: [
+      { id: 'theme', label: "Thème d'affichage", icon: Palette, roles: 'all' },
+      { id: 'entreprise', label: 'Identité & logo', icon: ImageIcon, roles: 'admin' },
+      { id: 'identite', label: "Identité de l'entreprise", icon: Info, roles: 'vendeur' },
+    ],
+  },
+  {
+    titre: 'Boutiques & stock',
+    items: [
+      { id: 'boutiques', label: 'Boutiques & dépôts', icon: Building2, roles: 'admin' },
+      { id: 'stock', label: 'Stock & commerce', icon: Package, roles: 'admin' },
+    ],
+  },
+  {
+    titre: 'Alertes',
+    items: [{ id: 'notifications', label: 'Email & SMS', icon: Bell, roles: 'admin' }],
+  },
+  {
+    titre: 'Équipe & accès',
+    items: [
+      { id: 'utilisateurs', label: 'Utilisateurs & sécurité', icon: UserCog, roles: 'admin' },
+      { id: 'profil', label: 'Mon profil & mot de passe', icon: User, roles: 'all' },
+    ],
+  },
+];
+
 export default function ParametresPage() {
   const { user, isAdmin } = useAuth();
   const { theme, setTheme } = useTheme();
   const { settings, updateSettings, applySettings, refreshSettings } = useSettings();
   const { showSuccess, showError, showWarning } = useToast();
+  const [activeMenu, setActiveMenu] = useState<MenuId>('theme');
 
   // ── Logo upload
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -546,7 +592,43 @@ export default function ParametresPage() {
 
   // ─── RENDER ────────────────────────────────────────────────────────────────
   return (
-    <div className="space-y-8 animate-fadeIn max-w-5xl mx-auto pb-16">
+    <div className="max-w-6xl mx-auto pb-16 animate-fadeIn">
+      <div className="grid grid-cols-1 lg:grid-cols-[250px_minmax(0,1fr)] gap-6 items-start">
+        <nav className="lg:sticky lg:top-6 space-y-6">
+          {MENU_GROUPES.map((groupe) => {
+            const items = groupe.items.filter(
+              (item) => item.roles === 'all' || item.roles === (isAdmin ? 'admin' : 'vendeur')
+            );
+            if (items.length === 0) return null;
+            return (
+              <div key={groupe.titre} className="space-y-1">
+                <p className="px-3 pb-1 text-[10px] font-black uppercase tracking-wider text-slate-500">
+                  {groupe.titre}
+                </p>
+                {items.map((item) => {
+                  const Icon = item.icon;
+                  const actif = activeMenu === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setActiveMenu(item.id)}
+                      className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left text-sm font-semibold transition-all border ${actif
+                        ? 'bg-amber-500/15 text-amber-400 border-amber-500/30'
+                        : 'text-slate-400 border-transparent hover:text-white hover:bg-slate-800/60'
+                        }`}
+                    >
+                      <Icon className="w-4 h-4 shrink-0" />
+                      <span>{item.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            );
+          })}
+        </nav>
+
+        <div className="space-y-8 min-w-0">
 
       {/* ── Page Header ─────────────────────────────────────────────────────── */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 rounded-3xl bg-gradient-to-r from-amber-500/15 via-slate-900/90 to-slate-900 border border-amber-500/20 backdrop-blur-xl shadow-xl shadow-amber-500/5">
@@ -578,7 +660,7 @@ export default function ParametresPage() {
       {/* ═══════════════════════════════════════════════════════════════════════
           SECTION 1 : THÈME D'AFFICHAGE (ADMIN + VENDEURS)
       ════════════════════════════════════════════════════════════════════════ */}
-      <section className="glass-card rounded-3xl p-6 sm:p-8 space-y-6">
+      <section hidden={activeMenu !== 'theme'} className="glass-card rounded-3xl p-6 sm:p-8 space-y-6">
         <SectionHeader
           icon={theme === 'dark' ? Moon : Sun}
           title="Thème d'Affichage"
@@ -659,7 +741,7 @@ export default function ParametresPage() {
           {/* ════════════════════════════════════════════════════════════════════
               SECTION 1 BIS : COULEURS DES ONGLETS, BOUTONS & INTERFACE (ADMIN)
           ═══════════════════════════════════════════════════════════════════ */}
-          <section className="glass-card rounded-3xl p-6 sm:p-8 space-y-6">
+          <section hidden={activeMenu !== 'theme'} className="glass-card rounded-3xl p-6 sm:p-8 space-y-6">
             <SectionHeader
               icon={Palette}
               title="Couleurs des Onglets, Boutons & Interface"
@@ -1005,7 +1087,7 @@ export default function ParametresPage() {
           {/* ════════════════════════════════════════════════════════════════════
               SECTION 2 : LOGO & IDENTITÉ VISUELLE (ADMIN)
           ═══════════════════════════════════════════════════════════════════ */}
-          <section className="glass-card rounded-3xl p-6 sm:p-8 space-y-6">
+          <section hidden={activeMenu !== 'entreprise'} className="glass-card rounded-3xl p-6 sm:p-8 space-y-6">
             <SectionHeader
               icon={ImageIcon}
               title="Logo & Identité Visuelle"
@@ -1158,7 +1240,7 @@ export default function ParametresPage() {
           {/* ════════════════════════════════════════════════════════════════════
               SECTION 3 : NOTIFICATIONS EMAIL & SMS (ADMIN)
 
-              <section className="glass-card rounded-3xl p-6 sm:p-8">
+              <section hidden={activeMenu !== 'notifications'} className="glass-card rounded-3xl p-6 sm:p-8">
             <SectionHeader
               icon={Bell}
               title="Notifications Email & SMS"
@@ -1299,7 +1381,7 @@ export default function ParametresPage() {
           {/* ════════════════════════════════════════════════════════════════════
               SECTION 4 : STOCK & COMMERCE (ADMIN)
           ═══════════════════════════════════════════════════════════════════ */}
-          <section className="glass-card rounded-3xl p-6 sm:p-8">
+          <section hidden={activeMenu !== 'stock'} className="glass-card rounded-3xl p-6 sm:p-8">
             <SectionHeader
               icon={Package}
               title="Stock & Commerce"
@@ -1409,7 +1491,7 @@ export default function ParametresPage() {
           {/* ════════════════════════════════════════════════════════════════════
               SECTION 5 : SÉCURITÉ (ADMIN)
           ═══════════════════════════════════════════════════════════════════ */}
-          <section className="glass-card rounded-3xl p-6 sm:p-8">
+          <section hidden={activeMenu !== 'utilisateurs'} className="glass-card rounded-3xl p-6 sm:p-8">
             <SectionHeader
               icon={Shield}
               title="Sécurité & Accès"
@@ -1484,61 +1566,18 @@ export default function ParametresPage() {
           {/* ════════════════════════════════════════════════════════════════════
               SECTION 6 (BIS) : ADMINISTRATION — Boutiques & Utilisateurs
           ═══════════════════════════════════════════════════════════════════ */}
-          <section className="glass-card rounded-3xl p-6 sm:p-8">
-            <SectionHeader
-              icon={Building2}
-              title="Administration"
-              subtitle="Gérez les boutiques, dépôts et les comptes utilisateurs de l'ERP."
-              badge="Admin"
-            />
+          <section hidden={activeMenu !== 'boutiques'}>
+            {activeMenu === 'boutiques' && <PointsDeVentePage />}
+          </section>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {/* Boutiques & Dépôts */}
-              <Link href="/points-de-vente" className="group block">
-                <div className="p-5 rounded-2xl border border-slate-700 hover:border-amber-500/50 bg-slate-900/60 hover:bg-amber-500/5 transition-all cursor-pointer">
-                  <div className="flex items-start justify-between mb-4">
-                    <div className="p-3 rounded-2xl bg-amber-500/20 text-amber-400 border border-amber-500/30 group-hover:bg-amber-500/30 transition-all">
-                      <Building2 className="w-6 h-6" />
-                    </div>
-                    <ArrowRight className="w-4 h-4 text-slate-500 group-hover:text-amber-400 group-hover:translate-x-1 transition-all mt-1" />
-                  </div>
-                  <h3 className="font-bold text-white text-base mb-1">Boutiques &amp; Dépôts</h3>
-                  <p className="text-xs text-slate-400 leading-relaxed">
-                    Créez, configurez et gérez toutes vos boutiques et dépôts. Consultez les stocks, l&apos;équipe et la caisse de chaque point de vente.
-                  </p>
-                  <div className="mt-4 flex items-center gap-1.5 text-xs font-semibold text-amber-400 group-hover:gap-2.5 transition-all">
-                    <span>Gérer les boutiques</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </div>
-                </div>
-              </Link>
-
-              {/* Utilisateurs & Rôles */}
-              <Link href="/utilisateurs" className="group block">
-                <div className="p-5 rounded-2xl border border-slate-700 hover:border-amber-500/50 bg-slate-900/60 hover:bg-amber-500/5 transition-all cursor-pointer">
-                  <div className="flex items-start justify-between mb-4">
-                    <div className="p-3 rounded-2xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 group-hover:bg-emerald-500/30 transition-all">
-                      <UserCog className="w-6 h-6" />
-                    </div>
-                    <ArrowRight className="w-4 h-4 text-slate-500 group-hover:text-amber-400 group-hover:translate-x-1 transition-all mt-1" />
-                  </div>
-                  <h3 className="font-bold text-white text-base mb-1">Utilisateurs &amp; Rôles</h3>
-                  <p className="text-xs text-slate-400 leading-relaxed">
-                    Ajoutez et gérez les comptes vendeurs et administrateurs. Attribuez les rôles et affectez chaque vendeur à sa boutique.
-                  </p>
-                  <div className="mt-4 flex items-center gap-1.5 text-xs font-semibold text-emerald-400 group-hover:gap-2.5 transition-all">
-                    <span>Gérer les utilisateurs</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </div>
-                </div>
-              </Link>
-            </div>
+          <section hidden={activeMenu !== 'utilisateurs'}>
+            {activeMenu === 'utilisateurs' && <UsersPage />}
           </section>
 
           {/* ════════════════════════════════════════════════════════════════════
               SECTION 6 : PROFIL ADMIN & MOT DE PASSE
           ═══════════════════════════════════════════════════════════════════ */}
-          <section className="glass-card rounded-3xl p-6 sm:p-8 space-y-6">
+          <section hidden={activeMenu !== 'profil'} className="glass-card rounded-3xl p-6 sm:p-8 space-y-6">
             <SectionHeader
               icon={User}
               title="Mon Profil & Sécurité"
@@ -1604,7 +1643,7 @@ export default function ParametresPage() {
         ═══════════════════════════════════════════════════════════════════ */
         <>
           {/* Identité en lecture seule */}
-          <section className="glass-card rounded-3xl p-6 space-y-4 border border-slate-800">
+          <section hidden={activeMenu !== 'identite'} className="glass-card rounded-3xl p-6 space-y-4 border border-slate-800">
             <div className="flex items-center gap-3">
               <div className="p-2.5 rounded-2xl bg-slate-800 text-amber-400 border border-slate-700">
                 <Info className="w-5 h-5" />
@@ -1636,7 +1675,7 @@ export default function ParametresPage() {
           </section>
 
           {/* Profil vendeur — lecture seule, sans modification de mdp */}
-          <section className="glass-card rounded-3xl p-6 sm:p-8 space-y-4">
+          <section hidden={activeMenu !== 'profil'} className="glass-card rounded-3xl p-6 sm:p-8 space-y-4">
             <SectionHeader
               icon={User}
               title="Mon Profil"
@@ -1670,6 +1709,8 @@ export default function ParametresPage() {
           </section>
         </>
       )}
+        </div>
+      </div>
     </div>
   );
 }

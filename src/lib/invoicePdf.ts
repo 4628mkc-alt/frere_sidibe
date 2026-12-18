@@ -4,7 +4,7 @@
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { emitToast } from '@/contexts/ToastContext';
-import { ETS GFC_LOGO_BASE64 } from './logoBase64';
+import { ETSGFC_LOGO_BASE64 } from './logoBase64';
 
 export interface InvoiceData {
   numeroFacture: string;
@@ -95,7 +95,7 @@ export function generateInvoicePdfDoc(data: InvoiceData): jsPDF {
 
   // Intégration du logo ETS GFC
   try {
-    doc.addImage(ETS GFC_LOGO_BASE64, 'JPEG', marginX, 15.5, 17, 17);
+    doc.addImage(ETSGFC_LOGO_BASE64, 'JPEG', marginX, 15.5, 17, 17);
   } catch {
     // Si l'image n'est pas disponible, on continue sans bloquer
   }

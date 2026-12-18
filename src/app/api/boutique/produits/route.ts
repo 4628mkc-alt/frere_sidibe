@@ -30,6 +30,11 @@ export async function GET(request: NextRequest) {
         categorie: true,
         variantes: {
           orderBy: { id: 'asc' },
+          include: {
+            stocksParPoint: {
+              select: { pointDeVenteId: true, quantite: true },
+            },
+          },
         },
       },
       orderBy: { id: 'desc' },
