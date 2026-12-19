@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
+import { getActorId } from '@/lib/actor';
 import { notifyAdminAchatFournisseur } from '@/lib/sms';
 
 export async function GET(req: NextRequest) {
@@ -288,7 +289,7 @@ export async function POST(req: NextRequest) {
             stockApres: qteAvant + qte,
             motif: `Achat fournisseur - ${fournisseurNom || 'N/A'} (Réf: ${ref})`,
             referenceDoc: ref,
-            utilisateurId: utilisateurId ? parseInt(utilisateurId) : null,
+            utilisateurId: getActorId(req) ?? (utilisateurId ? parseInt(utilisateurId) : null),
           },
         });
       }

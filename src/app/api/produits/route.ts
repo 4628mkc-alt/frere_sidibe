@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
+import { getActorId } from '@/lib/actor';
 
 export async function GET(request: NextRequest) {
   try {
@@ -288,6 +289,7 @@ export async function POST(request: NextRequest) {
             stockApres: parsedStock,
             motif: 'Création produit — Stock initial boutique',
             referenceDoc: newRef,
+            utilisateurId: getActorId(request),
           },
         });
       }

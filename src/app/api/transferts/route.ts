@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
+import { getActorId } from '@/lib/actor';
 import { notifyAdminStockTransfert } from '@/lib/sms';
 
 export async function GET(req: NextRequest) {
@@ -183,7 +184,7 @@ export async function POST(req: NextRequest) {
           stockApres: qteAvantOrig - qte,
           motif: `Transfert vers ${newTransfert.pointDestination.nom}`,
           referenceDoc: ref,
-          utilisateurId: initieParId ? parseInt(initieParId) : null,
+          utilisateurId: getActorId(req) ?? (initieParId ? parseInt(initieParId) : null),
         });
 
         // Stock movement ENTRANT at destination
@@ -196,7 +197,7 @@ export async function POST(req: NextRequest) {
           stockApres: qteAvantDest + qte,
           motif: `Transfert depuis ${newTransfert.pointOrigine.nom}`,
           referenceDoc: ref,
-          utilisateurId: initieParId ? parseInt(initieParId) : null,
+          utilisateurId: getActorId(req) ?? (initieParId ? parseInt(initieParId) : null),
         });
       }
 

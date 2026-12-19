@@ -11,7 +11,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const [menuHidden, setMenuHidden] = useState(false);
   const pathname = usePathname();
   const router = useRouter();
-  const { user, isLoadingSession } = useAuth();
+  const { user, isLoadingSession, impersonatedBy, stopImpersonation } = useAuth();
 
   const isLoginPage = pathname === '/login';
   const isBoutiquePage = pathname === '/boutique' || pathname?.startsWith('/boutique/');
@@ -72,6 +72,23 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         onHide={toggleMenuHidden}
       />
       <div className={`${menuHidden ? 'lg:pl-20' : 'lg:pl-72'} flex flex-col min-h-screen transition-all duration-300`}>
+        {impersonatedBy && (
+          <div className="sticky top-0 z-[60] flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 bg-rose-600 text-white text-sm">
+            <span>
+              Vous êtes connecté en tant que <strong>{user?.nom}</strong> ({user?.role === 'GERANT' ? 'Gérant' : 'Vendeur'}) — session ouverte par {impersonatedBy.nom}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                stopImpersonation();
+                window.location.href = '/utilisateurs';
+              }}
+              className="px-3 py-1.5 rounded-xl bg-white text-rose-700 font-bold text-xs hover:bg-rose-50 transition-colors"
+            >
+              Revenir à mon compte admin
+            </button>
+          </div>
+        )}
         <Header
           onMenuClick={() => setSidebarOpen(true)}
         />

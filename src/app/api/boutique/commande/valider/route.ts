@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
+import { getActorId } from '@/lib/actor';
 import { notifyAdminLowStock } from '@/lib/sms';
 import { notifyAdminLowStockEmail } from '@/lib/email';
 
@@ -137,6 +138,7 @@ export async function POST(request: NextRequest) {
                 stockApres: stockBoutiqueApres,
                 motif: `Validation commande web ${commande.reference}`,
                 referenceDoc: commande.reference,
+                utilisateurId: getActorId(request),
               },
             });
 

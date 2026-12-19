@@ -462,6 +462,12 @@ export default function PosPage() {
       return;
     }
 
+    const ligneSousPrixFixe = cart.find((item) => item.prixPersonnalise && item.prix < item.prixOriginal);
+    if (ligneSousPrixFixe) {
+      showWarning(`Le nouveau prix de "${ligneSousPrixFixe.nom}" ne peut pas être inférieur au prix fixé (${formatCurrency(ligneSousPrixFixe.prixOriginal)}).`);
+      return;
+    }
+
     const payload = {
       cartItems: cart,
       clientId: selectedClient?.id,
@@ -1005,11 +1011,16 @@ export default function PosPage() {
                           inputMode="numeric"
                           value={item.prix === 0 ? '' : item.prix}
                           onChange={(e) => updatePrixPersonnalise(item.varianteId, e.target.value)}
-                          className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-amber-500/40 text-white text-xs focus:outline-none focus:border-amber-400"
-                          placeholder="Nouveau prix de vente"
+                          className={`w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border text-white text-xs focus:outline-none ${item.prix < item.prixOriginal ? 'border-rose-500 focus:border-rose-400' : 'border-amber-500/40 focus:border-amber-400'}`}
+                          placeholder={`Minimum : ${formatCurrency(item.prixOriginal)}`}
                         />
                         <span className="text-[20px] text-slate-500 whitespace-nowrap">GNF</span>
                       </div>
+                    )}
+                    {item.prixPersonnalise && item.prix < item.prixOriginal && (
+                      <p className="mt-1 text-[20px] text-rose-400 font-semibold">
+                        Prix inférieur au prix fixé ({formatCurrency(item.prixOriginal)})
+                      </p>
                     )}
                   </div>
                 </div>

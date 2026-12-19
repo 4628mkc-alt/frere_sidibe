@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
+import { getActorId } from '@/lib/actor';
 
 // Marqueur stocké dans les notes d'une vente mise à la corbeille.
 // Il permet de restaurer exactement l'état précédent (statut, stock, dette).
@@ -192,6 +193,7 @@ export async function PATCH(request: NextRequest) {
               stockApres,
               motif: `Validation facture brouillon ${vente.reference}`,
               referenceDoc: vente.reference,
+              utilisateurId: getActorId(request),
             },
           });
         }
@@ -300,6 +302,7 @@ export async function PATCH(request: NextRequest) {
                 stockApres: Math.max(0, stockAvant - ligne.quantite),
                 motif: `Restauration facture ${vente.reference}`,
                 referenceDoc: vente.reference,
+                utilisateurId: getActorId(request),
               },
             });
           }
@@ -563,6 +566,18 @@ export async function PUT(request: NextRequest) {
             : [];
         const varianteMap = new Map(variantesDb.map((v) => [v.id, v]));
 
+        // Le prix d'une facture ne peut pas être abaissé sous le prix fixé à l'entrée du produit
+        for (const [index, ligne] of lignesRequete.entries()) {
+          if (!ligne.varianteId) continue;
+          const prixFixe = varianteMap.get(ligne.varianteId)?.prix;
+          if (prixFixe !== undefined && ligne.prixUnitaire < prixFixe) {
+            throw new HttpError(
+              `Ligne ${index + 1} : le prix (${Math.round(ligne.prixUnitaire)} GNF) ne peut pas être inférieur au prix fixé (${Math.round(prixFixe)} GNF).`,
+              400
+            );
+          }
+        }
+
         const coutHistoriqueParVariante = new Map<number, number>();
         for (const ligne of vente.lignes) {
           if (ligne.varianteId && !coutHistoriqueParVariante.has(ligne.varianteId)) {
@@ -779,7 +794,7 @@ export async function PUT(request: NextRequest) {
                 stockApres: stockPointApres,
                 motif: `Correction facture ${vente.reference}`,
                 referenceDoc: vente.reference,
-                utilisateurId: utilisateurId ?? undefined,
+                utilisateurId: getActorId(request) ?? utilisateurId ?? undefined,
               },
             });
           }

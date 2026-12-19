@@ -31,15 +31,59 @@ interface AuthContextType {
   isVendeur: boolean;
   isGerant: boolean;
   canManageProducts: boolean;
+  impersonatedBy: UserSession | null;
+  impersonate: (target: UserSession) => void;
+  stopImpersonation: () => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+const IMPERSONATION_KEY = 'sidibe_impersonation_admin';
+
+function readSessionUserId(): number | null {
+  try {
+    const saved = localStorage.getItem('sidibe_user_session');
+    const parsed = saved ? JSON.parse(saved) : null;
+    return parsed?.id ? Number(parsed.id) : null;
+  } catch {
+    return null;
+  }
+}
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<UserSession | null>(null);
   const [isLoadingSession, setIsLoadingSession] = useState(true);
   const [activePointVenteId, setActivePointVenteId] = useState<number | null>(null);
   const [activePointVenteNom, setActivePointVenteNom] = useState<string>('Vue Consolidée (Toutes les Villes)');
+  const [impersonatedBy, setImpersonatedBy] = useState<UserSession | null>(null);
+
+  useEffect(() => {
+    // Envoie l'utilisateur connecté à chaque appel API pour tracer qui fait quoi
+    const originalFetch = window.fetch.bind(window);
+    window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
+      if (typeof input === 'string' && input.startsWith('/api/')) {
+        const actorId = readSessionUserId();
+        if (actorId) {
+          const headers = new Headers(init?.headers);
+          if (!headers.has('x-utilisateur-id')) headers.set('x-utilisateur-id', String(actorId));
+          return originalFetch(input, { ...init, headers });
+        }
+      }
+      return originalFetch(input, init);
+    };
+    return () => {
+      window.fetch = originalFetch;
+    };
+  }, []);
+
+  useEffect(() => {
+    try {
+      const savedAdmin = localStorage.getItem(IMPERSONATION_KEY);
+      if (savedAdmin) setImpersonatedBy(JSON.parse(savedAdmin));
+    } catch {
+      // ignore
+    }
+  }, []);
 
   useEffect(() => {
     // Charger la session utilisateur persistée depuis localStorage
@@ -77,8 +121,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const impersonate = (target: UserSession) => {
+    if (!user || user.role !== 'ADMIN' || impersonatedBy) return;
+    localStorage.setItem(IMPERSONATION_KEY, JSON.stringify(user));
+    setImpersonatedBy(user);
+    login(target);
+  };
+
+  const stopImpersonation = () => {
+    const raw = localStorage.getItem(IMPERSONATION_KEY);
+    localStorage.removeItem(IMPERSONATION_KEY);
+    setImpersonatedBy(null);
+    if (raw) {
+      try {
+        login(JSON.parse(raw));
+      } catch {
+        // ignore
+      }
+    }
+  };
+
   const logout = () => {
     setUser(null);
+    localStorage.removeItem(IMPERSONATION_KEY);
     localStorage.removeItem('sidibe_user_session');
     if (typeof window !== 'undefined') {
       window.location.href = '/login';
@@ -115,6 +180,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         isVendeur,
         isGerant,
         canManageProducts,
+        impersonatedBy,
+        impersonate,
+        stopImpersonation,
       }}
     >
       {children}

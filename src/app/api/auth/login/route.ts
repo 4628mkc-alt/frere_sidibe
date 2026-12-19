@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
+import { buildSessionData } from '@/lib/session';
 
 export async function POST(req: NextRequest) {
   try {
@@ -47,30 +48,9 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const boutiqueVille = user.pointVenteDefaut?.ville || user.ville || 'Guinée';
-    const boutiqueAdresse = user.pointVenteDefaut?.adresse || '';
-    const boutiqueTelephone = user.pointVenteDefaut?.telephone || user.telephone || '+224 622 30 87 39';
-
-    const sessionData = {
-      id: user.id,
-      nom: user.nom,
-      login: user.login,
-      role: user.role,
-      profil: user.profil || (user.role === 'ADMIN' ? 'Administrateur Général' : 'Collaborateur'),
-      ville: boutiqueVille,
-      adresse: boutiqueAdresse,
-      telephone: boutiqueTelephone,
-      pointVenteId: user.pointVenteId || user.pointVenteDefaut?.id || 1,
-      pointVenteNom: user.pointVenteDefaut?.nom || 'Boutique Principale',
-      pointVenteCode: user.pointVenteDefaut?.codeBoutique || 'BP-01',
-      boutiqueVille,
-      boutiqueAdresse,
-      boutiqueTelephone,
-    };
-
     return NextResponse.json({
       success: true,
-      user: sessionData,
+      user: buildSessionData(user),
     });
   } catch (error) {
     console.error('Erreur API login:', error);

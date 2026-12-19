@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { notifyAdminLowStock } from '@/lib/sms';
+import { getActorId } from '@/lib/actor';
 
 /** Quantité de stock sûre : ignore NaN/Infini et les valeurs dénormalisées corrompues. */
 function toSafeQty(value: unknown): number {
@@ -178,6 +179,7 @@ export async function PUT(
                 stockApres: newStock,
                 motif: 'Modification manuelle du stock boutique',
                 referenceDoc: updatedProduit.ref || `PRD-${updatedProduit.id}`,
+                utilisateurId: getActorId(request),
               },
             });
           }

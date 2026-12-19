@@ -25,6 +25,7 @@ import {
   AlertTriangle,
   Eye,
   EyeOff,
+  LogIn,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
@@ -291,7 +292,7 @@ function UserModal({
 }
 
 export default function UsersPage() {
-  const { user, isAdmin, isGerant } = useAuth();
+  const { user, isAdmin, isGerant, impersonate } = useAuth();
   const { showSuccess, showError } = useToast();
   const [users, setUsers] = useState<UserData[]>([]);
   const [pdvList, setPdvList] = useState<PointDeVenteSimple[]>([]);
@@ -323,6 +324,25 @@ export default function UsersPage() {
   useEffect(() => {
     fetchData();
   }, [fetchData]);
+
+  const handleImpersonate = async (u: UserData) => {
+    try {
+      const res = await fetch('/api/auth/impersonate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ adminId: user?.id, targetId: u.id }),
+      });
+      const json = await res.json();
+      if (json.success && json.user) {
+        impersonate(json.user);
+        window.location.href = '/';
+      } else {
+        showError(json.error || 'Connexion impossible', 'Erreur');
+      }
+    } catch {
+      showError('Erreur réseau', 'Erreur réseau');
+    }
+  };
 
   const toggleActive = async (u: UserData) => {
     try {
@@ -503,6 +523,16 @@ export default function UsersPage() {
                       {u.active ? <><ToggleRight className="w-3.5 h-3.5" />Actif</> : <><ToggleLeft className="w-3.5 h-3.5" />Inactif</>}
                     </button>
                     <div className="ml-auto flex items-center gap-1.5">
+                      {isAdmin && u.role !== 'ADMIN' && u.active && u.id !== user?.id && (
+                        <button
+                          onClick={() => handleImpersonate(u)}
+                          title="Se connecter en tant que cet utilisateur"
+                          className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-400 hover:bg-amber-500/20 text-xs font-semibold transition-colors"
+                        >
+                          <LogIn className="w-3.5 h-3.5" />
+                          Accès
+                        </button>
+                      )}
                       <button
                         onClick={() => { setEditUser(u); setShowModal(true); }}
                         title="Modifier l'utilisateur"

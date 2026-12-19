@@ -19,6 +19,7 @@ import {
   ArrowUpCircle,
   Scale,
   ListFilter,
+  User,
   type LucideIcon,
 } from 'lucide-react';
 import { formatDate } from '@/lib/utils';
@@ -542,10 +543,34 @@ export default function MouvementsStockPage() {
 
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2 text-[11px] text-slate-500">
                       <span>{formatDate(m.dateMouvement)}</span>
-                      {m.utilisateur && <span>Par {m.utilisateur.nom}</span>}
                       {m.referenceDoc && <span>Doc : {m.referenceDoc}</span>}
                       {m.motif && <span className="text-slate-400">{m.motif}</span>}
                     </div>
+                  </div>
+                </div>
+
+                {/* Utilisateur ayant effectué le mouvement */}
+                <div className="flex items-center gap-2.5 lg:px-4 lg:border-x lg:border-slate-800 min-w-0">
+                  <div className="p-2 rounded-xl bg-slate-800/60 border border-slate-700 text-slate-300 flex-shrink-0">
+                    <User className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-[9px] uppercase tracking-wider text-slate-500 font-bold">
+                      Effectué par
+                    </p>
+                    <p className="text-sm font-bold text-white truncate">
+                      {m.utilisateur?.nom || 'Utilisateur inconnu'}
+                    </p>
+                    <p className="text-[10px] text-slate-400">
+                      {m.utilisateur?.role === 'ADMIN'
+                        ? 'Administrateur'
+                        : m.utilisateur?.role === 'GERANT'
+                          ? 'Gérant'
+                          : m.utilisateur?.role === 'VENDEUR'
+                            ? 'Vendeur'
+                            : '—'}
+                      {m.pointDeVente ? ` • ${m.pointDeVente.nom}` : ''}
+                    </p>
                   </div>
                 </div>
 

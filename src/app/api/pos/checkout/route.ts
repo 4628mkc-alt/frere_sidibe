@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { notifyAdminLowStock } from '@/lib/sms';
 import { notifyAdminLowStockEmail } from '@/lib/email';
+import { getActorId } from '@/lib/actor';
 
 interface CheckoutItem {
   produitId?: number;
@@ -47,6 +48,7 @@ export async function POST(request: NextRequest) {
       reference: clientReference,
       brouillon = false,
     } = body;
+    const actorId = getActorId(request) ?? (parseInt(String(vendeurId ?? '')) || null);
 
     if (!cartItems || cartItems.length === 0) {
       return NextResponse.json({ success: false, error: 'Le panier est vide' }, { status: 400 });
@@ -103,6 +105,33 @@ export async function POST(request: NextRequest) {
       where: { id: pvId },
       select: { id: true, nom: true, codeBoutique: true, ville: true, adresse: true, telephone: true },
     });
+
+    // Un nouveau prix de vente ne peut jamais être inférieur au prix fixé à l'entrée du produit
+    const variantesPrix = await prisma.produitVariante.findMany({
+      where: {
+        id: {
+          in: cartItems
+            .map((item: CheckoutItem) => item.varianteId)
+            .filter((id: unknown): id is number => typeof id === 'number' && Number.isFinite(id)),
+        },
+      },
+      select: { id: true, prix: true },
+    });
+    const prixFixeParVariante = new Map(variantesPrix.map((v) => [v.id, v.prix]));
+    if (!estBrouillon) {
+      for (const ligne of lignesVente) {
+        const prixFixe = ligne.varianteId ? prixFixeParVariante.get(ligne.varianteId) : undefined;
+        if (prixFixe !== undefined && ligne.prix < prixFixe) {
+          return NextResponse.json(
+            {
+              success: false,
+              error: `Le prix de "${ligne.nom}" (${Math.round(ligne.prix)} GNF) ne peut pas être inférieur au prix fixé (${Math.round(prixFixe)} GNF).`,
+            },
+            { status: 400 }
+          );
+        }
+      }
+    }
 
     // Alertes stock bas à envoyer après le commit de la transaction
     const lowStockAlerts: Array<{
@@ -225,6 +254,7 @@ export async function POST(request: NextRequest) {
           stockApres: number;
           motif: string;
           referenceDoc: string;
+          utilisateurId: number | null;
         }> = [];
 
         for (const item of lignesVente) {
@@ -267,6 +297,7 @@ export async function POST(request: NextRequest) {
             stockApres: stockBoutiqueApres,
             motif: `Vente ${referenceVente}`,
             referenceDoc: referenceVente,
+            utilisateurId: actorId,
           });
 
           // Noter pour alerte stock bas hors transaction
