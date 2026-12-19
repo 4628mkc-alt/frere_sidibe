@@ -1175,7 +1175,7 @@ function BanqueCaisseContent() {
                                 : 'bg-rose-500/15 text-rose-400 border-rose-500/30'
                             }`}
                           >
-                            {estPaye ? 'PAYÉE' : estPartiel ? 'ACOMPTE' : 'IMPAYÉE'}
+                            {estPaye ? 'PAYÉE' : estPartiel ? 'COMMENCER' : 'IMPAYÉE'}
                           </span>
                         </div>
                         <p className="text-sm text-white font-semibold mt-1">
