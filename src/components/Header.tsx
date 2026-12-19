@@ -143,17 +143,17 @@ export default function Header({ onMenuClick }: HeaderProps) {
         </div>
 
         {/* Quick New Sale */}
-        <Link href="/pos">
+        {/*<Link href="/pos">
           <motion.button
             whileHover={{ scale: 1.04 }}
             whileTap={{ scale: 0.96 }}
             className="flex items-center gap-2 px-4 py-2 rounded-xl ui-btn-primary font-bold text-xs sm:text-sm transition-all"
           >
             <ShoppingCart className="w-4 h-4" />
-            <span className="hidden sm:inline">Nouvelle Vente (POS)</span>
+              Quick New Sale <span className="hidden sm:inline">Nouvelle Vente (POS)</span>
             <span className="sm:hidden">Caisse</span>
           </motion.button>
-        </Link>
+        </Link>*/}
 
         {/* PWA Install Button 
         <InstallAppButton variant="header" />*/}

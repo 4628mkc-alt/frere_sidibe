@@ -100,7 +100,7 @@ interface BoutiqueItem {
 
 export default function VentesPage() {
   const { user, isAdmin, isGerant, isVendeur, activePointVenteId } = useAuth();
-  const { showError, showSuccess } = useToast();
+  const { showError, showSuccess, showWarning } = useToast();
   const { settings } = useSettings();
 
   const [ventes, setVentes] = useState<Vente[]>([]);
@@ -121,6 +121,10 @@ export default function VentesPage() {
   const [venteToValidate, setVenteToValidate] = useState<Vente | null>(null);
   const [validatingDraft, setValidatingDraft] = useState(false);
   const [venteToEdit, setVenteToEdit] = useState<Vente | null>(null);
+  const [paymentAmount, setPaymentAmount] = useState('');
+  const [paymentMode, setPaymentMode] = useState('ESPECES');
+  const [paymentNotes, setPaymentNotes] = useState('');
+  const [paying, setPaying] = useState(false);
 
   const canDeleteInvoice = isAdmin || isGerant;
   const canCancelSale = isAdmin || isGerant;
@@ -159,6 +163,43 @@ export default function VentesPage() {
       showError('Erreur réseau lors de la validation du brouillon.', 'Erreur réseau');
     } finally {
       setValidatingDraft(false);
+    }
+  };
+
+  const handlePayInvoice = async () => {
+    if (!selectedVente) return;
+    const montant = parseFloat(String(paymentAmount).replace(',', '.'));
+    if (!Number.isFinite(montant) || montant <= 0) {
+      showWarning('Saisissez un montant de paiement valide.', 'Montant invalide');
+      return;
+    }
+    try {
+      setPaying(true);
+      const res = await fetch('/api/ventes/payer', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          venteId: selectedVente.id,
+          montant,
+          modePaiement: paymentMode,
+          notes: paymentNotes,
+        }),
+      });
+      const data = await res.json();
+      if (!data.success) {
+        showError(data.error || 'Paiement impossible.', 'Erreur paiement');
+        return;
+      }
+      showSuccess(data.message || 'Paiement enregistré.', 'Facture réglée');
+      setSelectedVente(data.vente || selectedVente);
+      setPaymentAmount('');
+      setPaymentNotes('');
+      await fetchVentes();
+    } catch (err) {
+      console.error('Erreur paiement facture:', err);
+      showError('Erreur réseau lors du paiement.', 'Erreur réseau');
+    } finally {
+      setPaying(false);
     }
   };
 
@@ -515,19 +556,18 @@ export default function VentesPage() {
                 <th className="px-6 py-4">Règlement</th>
                 <th className="px-6 py-4">Montant Total</th>
                 <th className="px-6 py-4">Statut</th>
-                <th className="px-6 py-4 text-right">Facture</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800/60 text-slate-300">
               {loading ? (
                 <tr>
-                  <td colSpan={8} className="px-6 py-12 text-center text-slate-500">
+                  <td colSpan={isAdmin && !selectedBoutiqueId ? 8 : 7} className="px-6 py-12 text-center text-slate-500">
                     Chargement des ventes...
                   </td>
                 </tr>
               ) : ventes.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-6 py-12 text-center text-slate-500">
+                  <td colSpan={isAdmin && !selectedBoutiqueId ? 8 : 7} className="px-6 py-12 text-center text-slate-500">
                     Aucune vente trouvée pour ces critères.
                   </td>
                 </tr>
@@ -535,7 +575,18 @@ export default function VentesPage() {
                 ventes.map((v) => (
                   <tr key={v.id} className="hover:bg-slate-800/40 transition-colors">
                     <td className="px-6 py-4 font-bold text-white">
-                      {v.reference}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPaymentAmount('');
+                          setPaymentNotes('');
+                          setSelectedVente(v);
+                        }}
+                        className="text-amber-400 hover:text-amber-300 hover:underline font-mono transition-colors"
+                        title="Ouvrir la facture"
+                      >
+                        {v.reference}
+                      </button>
                     </td>
                     <td className="px-6 py-4 text-slate-300">
                       {v.nomClient || v.client?.nom || 'Client Comptant'}
@@ -581,70 +632,6 @@ export default function VentesPage() {
                                 ? 'Commencer'
                                 : 'Impayé'}
                       </span>
-                    </td>
-                    <td className="px-6 py-4 text-right">
-                      <div className="flex items-center justify-end gap-2">
-                        <button
-                          onClick={() => setSelectedVente(v)}
-                          className="p-2 rounded-xl bg-slate-900 border border-slate-700 text-slate-300 hover:text-amber-400 hover:border-amber-400 transition-all inline-flex items-center gap-1.5 text-xs font-bold"
-                          title="Visualiser et imprimer la facture"
-                        >
-                          <Eye className="w-3.5 h-3.5" />
-                          <span>Afficher</span>
-                        </button>
-                        {v.statutPaiement === 'SUPPRIMEE' ? (
-                          canDeleteInvoice && (
-                            <button
-                              onClick={() => setVenteToRestore(v)}
-                              className="p-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/20 transition-colors inline-flex items-center gap-1.5 text-xs font-bold"
-                              title="Restaurer cette facture"
-                            >
-                              <RotateCcw className="w-3.5 h-3.5" />
-                              <span>Restaurer</span>
-                            </button>
-                          )
-                        ) : (
-                          <>
-                            {canValidateDraft && v.statutPaiement === 'BROUILLON' && (
-                            <button
-                              onClick={() => setVenteToValidate(v)}
-                              className="p-2 rounded-xl bg-sky-500/10 border border-sky-500/30 text-sky-400 hover:bg-sky-500/20 transition-colors"
-                              title="Valider la facture en brouillon (met à jour le stock)"
-                            >
-                              <CheckCircle className="w-4 h-4" />
-                            </button>
-                          )}
-                          {canCancelSale && v.statutPaiement !== 'ANNULEE' && v.statutPaiement !== 'BROUILLON' && (
-                              <button
-                                onClick={() => setVenteToCancel(v)}
-                                className="p-2 rounded-xl bg-orange-500/10 border border-orange-500/30 text-orange-400 hover:bg-orange-500/20 transition-colors"
-                                title="Annuler cette vente (stock restauré)"
-                              >
-                               {/*<Ban className="w-4 h-4" />*/}
-                                <span>Annuler </span>
-                              </button>
-                            )}
-                            {canEditInvoice && estFactureModifiable(v.statutPaiement) && (
-                              <button
-                                onClick={() => setVenteToEdit(v)}
-                                className="p-2 rounded-xl bg-sky-500/10 border border-sky-500/30 text-sky-400 hover:bg-sky-500/20 transition-colors"
-                                title="Modifier cette facture (correction)"
-                              >
-                                <Pencil className="w-4 h-4" />
-                              </button>
-                            )}
-                            {canDeleteInvoice && (
-                              <button
-                                onClick={() => setVenteToDelete(v)}
-                                className="p-2 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-400 hover:bg-rose-500/20 transition-colors"
-                                title="Mettre cette facture à la corbeille"
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </button>
-                            )}
-                          </>
-                        )}
-                      </div>
                     </td>
                   </tr>
                 ))
@@ -856,6 +843,62 @@ export default function VentesPage() {
             </div>
           </div>
 
+          {selectedVente &&
+            ['IMPAYE', 'PARTIEL'].includes(selectedVente.statutPaiement) &&
+            (selectedVente.montantRestant || 0) > 0 && (
+              <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-sm font-bold text-emerald-300 flex items-center gap-2">
+                    <CreditCard className="w-4 h-4" />
+                    Régler cette facture
+                  </h3>
+                  <span className="text-xs text-slate-400">
+                    Reste à payer :{' '}
+                    <strong className="text-rose-400">
+                      {formatCurrency(selectedVente.montantRestant)}
+                    </strong>
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <input
+                    type="number"
+                    min="1"
+                    max={selectedVente.montantRestant}
+                    value={paymentAmount}
+                    onChange={(e) => setPaymentAmount(e.target.value)}
+                    placeholder={`Ex : ${Math.round(selectedVente.montantRestant)}`}
+                    className="px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-emerald-400"
+                  />
+                  <select
+                    value={paymentMode}
+                    onChange={(e) => setPaymentMode(e.target.value)}
+                    className="px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-emerald-400"
+                  >
+                    <option value="ESPECES">Espèces</option>
+                    <option value="VIREMENT">Virement</option>
+                    <option value="MOBILE_MONEY">Mobile Money</option>
+                    <option value="CHEQUE">Chèque</option>
+                  </select>
+                  <input
+                    type="text"
+                    value={paymentNotes}
+                    onChange={(e) => setPaymentNotes(e.target.value)}
+                    placeholder="Note (facultatif)"
+                    className="px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-emerald-400"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={handlePayInvoice}
+                  disabled={paying}
+                  className="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white text-xs font-bold flex items-center gap-2 shadow-lg disabled:opacity-50"
+                >
+                  <CreditCard className="w-4 h-4" />
+                  {paying ? 'Paiement en cours...' : 'Enregistrer le paiement'}
+                </button>
+              </div>
+            )}
+
           <div className="flex flex-wrap items-center justify-end gap-2.5 pt-3 border-t border-slate-800">
             {selectedVente && (
               <>
@@ -888,6 +931,20 @@ export default function VentesPage() {
               <Printer className="w-4 h-4" />
               Imprimer
             </button>
+
+            {canValidateDraft && selectedVente?.statutPaiement === 'BROUILLON' && (
+              <button
+                type="button"
+                onClick={() => {
+                  setVenteToValidate(selectedVente);
+                  setSelectedVente(null);
+                }}
+                className="px-4 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/40 text-xs font-bold flex items-center gap-2 transition-colors"
+              >
+                <CheckCircle className="w-4 h-4" />
+                Valider la facture
+              </button>
+            )}
 
             {canEditInvoice &&
               selectedVente &&

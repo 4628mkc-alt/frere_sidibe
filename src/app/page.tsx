@@ -29,6 +29,8 @@ import {
   Truck,
   ArrowDownToLine,
   SendHorizontal,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
@@ -121,6 +123,10 @@ export default function DashboardPage() {
   const [boutiquesList, setBoutiquesList] = useState<BoutiqueItem[]>([]);
   const [loading, setLoading] = useState(true);
 
+  const [showAmounts, setShowAmounts] = useState(true);
+  const money = (amount: number | string | null | undefined) =>
+    showAmounts ? formatCurrency(amount) : '?????';
+
   // Charger la liste des boutiques pour le filtre Admin
   useEffect(() => {
     if (isAdmin) {
@@ -212,6 +218,15 @@ export default function DashboardPage() {
             >
               <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
               <span className="hidden sm:inline">Actualiser</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowAmounts((value) => !value)}
+              title={showAmounts ? 'Masquer les montants' : 'Afficher les montants'}
+              aria-label={showAmounts ? 'Masquer les montants' : 'Afficher les montants'}
+              className="p-3 rounded-2xl bg-slate-900/80 border border-slate-700 text-slate-300 hover:text-white hover:border-slate-600 transition-all"
+            >
+              {showAmounts ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
             </button>
             <Link href="/banque-caisse?type=VIREMENT">
               <button className="px-4 py-3 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-400 hover:bg-amber-500/20 text-sm font-bold flex items-center gap-2 transition-all">
@@ -311,7 +326,7 @@ export default function DashboardPage() {
           </div>
           <div className="mt-3">
             <div className="text-xl sm:text-2xl font-black text-white">
-              {loading ? '...' : formatCurrency(data?.stats.chiffreAffaires)}
+              {loading ? '...' : money(data?.stats.chiffreAffaires)}
             </div>
             <div className="mt-1 flex items-center gap-1 text-[11px] text-emerald-400">
               <CheckCircle2 className="w-3 h-3" />
@@ -337,7 +352,7 @@ export default function DashboardPage() {
           </div>
           <div className="mt-3">
             <div className="text-xl sm:text-2xl font-black text-emerald-400">
-              {loading ? '...' : formatCurrency(data?.stats.montantEncaisse)}
+              {loading ? '...' : money(data?.stats.montantEncaisse)}
             </div>
             <div className="mt-1 text-[11px] text-slate-400">Trésorerie cash</div>
           </div>
@@ -361,7 +376,7 @@ export default function DashboardPage() {
           </div>
           <div className="mt-3">
             <div className="text-xl sm:text-2xl font-black text-rose-400">
-              {loading ? '...' : formatCurrency(data?.stats.totalDettes)}
+              {loading ? '...' : money(data?.stats.totalDettes)}
             </div>
             <Link href="/dettes" className="mt-1 inline-flex items-center gap-1 text-[11px] text-amber-400 hover:underline">
               <span>Recouvrement</span>
@@ -388,7 +403,7 @@ export default function DashboardPage() {
           </div>
           <div className="mt-3">
             <div className="text-xl sm:text-2xl font-black text-emerald-400">
-              {loading ? '...' : formatCurrency(data?.stats.montantTotalStock)}
+              {loading ? '...' : money(data?.stats.montantTotalStock)}
             </div>
             <div className="mt-1 flex items-center gap-1 text-[11px] text-slate-300">
               <Package className="w-3 h-3 text-emerald-400" />
@@ -446,7 +461,7 @@ export default function DashboardPage() {
               <div className="h-8 w-2/3 rounded bg-slate-800 animate-pulse mt-2" />
             ) : (
               <p className={`text-2xl font-black mt-2 ${(data?.benefices?.beneficeVentesNet ?? 0) >= 0 ? 'text-blue-400' : 'text-rose-400'}`}>
-                {formatCurrency(data?.benefices?.beneficeVentesNet ?? 0)}
+                {money(data?.benefices?.beneficeVentesNet ?? 0)}
               </p>
             )}
             <p className="text-[11px] text-slate-400 mt-2">
@@ -454,7 +469,7 @@ export default function DashboardPage() {
             </p>
             {!loading && (
               <p className="text-[11px] text-slate-500 mt-1">
-                Brut ventes: {formatCurrency(data?.benefices?.beneficeVentes ?? 0)} • Dépenses: {formatCurrency(data?.stats.totalDepenses ?? 0)}
+                Brut ventes: {money(data?.benefices?.beneficeVentes ?? 0)} • Dépenses: {money(data?.stats.totalDepenses ?? 0)}
               </p>
             )}
           </div>
@@ -464,14 +479,14 @@ export default function DashboardPage() {
             {loading ? (
               <div className="h-8 w-2/3 rounded bg-slate-800 animate-pulse mt-2" />
             ) : (
-              <p className="text-2xl font-black text-amber-400 mt-2">{formatCurrency(data?.benefices?.beneficeStock ?? 0)}</p>
+              <p className="text-2xl font-black text-amber-400 mt-2">{money(data?.benefices?.beneficeStock ?? 0)}</p>
             )}
             <p className="text-[11px] text-slate-400 mt-2">
               Profit potentiel si le stock actuel est vendu.
             </p>
             {!loading && (
               <p className="text-[11px] text-slate-500 mt-1">
-                Valeur stock: {formatCurrency(data?.benefices?.valeurStockVente ?? data?.stats.montantTotalStock ?? 0)} • Coût: {formatCurrency(data?.benefices?.valeurStockAchat ?? 0)}
+                Valeur stock: {money(data?.benefices?.valeurStockVente ?? data?.stats.montantTotalStock ?? 0)} • Coût: {money(data?.benefices?.valeurStockAchat ?? 0)}
               </p>
             )}
           </div>
@@ -482,7 +497,7 @@ export default function DashboardPage() {
               <div className="h-8 w-2/3 rounded bg-slate-800 animate-pulse mt-2" />
             ) : (
               <p className={`text-2xl font-black mt-2 ${(data?.benefices?.beneficeGlobal ?? 0) >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                {formatCurrency(data?.benefices?.beneficeGlobal ?? 0)}
+                {money(data?.benefices?.beneficeGlobal ?? 0)}
               </p>
             )}
             <p className="text-[11px] text-slate-400 mt-2">
@@ -515,12 +530,12 @@ export default function DashboardPage() {
             </div>
             <div className="mt-3">
               <div className="text-xl sm:text-2xl font-black text-amber-400">
-                {loading ? '...' : formatCurrency(data?.stats.totalVirements || 0)}
+                {loading ? '...' : money(data?.stats.totalVirements || 0)}
               </div>
               <div className="mt-1 text-[11px] text-slate-400">
                 {data?.stats.totalVirementsAttente && data.stats.totalVirementsAttente > 0 ? (
                   <span className="text-amber-300 font-semibold">
-                    Dont {formatCurrency(data.stats.totalVirementsAttente)} en attente
+                    Dont {money(data.stats.totalVirementsAttente)} en attente
                   </span>
                 ) : (
                   'Espèces expédiées vers la caisse Admin'
@@ -550,7 +565,7 @@ export default function DashboardPage() {
             </div>
             <div className="mt-3">
               <div className="text-xl sm:text-2xl font-black text-emerald-400">
-                {loading ? '...' : formatCurrency(data?.stats.totalVirementsRecus || 0)}
+                {loading ? '...' : money(data?.stats.totalVirementsRecus || 0)}
               </div>
               <div className="mt-1 text-[11px] text-slate-400">
                 Reçu et confirmé dans la caisse centrale Admin
@@ -579,7 +594,7 @@ export default function DashboardPage() {
             </div>
             <div className="mt-3">
               <div className="text-xl sm:text-2xl font-black text-rose-400">
-                {loading ? '...' : formatCurrency(data?.stats.totalDepenses || 0)}
+                {loading ? '...' : money(data?.stats.totalDepenses || 0)}
               </div>
               <div className="mt-1 text-[11px] text-slate-400">
                 Charges et dépenses déduites de la caisse
@@ -644,7 +659,7 @@ export default function DashboardPage() {
                         Montant Total en Stock
                       </span>
                       <span className="text-sm font-black text-emerald-400">
-                        {formatCurrency(b.montantTotalStock)}
+                        {money(b.montantTotalStock)}
                       </span>
                     </div>
                   </div>
@@ -660,24 +675,24 @@ export default function DashboardPage() {
                 <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-800 text-xs">
                   <div>
                     <span className="text-slate-400 block text-[10px]">Chiffre d&apos;Affaires</span>
-                    <span className="font-black text-white text-sm">{formatCurrency(b.chiffreAffaires)}</span>
+                    <span className="font-black text-white text-sm">{money(b.chiffreAffaires)}</span>
                   </div>
                   <div className="text-right">
                     <span className="text-slate-400 block text-[10px]">Dettes Restantes</span>
-                    <span className="font-black text-rose-400 text-sm">{formatCurrency(b.totalDettes)}</span>
+                    <span className="font-black text-rose-400 text-sm">{money(b.totalDettes)}</span>
                   </div>
                   {/* Ligne virements & encaissement */}
                   <div>
                     <span className="text-amber-400 block text-[10px]">Viré vers Admin</span>
-                    <span className="font-bold text-amber-400 text-xs">{formatCurrency(b.totalVirements || 0)}</span>
+                    <span className="font-bold text-amber-400 text-xs">{money(b.totalVirements || 0)}</span>
                   </div>
                   <div className="text-right">
                     <span className="text-emerald-400 block text-[10px]">Reçu &amp; Validé Admin</span>
-                    <span className="font-bold text-emerald-400 text-xs">{formatCurrency(b.totalVirementsRecus || 0)}</span>
+                    <span className="font-bold text-emerald-400 text-xs">{money(b.totalVirementsRecus || 0)}</span>
                   </div>
                   <div className="col-span-2 pt-1.5 flex items-center justify-between text-[11px] text-slate-400 border-t border-slate-800/60">
-                    <span className="text-rose-300">Dépenses : -{formatCurrency(b.totalDepenses || 0)}</span>
-                    <span className="text-emerald-400 font-semibold">En Caisse : {formatCurrency(b.montantEncaisse)}</span>
+                    <span className="text-rose-300">Dépenses : -{money(b.totalDepenses || 0)}</span>
+                    <span className="text-emerald-400 font-semibold">En Caisse : {money(b.montantEncaisse)}</span>
                   </div>
                 </div>
               </div>
@@ -739,7 +754,7 @@ export default function DashboardPage() {
                         )}
                         <td className="px-5 py-3.5 text-xs text-slate-400">{formatDate(v.dateVente)}</td>
                         {!isVendeur && (
-                          <td className="px-5 py-3.5 font-bold text-amber-400">{formatCurrency(v.total)}</td>
+                          <td className="px-5 py-3.5 font-bold text-amber-400">{money(v.total)}</td>
                         )}
                         <td className="px-5 py-3.5">
                           <span
@@ -828,7 +843,7 @@ export default function DashboardPage() {
                       <p className="text-[11px] text-slate-400">{c.telephone || 'Sans tél'}</p>
                     </div>
                     <div className="text-right">
-                      <p className="font-extrabold text-rose-400">{formatCurrency(c.soldeDette)}</p>
+                      <p className="font-extrabold text-rose-400">{money(c.soldeDette)}</p>
                     </div>
                   </div>
                 ))

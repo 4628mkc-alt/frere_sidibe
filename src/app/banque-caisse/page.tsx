@@ -65,6 +65,22 @@ interface DepenseRecord {
   utilisateur?: { id: number; nom: string } | null;
 }
 
+interface VenteRecord {
+  id: number;
+  reference: string;
+  dateVente: string;
+  total: number;
+  montantPaye: number;
+  montantRestant: number;
+  modePaiement: string;
+  statutPaiement: string;
+  nomClient?: string | null;
+  pointVenteId: number;
+  pointVente: { id: number; nom: string; codeBoutique: string };
+  client?: { nom?: string } | null;
+  vendeur?: { nom?: string } | null;
+}
+
 interface SyntheseBoutique {
   pointDeVente: PointDeVente;
   venduEsp: number;
@@ -86,11 +102,12 @@ interface Stats {
 }
 
 type OperationType = 'VIREMENT' | 'DEPENSE';
-type HistoryFilter = 'TOUS' | 'VIREMENT' | 'DEPENSE';
+type HistoryFilter = 'TOUS' | 'VIREMENT' | 'DEPENSE' | 'VENTE';
 
 type HistoryItem =
   | { kind: 'VIREMENT'; id: number; date: string; virement: VirementRecord }
-  | { kind: 'DEPENSE'; id: number; date: string; depense: DepenseRecord };
+  | { kind: 'DEPENSE'; id: number; date: string; depense: DepenseRecord }
+  | { kind: 'VENTE'; id: number; date: string; vente: VenteRecord };
 
 const EMPTY_STATS: Stats = {
   totalVenduEspeces: 0,
@@ -118,7 +135,7 @@ export default function BanqueCaissePage() {
 }
 
 function BanqueCaisseContent() {
-  const { user, isAdmin, activePointVenteId } = useAuth();
+  const { user, isAdmin, isVendeur, activePointVenteId } = useAuth();
   const { showSuccess, showError, showWarning } = useToast();
   const searchParams = useSearchParams();
 
@@ -127,6 +144,7 @@ function BanqueCaisseContent() {
 
   const [virements, setVirements] = useState<VirementRecord[]>([]);
   const [depenses, setDepenses] = useState<DepenseRecord[]>([]);
+  const [ventes, setVentes] = useState<VenteRecord[]>([]);
   const [pointsDeVente, setPointsDeVente] = useState<PointDeVente[]>([]);
   const [synthese, setSynthese] = useState<SyntheseBoutique[]>([]);
   const [stats, setStats] = useState<Stats>({ ...EMPTY_STATS });
@@ -165,13 +183,15 @@ function BanqueCaisseContent() {
       setLoading(true);
       const restrictedPdvId = !isAdmin && userAssignedPdvId ? userAssignedPdvId : null;
       const params = restrictedPdvId ? `?pointVenteId=${restrictedPdvId}` : '';
-      const [vRes, dRes] = await Promise.all([
+      const [vRes, dRes, sRes] = await Promise.all([
         fetch(`/api/virements${params}`),
         fetch(`/api/depenses${params}`),
+        fetch(`/api/ventes${params}`),
       ]);
-      const [vJson, dJson] = await Promise.all([
+      const [vJson, dJson, sJson] = await Promise.all([
         vRes.json().catch(() => null),
         dRes.json().catch(() => null),
+        sRes.json().catch(() => null),
       ]);
 
       if (vJson?.success) {
@@ -182,6 +202,9 @@ function BanqueCaisseContent() {
       }
       if (dJson?.success) {
         setDepenses(dJson.depenses || []);
+      }
+      if (sJson?.success) {
+        setVentes(sJson.ventes || []);
       }
     } catch (err) {
       console.error(err);
@@ -228,7 +251,7 @@ function BanqueCaisseContent() {
     const q = search.trim().toLowerCase();
     const items: HistoryItem[] = [];
 
-    if (historyFilter !== 'DEPENSE') {
+    if (historyFilter === 'TOUS' || historyFilter === 'VIREMENT') {
       for (const v of virements) {
         if (isAdmin && filterPdv && String(v.pointDeVenteId) !== filterPdv) continue;
         const matches =
@@ -243,7 +266,7 @@ function BanqueCaisseContent() {
       }
     }
 
-    if (historyFilter !== 'VIREMENT') {
+    if (historyFilter === 'TOUS' || historyFilter === 'DEPENSE') {
       for (const d of depenses) {
         if (isAdmin && filterPdv && String(d.pointDeVente.id) !== filterPdv) continue;
         const matches =
@@ -258,8 +281,25 @@ function BanqueCaisseContent() {
       }
     }
 
+    if (historyFilter === 'TOUS' || historyFilter === 'VENTE') {
+      for (const v of ventes) {
+        if (['BROUILLON', 'ANNULEE', 'SUPPRIMEE'].includes(v.statutPaiement)) continue;
+        if (isAdmin && filterPdv && String(v.pointVenteId) !== filterPdv) continue;
+        const matches =
+          !q ||
+          v.reference.toLowerCase().includes(q) ||
+          (v.nomClient || v.client?.nom || '').toLowerCase().includes(q) ||
+          (v.vendeur?.nom || '').toLowerCase().includes(q) ||
+          (v.pointVente?.nom || '').toLowerCase().includes(q) ||
+          v.modePaiement.toLowerCase().includes(q);
+        if (matches) {
+          items.push({ kind: 'VENTE', id: v.id, date: v.dateVente, vente: v });
+        }
+      }
+    }
+
     return items.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-  }, [virements, depenses, historyFilter, search, filterPdv, isAdmin]);
+  }, [virements, depenses, ventes, historyFilter, search, filterPdv, isAdmin]);
 
   const handleTypeChange = (nextType: OperationType) => {
     setOperationType(nextType);
@@ -315,20 +355,20 @@ function BanqueCaisseContent() {
         body: JSON.stringify(
           isVirement
             ? {
-                pointDeVenteId: targetPdvId,
-                utilisateurId: user.id,
-                montant: numericMontant,
-                notes: motif.trim(),
-                statut: 'VALIDEE',
-              }
+              pointDeVenteId: targetPdvId,
+              utilisateurId: user.id,
+              montant: numericMontant,
+              notes: motif.trim(),
+              statut: 'VALIDEE',
+            }
             : {
-                pointDeVenteId: targetPdvId,
-                utilisateurId: user.id,
-                categorie: 'DIVERS',
-                motif: motif.trim(),
-                montant: numericMontant,
-                modePaiement: 'ESPECES',
-              }
+              pointDeVenteId: targetPdvId,
+              utilisateurId: user.id,
+              categorie: 'DIVERS',
+              motif: motif.trim(),
+              montant: numericMontant,
+              modePaiement: 'ESPECES',
+            }
         ),
       });
       const json = await res.json().catch(() => null);
@@ -562,11 +602,10 @@ function BanqueCaisseContent() {
               <button
                 type="button"
                 onClick={() => handleTypeChange('VIREMENT')}
-                className={`min-h-[44px] px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-colors ${
-                  operationType === 'VIREMENT'
+                className={`min-h-[44px] px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-colors ${operationType === 'VIREMENT'
                     ? 'bg-amber-500/20 border-amber-400 text-amber-300 shadow-sm'
                     : 'bg-slate-950 border-slate-700 text-slate-400 hover:text-white hover:border-slate-600'
-                }`}
+                  }`}
               >
                 {/*<ArrowUpRight className="w-4 h-4" />*/}
                 <span>PDG</span>
@@ -574,11 +613,10 @@ function BanqueCaisseContent() {
               <button
                 type="button"
                 onClick={() => handleTypeChange('DEPENSE')}
-                className={`min-h-[44px] px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-colors ${
-                  operationType === 'DEPENSE'
+                className={`min-h-[44px] px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-colors ${operationType === 'DEPENSE'
                     ? 'bg-rose-500/20 border-rose-400 text-rose-300 shadow-sm'
                     : 'bg-slate-950 border-slate-700 text-slate-400 hover:text-white hover:border-slate-600'
-                }`}
+                  }`}
               >
                 {/*<TrendingDown className="w-4 h-4" />*/}
                 <span>DEPENSE</span>
@@ -662,11 +700,10 @@ function BanqueCaisseContent() {
             <button
               type="submit"
               disabled={submitting}
-              className={`px-6 py-3 rounded-2xl text-sm font-bold shadow-lg flex items-center justify-center gap-2 disabled:opacity-50 transition-all ${
-                operationType === 'VIREMENT'
+              className={`px-6 py-3 rounded-2xl text-sm font-bold shadow-lg flex items-center justify-center gap-2 disabled:opacity-50 transition-all ${operationType === 'VIREMENT'
                   ? 'btn-gold'
                   : 'bg-rose-500 hover:bg-rose-400 text-white'
-              }`}
+                }`}
             >
               {submitting ? (
                 <>
@@ -690,7 +727,10 @@ function BanqueCaisseContent() {
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+      <div className={`grid grid-cols-1 sm:grid-cols-2 gap-4 ${isVendeur ? 'lg:grid-cols-2' : 'lg:grid-cols-5'}`}>
+        {!isVendeur && (
+          <>
+            {/* KPI Cards admin */}
         <div className="glass-panel p-5 rounded-3xl border border-slate-800 relative overflow-hidden">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">
@@ -721,7 +761,7 @@ function BanqueCaisseContent() {
           <p className="text-[11px] text-emerald-300/70 mt-1">
             Reçu dans la caisse centrale Admin
           </p>
-        </div>
+        </div>  
 
         <div className="glass-panel p-5 rounded-3xl border border-slate-500/30 bg-slate-500/5 relative overflow-hidden">
           <div className="flex items-center justify-between">
@@ -739,6 +779,8 @@ function BanqueCaisseContent() {
             Virements annulés, exclus des soldes
           </p>
         </div>
+          </>
+      )}
 
         <div className="glass-panel p-5 rounded-3xl border border-rose-500/30 bg-rose-500/5 relative overflow-hidden">
           <div className="flex items-center justify-between">
@@ -756,11 +798,10 @@ function BanqueCaisseContent() {
         </div>
 
         <div
-          className={`glass-panel p-5 rounded-3xl border relative overflow-hidden ${
-            stats.differenceCaisse > 0
+          className={`glass-panel p-5 rounded-3xl border relative overflow-hidden ${stats.differenceCaisse > 0
               ? 'border-amber-500/40 bg-gradient-to-br from-amber-500/10 to-transparent'
               : 'border-slate-800'
-          }`}
+            }`}
         >
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-amber-300 uppercase tracking-wider">
@@ -779,7 +820,8 @@ function BanqueCaisseContent() {
         </div>
       </div>
 
-      {/* Rapprochement & Synthèse par Boutique */}
+      {!isVendeur && (
+      /* Rapprochement administrateur */
       <div className="space-y-3">
         <h2 className="text-lg font-bold text-white flex items-center gap-2">
           <Store className="w-5 h-5 text-amber-400" />
@@ -861,6 +903,7 @@ function BanqueCaisseContent() {
           </div>
         )}
       </div>
+      )}
 
       {/* Filtres & Recherche */}
       <div className="glass-panel p-4 rounded-2xl border border-slate-800 flex flex-col lg:flex-row lg:items-center gap-3">
@@ -868,7 +911,7 @@ function BanqueCaisseContent() {
           <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
           <input
             type="text"
-            placeholder="Rechercher par référence, boutique, motif, vendeur..."
+            placeholder="Rechercher par référence, boutique, motif, vendeur, client..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-400"
@@ -880,16 +923,16 @@ function BanqueCaisseContent() {
             { key: 'TOUS', label: 'Tous' },
             { key: 'VIREMENT', label: 'PDG' },
             { key: 'DEPENSE', label: 'DEPENSE' },
+            { key: 'VENTE', label: 'VENTE' },
           ] as const).map((tab) => (
             <button
               key={tab.key}
               type="button"
               onClick={() => setHistoryFilter(tab.key)}
-              className={`px-3 py-2 rounded-lg text-xs font-bold transition-colors ${
-                historyFilter === tab.key
+              className={`px-3 py-2 rounded-lg text-xs font-bold transition-colors ${historyFilter === tab.key
                   ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
                   : 'text-slate-400 hover:text-white border border-transparent'
-              }`}
+                }`}
             >
               {tab.label}
             </button>
@@ -920,7 +963,7 @@ function BanqueCaisseContent() {
         )}
       </div>
 
-      {/* Historique combiné Virements & Dépenses */}
+      {/* Historique combiné Virements, Dépenses & Ventes */}
       <div className="space-y-3">
         <h2 className="text-lg font-bold text-white flex items-center gap-2">
           <ArrowDownToLine className="w-5 h-5 text-emerald-400" />
@@ -954,13 +997,12 @@ function BanqueCaisseContent() {
                   >
                     <div className="flex items-start sm:items-center gap-3.5 min-w-0">
                       <div
-                        className={`p-3 rounded-xl border flex-shrink-0 ${
-                          isAnnule
+                        className={`p-3 rounded-xl border flex-shrink-0 ${isAnnule
                             ? 'bg-slate-500/15 border-slate-500/30 text-slate-300'
                             : isAttente
                               ? 'bg-amber-500/15 border-amber-500/30 text-amber-400'
                               : 'bg-emerald-500/15 border-emerald-500/30 text-emerald-400'
-                        }`}
+                          }`}
                       >
                         {isAnnule ? <Ban className="w-5 h-5" /> : isAttente ? <Clock className="w-5 h-5" /> : <CheckCircle className="w-5 h-5" />}
                       </div>
@@ -973,13 +1015,12 @@ function BanqueCaisseContent() {
                             {v.reference}
                           </span>
                           <span
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
-                              isAnnule
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${isAnnule
                                 ? 'bg-slate-500/15 text-slate-300 border-slate-500/30'
                                 : isAttente
                                   ? 'bg-amber-500/15 text-amber-400 border-amber-500/30'
                                   : 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
-                            }`}
+                              }`}
                           >
                             {isAnnule ? 'ANNULÉ' : isAttente ? 'EN ATTENTE RÉCEPTION' : 'REÇU & ENCAISSÉ ADMIN'}
                           </span>
@@ -1096,6 +1137,68 @@ function BanqueCaisseContent() {
                           <Trash2 className="w-4 h-4" />
                         </button>
                       )}
+                    </div>
+                  </motion.div>
+                );
+              }
+
+              if (item.kind === 'VENTE') {
+                const v = item.vente;
+                const estPaye = v.statutPaiement === 'PAYE' || (v.montantRestant || 0) <= 0;
+                const estPartiel = v.statutPaiement === 'PARTIEL';
+                return (
+                  <motion.div
+                    key={`vte-${v.id}`}
+                    layout
+                    className="glass-panel rounded-2xl border border-slate-800 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                  >
+                    <div className="flex items-start sm:items-center gap-3.5 min-w-0">
+                      <div className={`p-3 rounded-xl border flex-shrink-0 ${estPaye
+                          ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-400'
+                          : estPartiel
+                            ? 'bg-amber-500/15 border-amber-500/30 text-amber-400'
+                            : 'bg-rose-500/15 border-rose-500/30 text-rose-400'
+                        }`}
+                      >
+                        <Receipt className="w-5 h-5" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold border bg-blue-500/10 text-blue-300 border-blue-500/30">
+                            VENTE
+                          </span>
+                          <span className="font-mono text-xs font-bold text-amber-400">{v.reference}</span>
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${estPaye
+                              ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+                              : estPartiel
+                                ? 'bg-amber-500/15 text-amber-400 border-amber-500/30'
+                                : 'bg-rose-500/15 text-rose-400 border-rose-500/30'
+                            }`}
+                          >
+                            {estPaye ? 'PAYÉE' : estPartiel ? 'ACOMPTE' : 'IMPAYÉE'}
+                          </span>
+                        </div>
+                        <p className="text-sm text-white font-semibold mt-1">
+                          {v.nomClient || v.client?.nom || 'Client Comptant'}
+                        </p>
+                        <p className="text-xs text-slate-400 mt-0.5">
+                          {v.pointVente?.nom} {v.pointVente?.codeBoutique ? `(${v.pointVente.codeBoutique})` : ''}
+                          {v.vendeur?.nom ? ` • ${v.vendeur.nom}` : ''} • {v.modePaiement}
+                        </p>
+                        <p className="text-xs text-slate-400 mt-0.5">{formatDate(v.dateVente)}</p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between sm:justify-end gap-3 border-t sm:border-t-0 pt-3 sm:pt-0 border-slate-800">
+                      <div className="text-right">
+                        <p className="text-[11px] text-slate-400">Montant de la vente</p>
+                        <p className="text-lg font-black text-amber-400">{formatCurrency(v.total)}</p>
+                        {(v.montantRestant || 0) > 0 && (
+                          <p className="text-[11px] text-rose-400 font-semibold">
+                            Reste : {formatCurrency(v.montantRestant)}
+                          </p>
+                        )}
+                      </div>
                     </div>
                   </motion.div>
                 );
