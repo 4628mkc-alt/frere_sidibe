@@ -149,7 +149,7 @@ export default function Header() {
         />
         <div className="leading-tight">
           <p className="text-[20px] font-black text-white tracking-wide">
-            {settings.companyName || 'ETS GFC'}   -      <span className="text-[20px] text-yellow-400 truncate max-w-[160px]">
+            {settings.companyName || 'ETS GFC'}   -      <span className="text-[16px] text-yellow-400 truncate max-w-[160px]">
             {isAdmin ? 'Administration' : user?.pointVenteNom || activePointVenteNom || 'Boutique'}</span>
           </p>
         </div>
