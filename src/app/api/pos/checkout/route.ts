@@ -3,6 +3,8 @@ import prisma from '@/lib/prisma';
 import { notifyAdminLowStock } from '@/lib/sms';
 import { notifyAdminLowStockEmail } from '@/lib/email';
 import { getActorId } from '@/lib/actor';
+import { buildAutoVirement } from '@/lib/virementAuto';
+import { buildAutoDepense } from '@/lib/depenseAuto';
 
 interface CheckoutItem {
   produitId?: number;
@@ -344,7 +346,7 @@ export async function POST(request: NextRequest) {
             totalFacture: totalVente,
             sousTotal,
             remise,
-            statut: estBrouillon ? 'BROUILLON' : statutPaiement === 'PAYE' ? 'PAYEE' : 'IMPAYEE',
+            statut: estBrouillon ? 'BROUILLON' : statutPaiement === 'PAYE' ? 'COMMENCER' : 'IMPAYEE',
             lignes: {
               create: lignesVente.map((item) => ({
                 varianteId: item.varianteId,
@@ -357,7 +359,37 @@ export async function POST(request: NextRequest) {
           },
         });
 
-        return { vente, facture };
+        // Règlement par virement : l'argent est versé directement au compte PDG
+        // et apparaît dans Banque|Caisse comme un virement validé.
+        let virementAuto: { reference: string; soldeReel: number } | null = null;
+        let depenseAuto: { id: number; montant: number } | null = null;
+        if (!estBrouillon && paye > 0) {
+          if (modePaiement === 'VIREMENT') {
+            const virement = await tx.clotureCaisse.create({
+              data: buildAutoVirement({
+                pointVenteId: pvId,
+                utilisateurId: actorId || 1,
+                montant: paye,
+                referenceDoc: referenceVente,
+                motif: 'Virement client vers le compte PDG',
+              }),
+            });
+            virementAuto = { reference: virement.reference, soldeReel: virement.soldeReel };
+          } else if (modePaiement === 'DEPENSE') {
+            const depense = await tx.depense.create({
+              data: buildAutoDepense({
+                pointVenteId: pvId,
+                utilisateurId: actorId || 1,
+                montant: paye,
+                referenceDoc: referenceVente,
+                motif: 'Règlement client en caisse boutique',
+              }),
+            });
+            depenseAuto = { id: depense.id, montant: depense.montant };
+          }
+        }
+
+        return { vente, facture, virementAuto, depenseAuto };
       },
       {
         maxWait: 15000, // Attente max pool de 15 secondes
@@ -376,7 +408,15 @@ export async function POST(request: NextRequest) {
       vente: result.vente,
       facture: result.facture,
       pointDeVente: pdv,
-      message: estBrouillon ? 'Facture enregistrée en brouillon' : 'Vente validée avec succès',
+      message: estBrouillon
+        ? 'Facture enregistrée en brouillon'
+        : result.virementAuto
+          ? `Vente validée • ${Math.round(result.virementAuto.soldeReel)} GNF virés au PDG (${result.virementAuto.reference})`
+          : result.depenseAuto
+            ? `Vente validée • ${Math.round(result.depenseAuto.montant)} GNF enregistrés en dépense (caisse vendeur)`
+            : 'Vente validée avec succès',
+      virementAuto: result.virementAuto,
+      depenseAuto: result.depenseAuto,
     });
   } catch (error: unknown) {
     console.error('Erreur Checkout POS:', error);

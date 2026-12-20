@@ -231,7 +231,7 @@ export default function DashboardPage() {
             <Link href="/banque-caisse?type=VIREMENT">
               <button className="px-4 py-3 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-400 hover:bg-amber-500/20 text-sm font-bold flex items-center gap-2 transition-all">
                 <Banknote className="w-4 h-4" />
-                <span>Banque|Caisse</span>
+                <span>Banque | Caisse</span>
               </button>
             </Link>
             {!isVendeur && (
@@ -512,8 +512,9 @@ export default function DashboardPage() {
           SECTION VIREMENTS — Visible Admin ET Vendeur (vue boutique & globale)
       ========================================================================= */}
       {(data?.stats.totalVirements !== undefined || data?.stats.totalDepenses !== undefined) && (
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          {/* Montant Viré vers Admin */}
+        <div className={`grid grid-cols-1 gap-4 ${isVendeur ? '' : 'sm:grid-cols-3'}`}>
+          {/* Montant Viré vers Admin — masqué pour le vendeur */}
+          {!isVendeur && (
           <motion.div
             initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
@@ -547,8 +548,10 @@ export default function DashboardPage() {
               <ArrowUpRight className="w-3 h-3" />
             </Link>
           </motion.div>
+          )}
 
-          {/* Virement Reçu & Encaissé par l'Admin */}
+          {/* Virement Reçu & Encaissé CAISSE PDG — masqué pour le vendeur */}
+          {!isVendeur && (
           <motion.div
             initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
@@ -568,7 +571,7 @@ export default function DashboardPage() {
                 {loading ? '...' : money(data?.stats.totalVirementsRecus || 0)}
               </div>
               <div className="mt-1 text-[11px] text-slate-400">
-                Reçu et confirmé dans la caisse centrale Admin
+                Reçu dans la caisse PDG
               </div>
             </div>
             <Link href="/banque-caisse?type=VIREMENT" className="mt-2 inline-flex items-center gap-1 text-[10px] text-emerald-400 hover:underline font-semibold">
@@ -576,6 +579,7 @@ export default function DashboardPage() {
               <ArrowUpRight className="w-3 h-3" />
             </Link>
           </motion.div>
+          )}
 
           {/* Dépenses Espèces */}
           <motion.div

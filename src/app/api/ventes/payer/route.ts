@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { getActorId } from '@/lib/actor';
+import { buildAutoVirement } from '@/lib/virementAuto';
+import { buildAutoDepense } from '@/lib/depenseAuto';
 
 export async function POST(request: NextRequest) {
   try {
@@ -27,7 +29,7 @@ export async function POST(request: NextRequest) {
       });
 
       if (!vente) throw new Error('Facture introuvable');
-      if (['SUPPRIMEE', 'ANNULEE', 'BROUILLON'].includes(vente.statutPaiement)) {
+      if (['SUPPRIMEE', 'ANNULEE'].includes(vente.statutPaiement)) {
         throw new Error('Cette facture ne peut pas être payée');
       }
 
@@ -37,11 +39,14 @@ export async function POST(request: NextRequest) {
       const montantImpute = Math.min(montantPaye, restantAvant);
       const nouveauPaye = Math.round((Number(vente.montantPaye) || 0) + montantImpute);
       const nouveauRestant = Math.max(0, Math.round(Number(vente.total) || 0) - nouveauPaye);
-      const statutPaiement = nouveauRestant <= 0
-        ? 'PAYE'
-        : nouveauPaye > 0
-          ? 'PARTIEL'
-          : 'IMPAYE';
+      const estBrouillon = vente.statutPaiement === 'BROUILLON';
+      const statutPaiement = estBrouillon
+        ? 'BROUILLON'
+        : nouveauRestant <= 0
+          ? 'PAYE'
+          : nouveauPaye > 0
+            ? 'PARTIEL'
+            : 'IMPAYE';
 
       const venteMiseAJour = await tx.vente.update({
         where: { id: vente.id },
@@ -58,12 +63,14 @@ export async function POST(request: NextRequest) {
         },
       });
 
-      await tx.facture.updateMany({
-        where: { venteId: vente.id },
-        data: { statut: nouveauRestant <= 0 ? 'PAYEE' : 'IMPAYEE' },
-      });
+      if (!estBrouillon) {
+        await tx.facture.updateMany({
+          where: { venteId: vente.id },
+          data: { statut: nouveauRestant <= 0 ? 'PAYEE' : 'IMPAYEE' },
+        });
+      }
 
-      if (vente.clientId) {
+      if (vente.clientId && !estBrouillon) {
         const client = await tx.client.findUnique({ where: { id: vente.clientId } });
         if (client) {
           await tx.client.update({
@@ -85,14 +92,48 @@ export async function POST(request: NextRequest) {
         }
       }
 
-      return { vente: venteMiseAJour, montantImpute, nouveauRestant };
+      // Règlement par virement : le versement part directement sur le compte PDG
+      let virementAuto: { reference: string; soldeReel: number } | null = null;
+      let depenseAuto: { id: number; montant: number } | null = null;
+      const modeReglement = String(modePaiement).toUpperCase();
+      if (modeReglement === 'VIREMENT') {
+        const virement = await tx.clotureCaisse.create({
+          data: buildAutoVirement({
+            pointVenteId: vente.pointVenteId,
+            utilisateurId: recuParId ?? 1,
+            montant: montantImpute,
+            referenceDoc: vente.reference,
+            motif: 'Règlement facture par virement au PDG',
+          }),
+        });
+        virementAuto = { reference: virement.reference, soldeReel: virement.soldeReel };
+      } else if (modeReglement === 'DEPENSE') {
+        const depense = await tx.depense.create({
+          data: buildAutoDepense({
+            pointVenteId: vente.pointVenteId,
+            utilisateurId: recuParId ?? 1,
+            montant: montantImpute,
+            referenceDoc: vente.reference,
+            motif: 'Règlement facture en caisse boutique',
+          }),
+        });
+        depenseAuto = { id: depense.id, montant: depense.montant };
+      }
+
+      return { vente: venteMiseAJour, montantImpute, nouveauRestant, virementAuto, depenseAuto };
     });
 
     return NextResponse.json({
       success: true,
       message: result.nouveauRestant <= 0
-        ? 'Facture entièrement réglée.'
-        : 'Paiement enregistré.',
+        ? result.virementAuto
+          ? `Facture entièrement réglée • ${Math.round(result.virementAuto.soldeReel)} GNF virés au PDG`
+          : 'Facture entièrement réglée.'
+        : result.virementAuto
+          ? `Paiement enregistré • ${Math.round(result.virementAuto.soldeReel)} GNF virés au PDG`
+          : result.depenseAuto
+            ? `Paiement enregistré • ${Math.round(result.depenseAuto.montant)} GNF en dépense (caisse vendeur)`
+            : 'Paiement enregistré.',
       ...result,
     });
   } catch (error: any) {

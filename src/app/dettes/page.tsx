@@ -16,6 +16,7 @@ import {
   ChevronRight,
   Store,
   Lock,
+  X,
 } from 'lucide-react';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import AnimatedModal from '@/components/AnimatedModal';
@@ -69,6 +70,7 @@ export default function DettesPage() {
   // Settle Debt Modal
   const [selectedClient, setSelectedClient] = useState<ClientDette | null>(null);
   const [montantRemboursement, setMontantRemboursement] = useState('');
+  const [venteCibleId, setVenteCibleId] = useState<number | null>(null);
   const [modeRemboursement, setModeRemboursement] = useState('ESPECES');
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -134,6 +136,9 @@ export default function DettesPage() {
   const handleOpenPaiement = (client: ClientDette) => {
     setSelectedClient(client);
     setMontantRemboursement(String(client.soldeDette));
+    setVenteCibleId(null);
+    setModeRemboursement('ESPECES');
+    setNotes('');
   };
 
   const handleSettleDebt = async (e: React.FormEvent) => {
@@ -157,6 +162,7 @@ export default function DettesPage() {
           montant: parseFloat(montantRemboursement),
           modePaiement: modeRemboursement,
           notes,
+          venteId: venteCibleId ?? undefined,
         }),
       });
 
@@ -367,19 +373,82 @@ export default function DettesPage() {
             </div>
           </div>
 
+          {(selectedClient?.ventes || []).some((v) => v.montantRestant > 0) && (
+            <div className="p-3 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-2">
+              <div className="flex items-center justify-between">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                  Montants à rembourser
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMontantRemboursement(String(selectedClient?.soldeDette || 0));
+                    setVenteCibleId(null);
+                  }}
+                  className="text-[11px] font-bold text-amber-400 hover:text-amber-300"
+                >
+                  Tout régler
+                </button>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {selectedClient?.ventes
+                  .filter((v) => v.montantRestant > 0)
+                  .map((v) => (
+                    <button
+                      key={v.id}
+                      type="button"
+                      onClick={() => {
+                        setMontantRemboursement(String(v.montantRestant));
+                        setVenteCibleId(v.id);
+                      }}
+                      className={`px-3 py-1.5 rounded-lg border text-[11px] font-bold transition-colors ${
+                        venteCibleId === v.id
+                          ? 'bg-amber-500/20 border-amber-400 text-amber-300'
+                          : 'bg-slate-950 border-slate-700 text-slate-300 hover:border-amber-400/50'
+                      }`}
+                      title="Régler cette facture"
+                    >
+                      {v.reference} • {formatCurrency(v.montantRestant)}
+                    </button>
+                  ))}
+              </div>
+            </div>
+          )}
+
           <div>
             <label className="text-xs font-semibold text-slate-300 block mb-1">
               Montant à Encaisser (GNF) *
             </label>
-            <input
-              type="number"
-              required
-              min={1}
-              max={selectedClient?.soldeDette}
-              value={montantRemboursement}
-              onChange={(e) => setMontantRemboursement(e.target.value)}
-              className="w-full px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white font-black text-lg focus:outline-none focus:border-amber-400"
-            />
+            <div className="relative">
+              <input
+                type="number"
+                required
+                min={1}
+                max={selectedClient?.soldeDette}
+                value={montantRemboursement}
+                onChange={(e) => {
+                  setMontantRemboursement(e.target.value);
+                  setVenteCibleId(null);
+                }}
+                className="w-full pl-4 pr-12 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white font-black text-lg focus:outline-none focus:border-amber-400"
+              />
+              {montantRemboursement && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMontantRemboursement('');
+                    setVenteCibleId(null);
+                  }}
+                  title="Effacer le montant"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-white"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+            <p className="text-[11px] text-slate-500 mt-1">
+              Vous pouvez effacer le montant proposé et saisir manuellement ce que le client paie réellement.
+            </p>
           </div>
 
           <div>
@@ -395,6 +464,7 @@ export default function DettesPage() {
               <option value="ORANGE_MONEY">Orange Money</option>
               <option value="WAVE">Wave</option>
               <option value="VIREMENT">Virement / Chèque</option>
+              <option value="DEPENSE">Dépense (Caisse vendeur)</option>
             </select>
           </div>
 

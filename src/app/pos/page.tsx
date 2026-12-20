@@ -24,6 +24,7 @@ import {
   MessageCircle,
   Mail,
   Store,
+  TrendingDown,
 } from 'lucide-react';
 import { formatCurrency } from '@/lib/utils';
 import AnimatedModal from '@/components/AnimatedModal';
@@ -1197,6 +1198,8 @@ export default function PosPage() {
               {[
                 { id: 'ESPECES', label: 'Espèces', icon: Banknote },
                 { id: 'CREDIT', label: 'Impayé (Dette)', icon: Receipt },
+                { id: 'VIREMENT', label: 'Virement PDG', icon: CreditCard },
+                { id: 'DEPENSE', label: 'Dépense (Caisse)', icon: TrendingDown },
               ].map((m) => {
                 const Icon = m.icon;
                 const isSelected = modePaiement === m.id;
@@ -1219,6 +1222,14 @@ export default function PosPage() {
                 );
               })}
             </div>
+            {(modePaiement === 'VIREMENT' || modePaiement === 'DEPENSE') && (
+              <p className="mt-2 text-[11px] text-emerald-300 flex items-center gap-1.5">
+                <CreditCard className="w-3.5 h-3.5" />
+                {modePaiement === 'VIREMENT'
+                  ? 'Le montant réglé sera versé directement sur le compte du PDG et apparaîtra dans Banque|Caisse.'
+                  : 'Le montant réglé sera enregistré comme dépense dans la caisse de votre vendeur (Banque|Caisse).'}
+              </p>
+            )}
           </div>
 
           {/* Special Orange Money Banner with Merchant Code */}

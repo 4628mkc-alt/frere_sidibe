@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
+import { getActorId } from '@/lib/actor';
+import { buildAutoVirement } from '@/lib/virementAuto';
+import { buildAutoDepense } from '@/lib/depenseAuto';
 
 export async function POST(request: NextRequest) {
   try {
@@ -105,12 +108,47 @@ export async function POST(request: NextRequest) {
         },
       });
 
-      return { paiement, client, nouveauSolde };
+      let virementAuto: { reference: string; soldeReel: number } | null = null;
+      let depenseAuto: { id: number; montant: number } | null = null;
+      const modeReglement = String(modePaiement).toUpperCase();
+      if (payeMontant > 0) {
+        const venteSource = ventesImpayees.find((v) => v.id === primaryVenteId) || ventesImpayees[0];
+        const acteur = getActorId(request) || (recuParId ? parseInt(String(recuParId)) : 0) || 1;
+        if (modeReglement === 'VIREMENT') {
+          const virement = await tx.clotureCaisse.create({
+            data: buildAutoVirement({
+              pointVenteId: venteSource?.pointVenteId || 1,
+              utilisateurId: acteur,
+              montant: payeMontant,
+              referenceDoc: refRecu,
+              motif: 'Remboursement dette vers le compte PDG',
+            }),
+          });
+          virementAuto = { reference: virement.reference, soldeReel: virement.soldeReel };
+        } else if (modeReglement === 'DEPENSE') {
+          const depense = await tx.depense.create({
+            data: buildAutoDepense({
+              pointVenteId: venteSource?.pointVenteId || 1,
+              utilisateurId: acteur,
+              montant: payeMontant,
+              referenceDoc: refRecu,
+              motif: 'Remboursement dette en caisse boutique',
+            }),
+          });
+          depenseAuto = { id: depense.id, montant: depense.montant };
+        }
+      }
+
+      return { paiement, client, nouveauSolde, virementAuto, depenseAuto };
     });
 
     return NextResponse.json({
       success: true,
-      message: 'Remboursement enregistré avec succès',
+      message: result.virementAuto
+        ? `Remboursement enregistré • ${Math.round(result.virementAuto.soldeReel)} GNF virés au PDG`
+        : result.depenseAuto
+          ? `Remboursement enregistré • ${Math.round(result.depenseAuto.montant)} GNF en dépense (caisse vendeur)`
+          : 'Remboursement enregistré avec succès',
       data: result,
     });
   } catch (error) {

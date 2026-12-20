@@ -166,7 +166,7 @@ export default function VentesPage() {
     }
   };
 
-  const handlePayInvoice = async () => {
+  const handlePayInvoice = async (modeOverride?: string) => {
     if (!selectedVente) return;
     const montant = parseFloat(String(paymentAmount).replace(',', '.'));
     if (!Number.isFinite(montant) || montant <= 0) {
@@ -181,7 +181,7 @@ export default function VentesPage() {
         body: JSON.stringify({
           venteId: selectedVente.id,
           montant,
-          modePaiement: paymentMode,
+          modePaiement: modeOverride || paymentMode,
           notes: paymentNotes,
         }),
       });
@@ -191,7 +191,27 @@ export default function VentesPage() {
         return;
       }
       showSuccess(data.message || 'Paiement enregistré.', 'Facture réglée');
-      setSelectedVente(data.vente || selectedVente);
+
+      let venteFinale: Vente = data.vente || selectedVente;
+      if (selectedVente.statutPaiement === 'BROUILLON') {
+        const valRes = await fetch('/api/ventes', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: selectedVente.id, action: 'VALIDER_BROUILLON' }),
+        });
+        const valJson = await valRes.json();
+        if (valJson.success) {
+          venteFinale = {
+            ...venteFinale,
+            statutPaiement: valJson.statutPaiement || venteFinale.statutPaiement,
+          };
+          showSuccess(valJson.message || 'Facture validée.', 'Facture validée');
+        } else {
+          showError(valJson.error || 'Validation impossible après le paiement.', 'Erreur validation');
+        }
+      }
+
+      setSelectedVente(venteFinale);
       setPaymentAmount('');
       setPaymentNotes('');
       await fetchVentes();
@@ -578,7 +598,7 @@ export default function VentesPage() {
                       <button
                         type="button"
                         onClick={() => {
-                          setPaymentAmount('');
+                          setPaymentAmount(String(Math.round(v.montantRestant || 0)));
                           setPaymentNotes('');
                           setSelectedVente(v);
                         }}
@@ -844,13 +864,15 @@ export default function VentesPage() {
           </div>
 
           {selectedVente &&
-            ['IMPAYE', 'PARTIEL'].includes(selectedVente.statutPaiement) &&
+            ['IMPAYE', 'PARTIEL', 'BROUILLON'].includes(selectedVente.statutPaiement) &&
             (selectedVente.montantRestant || 0) > 0 && (
               <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-sm font-bold text-emerald-300 flex items-center gap-2">
                     <CreditCard className="w-4 h-4" />
-                    Régler cette facture
+                    {selectedVente.statutPaiement === 'BROUILLON'
+                      ? 'Commencer le règlement (puis valider)'
+                      : 'Régler cette facture'}
                   </h3>
                   <span className="text-xs text-slate-400">
                     Reste à payer :{' '}
@@ -875,9 +897,10 @@ export default function VentesPage() {
                     className="px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-emerald-400"
                   >
                     <option value="ESPECES">Espèces</option>
-                    <option value="VIREMENT">Virement</option>
+                    <option value="VIREMENT">Virement PDG</option>
                     <option value="MOBILE_MONEY">Mobile Money</option>
                     <option value="CHEQUE">Chèque</option>
+                    <option value="DEPENSE">Dépense (Caisse vendeur)</option>
                   </select>
                   <input
                     type="text"
@@ -887,15 +910,49 @@ export default function VentesPage() {
                     className="px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-emerald-400"
                   />
                 </div>
-                <button
-                  type="button"
-                  onClick={handlePayInvoice}
-                  disabled={paying}
-                  className="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white text-xs font-bold flex items-center gap-2 shadow-lg disabled:opacity-50"
-                >
-                  <CreditCard className="w-4 h-4" />
-                  {paying ? 'Paiement en cours...' : 'Enregistrer le paiement'}
-                </button>
+                {selectedVente?.statutPaiement === 'BROUILLON' && (
+                  <p className="text-[11px] text-sky-300">
+                    Facture brouillon : le montant est enregistré comme acompte (« Commencer »), puis la facture est validée automatiquement.
+                  </p>
+                )}
+                {(paymentMode === 'VIREMENT' || paymentMode === 'DEPENSE') && (
+                  <p className="text-[11px] text-emerald-300">
+                    {paymentMode === 'VIREMENT'
+                      ? 'Le montant sera versé directement sur le compte du PDG et enregistré dans Banque|Caisse.'
+                      : 'Le montant sera enregistré comme dépense dans la caisse du vendeur (Banque|Caisse).'}
+                  </p>
+                )}
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handlePayInvoice()}
+                    disabled={paying}
+                    className="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white text-xs font-bold flex items-center gap-2 shadow-lg disabled:opacity-50"
+                  >
+                    <CreditCard className="w-4 h-4" />
+                    {paying ? 'Paiement en cours...' : 'ENREGISTRER LE PAIEMENT'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handlePayInvoice('VIREMENT')}
+                    disabled={paying}
+                    className="px-4 py-2.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-300 hover:bg-amber-500/25 text-xs font-bold flex items-center gap-2 disabled:opacity-50"
+                    title="Le montant part sur le compte du PDG"
+                  >
+                    <CreditCard className="w-4 h-4" />
+                    CAISSE PDG
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handlePayInvoice('DEPENSE')}
+                    disabled={paying}
+                    className="px-4 py-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 hover:bg-rose-500/20 text-xs font-bold flex items-center gap-2 disabled:opacity-50"
+                    title="Le montant est enregistré dans la caisse du vendeur"
+                  >
+                    <Receipt className="w-4 h-4" />
+                    DEPENSE
+                  </button>
+                </div>
               </div>
             )}
 

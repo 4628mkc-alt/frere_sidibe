@@ -125,7 +125,7 @@ export default function BanqueCaissePage() {
     <Suspense
       fallback={
         <div className="glass-panel rounded-3xl p-12 text-center text-slate-500 border border-slate-800">
-          Chargement de Banque|Caisse...
+          Chargement de Banque | Caisse...
         </div>
       }
     >
@@ -530,7 +530,7 @@ function BanqueCaisseContent() {
             <span className="p-2 rounded-2xl bg-amber-500/20 text-amber-400 border border-amber-500/30">
               <Banknote className="w-6 h-6" />
             </span>
-            Banque|Caisse
+            Banque | Caisse
           </h1>
           <p className="text-slate-400 text-sm mt-1">
             Effectuez les virements et les dépenses par boutique, suivez la caisse et rapprochez les espèces.
@@ -1022,7 +1022,7 @@ function BanqueCaisseContent() {
                                   : 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
                               }`}
                           >
-                            {isAnnule ? 'ANNULÉ' : isAttente ? 'EN ATTENTE RÉCEPTION' : 'REÇU & ENCAISSÉ ADMIN'}
+                            {isAnnule ? 'ANNULÉ' : isAttente ? 'EN ATTENTE RÉCEPTION' : 'CAISSE PDG'}
                           </span>
                         </div>
                         <p className="text-xs text-white font-semibold mt-1">
@@ -1185,16 +1185,16 @@ function BanqueCaisseContent() {
                           {v.pointVente?.nom} {v.pointVente?.codeBoutique ? `(${v.pointVente.codeBoutique})` : ''}
                           {v.vendeur?.nom ? ` • ${v.vendeur.nom}` : ''} • {v.modePaiement}
                         </p>
-                        <p className="text-xs text-slate-400 mt-0.5">{formatDate(v.dateVente)}</p>
+                        <p className="text-xls text-slate-400 mt-0.5">{formatDate(v.dateVente)}</p>
                       </div>
                     </div>
 
                     <div className="flex items-center justify-between sm:justify-end gap-3 border-t sm:border-t-0 pt-3 sm:pt-0 border-slate-800">
                       <div className="text-right">
-                        <p className="text-[11px] text-slate-400">Montant de la vente</p>
+                        <p className="text-[20px] text-slate-400">Montant de la vente</p>
                         <p className="text-lg font-black text-amber-400">{formatCurrency(v.total)}</p>
                         {(v.montantRestant || 0) > 0 && (
-                          <p className="text-[11px] text-rose-400 font-semibold">
+                          <p className="text-[20px] text-rose-400 font-semibold">
                             Reste : {formatCurrency(v.montantRestant)}
                           </p>
                         )}
