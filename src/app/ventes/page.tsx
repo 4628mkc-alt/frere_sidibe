@@ -473,13 +473,13 @@ export default function VentesPage() {
             <Plus className="w-4 h-4" />
             Nouvelle Facture
           </Link>
-          <Link
+          {/* <Link
             href="/dettes"
             className="px-5 py-3 rounded-2xl flex items-center gap-2 text-sm font-bold bg-rose-500/10 border border-rose-500/30 text-rose-400 hover:bg-rose-500/20 transition-colors"
           >
             <CreditCard className="w-4 h-4" />
             Impayé
-          </Link>
+          </Link>*/} 
           <button
             onClick={fetchVentes}
             className="p-3 rounded-2xl bg-slate-900 border border-slate-700 text-slate-300 hover:text-white transition-colors"
@@ -508,7 +508,7 @@ export default function VentesPage() {
                 onChange={(e) => setSelectedBoutiqueId(e.target.value)}
                 className="px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:outline-none focus:border-amber-400 font-medium"
               >
-                <option value="">🌟 Toutes les Boutiques (Global)</option>
+                <option value="">Toutes les Boutiques</option>
                 {boutiquesList.map((b) => (
                   <option key={b.id} value={b.id}>
                     🏬 {b.nom} ({b.ville})
@@ -540,13 +540,13 @@ export default function VentesPage() {
         {/* Status filters */}
         <div className="flex items-center gap-2 overflow-x-auto pb-1">
           {[
-            { id: '', label: 'Liste' },
-            { id: 'PAYE', label: 'Payées' },
-            { id: 'PARTIEL', label: 'Commencer' },
-            { id: 'IMPAYE', label: 'Impayé' },
-            { id: 'BROUILLON', label: 'Brouillon' },
-            { id: 'ANNULEE', label: 'Annulées' },
-            { id: 'SUPPRIMEE', label: 'Supprimées' },
+            { id: '', label: 'LISTE' },
+            { id: 'PAYE', label: 'PAYEE' },
+            { id: 'PARTIEL', label: 'COMMENCER' },
+            { id: 'IMPAYE', label: 'IMPAYEE' },
+            { id: 'BROUILLON', label: 'BR0UILLON' },
+            { id: 'ANNULEE', label: 'ANNULEE' },
+            { id: 'SUPPRIMEE', label: 'SUPPRIMEE' },
           ].map((s) => (
             <button
               key={s.id}

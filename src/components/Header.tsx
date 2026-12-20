@@ -4,14 +4,11 @@ import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  Menu,
   ShoppingCart,
   Bell,
   Search,
   Store,
   LogOut,
-  ChevronDown,
-  Clock,
   AlertTriangle,
   ArrowLeft,
   ArrowLeftRight,
@@ -23,14 +20,12 @@ import {
   Moon,
   Settings,
 } from 'lucide-react';
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation';
+import { navItems, countForHref, type AlertCounts } from '@/components/Sidebar';
 import { useAuth } from '@/contexts/AuthContext';
+import { useSettings } from '@/contexts/SettingsContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import { InstallAppButton } from '@/components/PWAInstallPrompt';
-
-interface HeaderProps {
-  onMenuClick: () => void;
-}
 
 interface NotificationItem {
   id: string;
@@ -44,11 +39,20 @@ interface NotificationItem {
   reference?: string;
 }
 
-export default function Header({ onMenuClick }: HeaderProps) {
+export default function Header() {
   const router = useRouter();
-  const { user, activePointVenteNom, logout, isAdmin } = useAuth();
+  const pathname = usePathname();
+  const { user, activePointVenteId, activePointVenteNom, logout, isAdmin } = useAuth();
   const { theme, toggleTheme } = useTheme();
+  const { settings } = useSettings();
   const [notifOpen, setNotifOpen] = useState(false);
+  const [alertCounts, setAlertCounts] = useState<AlertCounts>({
+    commandes: 0,
+    virements: 0,
+    transferts: 0,
+    produits: 0,
+    dettes: 0,
+  });
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
@@ -69,6 +73,30 @@ export default function Header({ onMenuClick }: HeaderProps) {
     const interval = setInterval(fetchNotifs, 15000);
     return () => clearInterval(interval);
   }, []);
+
+  useEffect(() => {
+    const fetchAlerts = async () => {
+      try {
+        const qs = activePointVenteId ? `?pointVenteId=${activePointVenteId}` : '';
+        const res = await fetch(`/api/menu-alerts${qs}`);
+        const data = await res.json();
+        if (data.success && data.counts) {
+          setAlertCounts({
+            commandes: Number(data.counts.commandes) || 0,
+            virements: Number(data.counts.virements) || 0,
+            transferts: Number(data.counts.transferts) || 0,
+            produits: Number(data.counts.produits) || 0,
+            dettes: Number(data.counts.dettes) || 0,
+          });
+        }
+      } catch {
+        // ignore
+      }
+    };
+    fetchAlerts();
+    const interval = setInterval(fetchAlerts, 15000);
+    return () => clearInterval(interval);
+  }, [activePointVenteId]);
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -97,18 +125,37 @@ export default function Header({ onMenuClick }: HeaderProps) {
     }
   };
 
+  const menuLinks = navItems.filter((item) =>
+    [
+      '/',
+      '/ventes',
+      '/produits',
+      '/clients',
+      '/banque-caisse',
+      '/boutique',
+      '/commandes',
+      '/parametres',
+    ].includes(item.href)
+  );
+
   return (
     <header className="sticky top-0 z-30 h-16 border-b border-slate-800/80 bg-slate-950/80 backdrop-blur-xl px-4 sm:px-8 flex items-center justify-between">
-      {/* Left section: Toggle + Search */}
-      <div className="flex items-center gap-4 flex-1 max-w-xl">
-        <button
-          onClick={onMenuClick}
-          className="p-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-400 hover:text-white lg:hidden"
-          title="Ouvrir le menu"
-        >
-          <Menu className="w-5 h-5" />
-        </button>
+      {/* Logo + nom de l'entreprise */}
+      <div className="flex items-center gap-3 flex-shrink-0">
+        <img
+          src={settings.logoUrl || '/img/logo.jpg'}
+          alt={settings.companyName || 'Logo ETS GFC'}
+          className="w-9 h-9 rounded-xl object-cover border border-amber-500/30"
+        />
+        <div className="leading-tight">
+          <p className="text-[20px] font-black text-white tracking-wide">
+            {settings.companyName || 'ETS GFC'}   -      <span className="text-[20px] text-yellow-400 truncate max-w-[160px]">
+            {isAdmin ? 'Administration' : user?.pointVenteNom || activePointVenteNom || 'Boutique'}</span>
+          </p>
+        </div>
+      </div>
 
+      <div className="flex items-center gap-4 flex-1 max-w-xl">
         {/* Retour à la page précédente dans l'application */}
         <button
           onClick={() => {
@@ -217,7 +264,7 @@ export default function Header({ onMenuClick }: HeaderProps) {
                             </p>
                             {n.boutiqueNom && (
                               <p className="text-[10px] text-amber-400/90 font-medium mt-1">
-                                🏬 {n.boutiqueNom}
+                                {n.boutiqueNom}
                               </p>
                             )}
                           </div>
@@ -259,6 +306,39 @@ export default function Header({ onMenuClick }: HeaderProps) {
         >
           <Settings className="w-4 h-4" />
         </Link> */}
+
+        {/* Onglets de navigation visibles sur la ligne du bouton déconnexion */}
+        <nav className="flex items-center gap-1 max-w-[70vw] overflow-x-auto scrollbar-hide">
+          {menuLinks.map((item) => {
+            const active =
+              pathname === item.href ||
+              (item.href !== '/' && !!pathname?.startsWith(item.href));
+            const count = countForHref(item.href, alertCounts);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                title={item.label}
+                className={`shrink-0 px-2.5 py-1.5 rounded-lg text-[15px] font-semibold whitespace-nowrap transition-colors ${
+                  active
+                    ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
+                    : 'text-white hover:text-white hover:bg-slate-800 border border-transparent'
+                }`}
+              >
+                {item.label}
+                {count > 0 ? (
+                  <span className="ml-1.5 px-1.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[9px] font-black">
+                    {count}
+                  </span>
+                ) : item.badge ? (
+                  <span className="ml-1.5 text-[9px] text-amber-300/80 font-semibold">
+                    {item.badge}
+                  </span>
+                ) : null}
+              </Link>
+            );
+          })}
+        </nav>
 
         {/* User menu / logout */}
         <button

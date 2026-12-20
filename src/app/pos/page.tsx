@@ -863,7 +863,7 @@ export default function PosPage() {
             {cart.length > 0 && (
               <button
                 onClick={clearCart}
-                className="text-xs text-slate-400 hover:text-rose-400 transition-colors flex items-center gap-1"
+                className="text-[20px] text-slate-400 hover:text-rose-400 transition-colors flex items-center gap-1"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 Vider
@@ -1196,10 +1196,10 @@ export default function PosPage() {
             </label>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
               {[
-                { id: 'ESPECES', label: 'Espèces', icon: Banknote },
-                { id: 'CREDIT', label: 'Impayé (Dette)', icon: Receipt },
-                { id: 'VIREMENT', label: 'Virement PDG', icon: CreditCard },
-                { id: 'DEPENSE', label: 'Dépense (Caisse)', icon: TrendingDown },
+                { id: 'ESPECES', label: 'ESPECE', icon: Banknote },
+                { id: 'CREDIT', label: 'IMPAYE (Dette)', icon: Receipt },
+                { id: 'VIREMENT', label: 'CAISSE PDG', icon: CreditCard },
+                { id: 'DEPENSE', label: 'DEPENSE (- Caisse)', icon: TrendingDown },
               ].map((m) => {
                 const Icon = m.icon;
                 const isSelected = modePaiement === m.id;
@@ -1230,6 +1230,26 @@ export default function PosPage() {
                   : 'Le montant réglé sera enregistré comme dépense dans la caisse de votre vendeur (Banque|Caisse).'}
               </p>
             )}
+
+            {/* Option facture en brouillon */}
+            <label className="mt-4 flex items-start gap-3 p-3.5 rounded-2xl bg-sky-500/10 border border-sky-500/30 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={venteBrouillon}
+                onChange={(e) => {
+                  setVenteBrouillon(e.target.checked);
+                  if (e.target.checked) setMontantRecu('0');
+                  else setMontantRecu(String(totalNet));
+                }}
+                className="mt-0.5 w-4 h-4 accent-sky-400"
+              />
+              <span className="text-xs text-sky-100">
+                <span className="block font-bold text-sky-300">Mettre la facture en brouillon</span>
+                <span className="block text-slate-400 mt-0.5">
+                  Le stock n'est pas décrémenté. La vente sera finalisée depuis le dash admin.
+                </span>
+              </span>
+            </label>
           </div>
 
           {/* Special Orange Money Banner with Merchant Code */}
@@ -1268,7 +1288,7 @@ export default function PosPage() {
           {modePaiement !== 'CREDIT' && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="text-xs font-semibold text-slate-300 block mb-1">
+                <label className="text-xls font-semibold text-slate-300 block mb-1">
                   Montant Reçu :
                 </label>
                 <div className="relative">
@@ -1285,7 +1305,7 @@ export default function PosPage() {
               </div>
 
               <div>
-                <label className="text-xs font-semibold text-slate-300 block mb-1">
+                <label className="text-xls font-semibold text-slate-300 block mb-1">
                   Monnaie à rendre :
                 </label>
                 <div className="py-2.5 px-4 rounded-xl bg-slate-900/80 border border-slate-800 text-base font-black text-emerald-400">
@@ -1305,26 +1325,6 @@ export default function PosPage() {
               </p>
             </div>
           )}
-
-          {/* Option facture en brouillon */}
-          <label className="mt-4 flex items-start gap-3 p-3.5 rounded-2xl bg-sky-500/10 border border-sky-500/30 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={venteBrouillon}
-              onChange={(e) => {
-                setVenteBrouillon(e.target.checked);
-                if (e.target.checked) setMontantRecu('0');
-                else setMontantRecu(String(totalNet));
-              }}
-              className="mt-0.5 w-4 h-4 accent-sky-400"
-            />
-            <span className="text-xs text-sky-100">
-              <span className="block font-bold text-sky-300">Mettre la facture en brouillon</span>
-              <span className="block text-slate-400 mt-0.5">
-                Le stock n'est pas décrémenté. La vente sera finalisée depuis le dash admin.
-              </span>
-            </span>
-          </label>
 
           {/* Modal Action Buttons */}
           <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-800">
@@ -1346,7 +1346,7 @@ export default function PosPage() {
               ) : (
                 <>
                   <CheckCircle className="w-4 h-4" />
-                  <span>{venteBrouillon ? 'Enregistrer le brouillon' : 'Encaisser & Facturer'}</span>
+                  <span>{venteBrouillon ? 'Enregistrer le brouillon' : 'VALIDER LA FACTURE'}</span>
                 </>
               )}
             </motion.button>

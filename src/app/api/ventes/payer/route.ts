@@ -40,6 +40,7 @@ export async function POST(request: NextRequest) {
       const nouveauPaye = Math.round((Number(vente.montantPaye) || 0) + montantImpute);
       const nouveauRestant = Math.max(0, Math.round(Number(vente.total) || 0) - nouveauPaye);
       const estBrouillon = vente.statutPaiement === 'BROUILLON';
+      const modeReglement = String(modePaiement).toUpperCase();
       const statutPaiement = estBrouillon
         ? 'BROUILLON'
         : nouveauRestant <= 0
@@ -54,6 +55,7 @@ export async function POST(request: NextRequest) {
           montantPaye: nouveauPaye,
           montantRestant: nouveauRestant,
           statutPaiement,
+          modePaiement: modeReglement,
         },
         include: {
           pointVente: { select: { id: true, nom: true } },
@@ -95,7 +97,6 @@ export async function POST(request: NextRequest) {
       // Règlement par virement : le versement part directement sur le compte PDG
       let virementAuto: { reference: string; soldeReel: number } | null = null;
       let depenseAuto: { id: number; montant: number } | null = null;
-      const modeReglement = String(modePaiement).toUpperCase();
       if (modeReglement === 'VIREMENT') {
         const virement = await tx.clotureCaisse.create({
           data: buildAutoVirement({
@@ -128,7 +129,9 @@ export async function POST(request: NextRequest) {
       message: result.nouveauRestant <= 0
         ? result.virementAuto
           ? `Facture entièrement réglée • ${Math.round(result.virementAuto.soldeReel)} GNF virés au PDG`
-          : 'Facture entièrement réglée.'
+          : result.depenseAuto
+            ? `Facture entièrement réglée • ${Math.round(result.depenseAuto.montant)} GNF en dépense (caisse vendeur)`
+            : 'Facture entièrement réglée.'
         : result.virementAuto
           ? `Paiement enregistré • ${Math.round(result.virementAuto.soldeReel)} GNF virés au PDG`
           : result.depenseAuto

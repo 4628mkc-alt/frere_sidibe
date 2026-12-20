@@ -35,29 +35,29 @@ interface SidebarProps {
   onHide?: () => void;
 }
 
-const navItems = [
-  { href: '/', label: 'Tableau de Bord', icon: LayoutDashboard, badge: null, section: 'main' },
+export const navItems = [
+  { href: '/', label: 'TABLEAU DE BORD', icon: LayoutDashboard, badge: null, section: 'main' },
  //{ href: '/pos', label: 'Nouvelle Facture', icon: ShoppingCart, badge: 'Direct', section: 'main' },
-  { href: '/ventes', label: 'Factures Client', icon: Receipt, badge: null, section: 'main' },
-  { href: '/produits', label: 'Produits & Stocks', icon: Package, badge: null, section: 'main' },
+  { href: '/ventes', label: 'FACTURE CLIENT', icon: Receipt, badge: null, section: 'main' },
+  { href: '/produits', label: 'PRODUITS & STOCKS', icon: Package, badge: null, section: 'main' },
   //{ href: '/transferts', label: 'Transferts Stock', icon: ArrowLeftRight, badge: 'Inter-mag', section: 'main' },
   //{ href: '/mouvements-stock', label: 'Mouvements Stocks, icon: History, badge: null, section: 'main' },
   //{ href: '/dettes', label: 'Impayé', icon: CreditCard, badge: 'Suivi', section: 'main' },
-  { href: '/clients', label: 'Tiers', icon: Users, badge: null, section: 'main' },
-  { href: '/banque-caisse', label: 'Banque | Caisse', icon: Banknote, badge: null, section: 'main' },
-  { href: '/rapports', label: 'Rapports & Finances', icon: BarChart3, badge: null, section: 'main' },
-  { href: '/achats', label: 'Achats Fournisseurs', icon: Truck, badge: null, section: 'main' },
-  { href: '/boutique', label: 'Boutique', icon: Store, badge: 'En ligne', section: 'main' },
-  { href: '/commandes', label: 'Commandes', icon: ShoppingBag, badge: 'À valider', section: 'main' },
-  { href: '/parametres', label: 'Paramètres', icon: Settings, badge: null, section: 'main' },
+  { href: '/clients', label: 'TIERS', icon: Users, badge: null, section: 'main' },
+  { href: '/banque-caisse', label: 'BANQUE | CAISSE', icon: Banknote, badge: null, section: 'main' },
+  { href: '/rapports', label: 'RAPPORTS & FINANCES', icon: BarChart3, badge: null, section: 'main' },
+  { href: '/achats', label: 'ACHAT FOURNISSEURS', icon: Truck, badge: null, section: 'main' },
+  { href: '/boutique', label: 'BOUTIQUE', icon: Store, badge: '', section: 'main' },
+  { href: '/commandes', label: 'COMMANDES', icon: ShoppingBag, badge: '', section: 'main' },
+  { href: '/parametres', label: 'PARMETRE', icon: Settings, badge: null, section: 'main' },
 ];
 
 // Boutiques & Dépôts et Utilisateurs & Rôles sont désormais accessibles depuis /parametres
-const adminNavItems = [
+export const adminNavItems = [
   { href: '/salaires', label: 'Salaires Vendeurs', icon: Wallet, badge: 'RH', section: 'admin' },
 ];
 
-type AlertCounts = {
+export type AlertCounts = {
   commandes: number;
   virements: number;
   transferts: number;
@@ -73,7 +73,7 @@ const emptyAlertCounts: AlertCounts = {
   dettes: 0,
 };
 
-function countForHref(href: string, counts: AlertCounts): number {
+export function countForHref(href: string, counts: AlertCounts): number {
   switch (href) {
     case '/':
       return counts.commandes + counts.virements + counts.transferts + counts.produits + counts.dettes;
