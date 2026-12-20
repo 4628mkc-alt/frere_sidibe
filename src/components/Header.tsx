@@ -121,7 +121,7 @@ export default function Header({ onMenuClick }: HeaderProps) {
         >
           <ArrowLeft className="w-5 h-5" />
         </button>
-
+        {/* MASQUER LA BARRE DE RECHERCHE 
         <div className="relative w-full max-w-md hidden sm:block">
           <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
           <input
@@ -129,18 +129,18 @@ export default function Header({ onMenuClick }: HeaderProps) {
             placeholder="Rechercher un produit, client ou facture..."
             className="w-full pl-10 pr-4 py-2 rounded-xl bg-slate-900/90 border border-slate-800 text-sm text-slate-200 placeholder-slate-500 focus:outline-none focus:border-amber-500/50 focus:ring-1 focus:ring-amber-500/30 transition-all"
           />
-        </div>
+        </div>*/}
       </div>
 
       {/* Right section */}
       <div className="flex items-center gap-3">
-        {/* Active Point de Vente */}
+        {/* Active Point de Vente 
         <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-xs text-slate-300">
           <Store className="w-3.5 h-3.5 text-amber-400" />
           <span className="max-w-[180px] truncate">
             {isAdmin ? (activePointVenteNom || 'Vue Globale') : (user?.pointVenteNom || 'Boutique')}
           </span>
-        </div>
+        </div>*/}
 
         {/* Quick New Sale */}
         {/*<Link href="/pos">
@@ -158,7 +158,7 @@ export default function Header({ onMenuClick }: HeaderProps) {
         {/* PWA Install Button 
         <InstallAppButton variant="header" />*/}
 
-        {/* Notification Bell with Dropdown */}
+        {/* Notification Bell with Dropdown 
         <div className="relative" ref={dropdownRef}>
           <button
             onClick={() => setNotifOpen(!notifOpen)}
@@ -240,25 +240,25 @@ export default function Header({ onMenuClick }: HeaderProps) {
               </motion.div>
             )}
           </AnimatePresence>
-        </div>
+        </div>*/}
 
-        {/* Theme Toggle (Dark / Light) */}
+        {/* Theme Toggle (Dark / Light) 
         <button
           onClick={toggleTheme}
           title={theme === 'dark' ? 'Passer en Mode Clair' : 'Passer en Mode Sombre'}
           className="p-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-400 hover:text-amber-400 hover:bg-slate-800 transition-colors"
         >
           {theme === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-indigo-400" />}
-        </button>
+        </button>*/}
 
-        {/* Paramètres Link */}
+        {/* Paramètres Link
         <Link
           href="/parametres"
           title="Paramètres de l'application"
           className="p-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
         >
           <Settings className="w-4 h-4" />
-        </Link>
+        </Link> */}
 
         {/* User menu / logout */}
         <button

@@ -785,7 +785,7 @@ function BanqueCaisseContent() {
         <div className="glass-panel p-5 rounded-3xl border border-rose-500/30 bg-rose-500/5 relative overflow-hidden">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-rose-400 uppercase tracking-wider">
-              Dépenses Espèces
+              Total Dépenses
             </span>
             <div className="p-2 rounded-xl bg-rose-500/20 text-rose-400 border border-rose-500/30">
               <TrendingDown className="w-4 h-4" />
@@ -794,7 +794,7 @@ function BanqueCaisseContent() {
           <p className="text-xl font-black text-rose-400 mt-2">
             {formatCurrency(stats.totalDepensesEspeces)}
           </p>
-          <p className="text-[11px] text-rose-300/70 mt-1">Charges payées en liquide</p>
+          <p className="text-[11px] text-rose-300/70 mt-1">Charges payées</p>
         </div>
 
         <div
@@ -805,7 +805,7 @@ function BanqueCaisseContent() {
         >
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-amber-300 uppercase tracking-wider">
-              Différence / Reste Boutique
+              Caisse 
             </span>
             <div className="p-2 rounded-xl bg-amber-500/20 text-amber-400 border border-amber-500/30">
               <AlertTriangle className="w-4 h-4" />
@@ -815,7 +815,7 @@ function BanqueCaisseContent() {
             {formatCurrency(stats.differenceCaisse)}
           </p>
           <p className="text-[11px] text-slate-400 mt-1">
-            Espèces en tiroir non encore virées
+            Espèces dans la caisse
           </p>
         </div>
       </div>
@@ -1036,7 +1036,7 @@ function BanqueCaisseContent() {
 
                     <div className="flex items-center justify-between sm:justify-end gap-3 border-t sm:border-t-0 pt-3 sm:pt-0 border-slate-800">
                       <div className="text-right">
-                        <p className="text-[11px] text-slate-400">Montant Espèces Viré</p>
+                        <p className="text-[20px] text-slate-400">Virement PDG </p>
                         <p className="text-lg font-black text-amber-400">
                           {formatCurrency(v.soldeReel)}
                         </p>
@@ -1236,7 +1236,7 @@ function BanqueCaisseContent() {
 
                   <div className="flex items-center justify-between sm:justify-end gap-3 border-t sm:border-t-0 pt-3 sm:pt-0 border-slate-800">
                     <div className="text-right">
-                      <p className="text-[11px] text-slate-400">Montant de la dépense</p>
+                      <p className="text-[20px] text-slate-400">Montant de la dépense</p>
                       <p className="text-lg font-black text-rose-400">
                         -{formatCurrency(d.montant)}
                       </p>
