@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { motion } from 'framer-motion';
 import {
   TrendingUp,
+  BarChart3,
   Package,
   Users,
   CreditCard,
@@ -438,6 +439,35 @@ export default function DashboardPage() {
           </div>
         </motion.div>
       </div>
+
+      {/* Graphique des ventes par boutique — réservé à l'admin/gérant */}
+      {!isVendeur && (data?.boutiquesBreakdown || []).length > 0 && (
+        <div className="glass-card p-5 rounded-2xl border border-slate-800">
+          <h2 className="text-sm font-bold text-white flex items-center gap-2 mb-4">
+            <BarChart3 className="w-4 h-4 text-amber-400" />
+            Chiffre d&apos;affaires par boutique
+          </h2>
+          <div className="space-y-3">
+            {(() => {
+              const max = Math.max(...(data?.boutiquesBreakdown || []).map((b) => b.chiffreAffaires), 1);
+              return (data?.boutiquesBreakdown || []).map((b) => (
+                <div key={b.pointVenteId} className="space-y-1">
+                  <div className="flex items-center justify-between gap-3 text-xs">
+                    <span className="text-slate-300 truncate">{b.nom}</span>
+                    <span className="font-bold text-amber-400 shrink-0">{money(b.chiffreAffaires)}</span>
+                  </div>
+                  <div className="h-2 rounded-full bg-slate-800 overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-amber-600 to-amber-400"
+                      style={{ width: `${Math.round((b.chiffreAffaires / max) * 100)}%` }}
+                    />
+                  </div>
+                </div>
+              ));
+            })()}
+          </div>
+        </div>
+      )}
 
       {/* Bénéfices — réservés à l'admin/gérant, jamais visibles par un vendeur */}
       {!isVendeur && (

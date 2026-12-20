@@ -42,7 +42,7 @@ interface NotificationItem {
 export default function Header() {
   const router = useRouter();
   const pathname = usePathname();
-  const { user, activePointVenteId, activePointVenteNom, logout, isAdmin } = useAuth();
+  const { user, activePointVenteId, activePointVenteNom, logout, isAdmin, isGerant, isMagasinier } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const { settings } = useSettings();
   const [notifOpen, setNotifOpen] = useState(false);
@@ -125,18 +125,34 @@ export default function Header() {
     }
   };
 
-  const menuLinks = navItems.filter((item) =>
-    [
-      '/',
-      '/ventes',
-      '/produits',
-      '/clients',
-      '/banque-caisse',
-      '/boutique',
-      '/commandes',
-      '/parametres',
-    ].includes(item.href)
-  );
+  const menuLinks = isMagasinier
+    ? navItems.filter((item) => item.href === '/produits')
+    : navItems.filter((item) =>
+        [
+          '/',
+          '/ventes',
+          '/produits',
+          '/clients',
+          '/banque-caisse',
+          '/boutique',
+          '/commandes',
+          '/parametres',
+          ...(isAdmin || isGerant ? ['/rapports', '/achats'] : []),
+        ].includes(item.href)
+      );
+
+  // Les sous-pages restent rattachées à leur menu parent dans la barre du haut.
+  const sousMenus: Record<string, string[]> = {
+    '/produits': ['/mouvements-stock', '/transferts'],
+  };
+  const isOngletActif = (href: string) => {
+    if (href === '/') return pathname === '/';
+    return (
+      pathname === href ||
+      !!pathname?.startsWith(href) ||
+      (sousMenus[href] || []).some((chemin) => pathname?.startsWith(chemin))
+    );
+  };
 
   return (
     <header className="sticky top-0 z-30 h-16 border-b border-slate-800/80 bg-slate-950/80 backdrop-blur-xl px-4 sm:px-8 flex items-center justify-between">
@@ -149,7 +165,7 @@ export default function Header() {
         />
         <div className="leading-tight">
           <p className="text-[20px] font-black text-white tracking-wide">
-            {settings.companyName || 'ETS GFC'}   -      <span className="text-[16px] text-yellow-400 truncate max-w-[160px]">
+            {settings.companyName || 'ETS GFC'}   -      <span className="text-[15px] text-yellow-400 truncate max-w-[160px]">
             {isAdmin ? 'Administration' : user?.pointVenteNom || activePointVenteNom || 'Boutique'}</span>
           </p>
         </div>
@@ -310,16 +326,14 @@ export default function Header() {
         {/* Onglets de navigation visibles sur la ligne du bouton déconnexion */}
         <nav className="flex items-center gap-1 max-w-[70vw] overflow-x-auto scrollbar-hide">
           {menuLinks.map((item) => {
-            const active =
-              pathname === item.href ||
-              (item.href !== '/' && !!pathname?.startsWith(item.href));
+            const active = isOngletActif(item.href);
             const count = countForHref(item.href, alertCounts);
             return (
               <Link
                 key={item.href}
                 href={item.href}
                 title={item.label}
-                className={`shrink-0 px-2.5 py-1.5 rounded-lg text-[15px] font-semibold whitespace-nowrap transition-colors ${
+                className={`shrink-0 px-2.5 py-1.5 rounded-lg text-[13px] font-semibold whitespace-nowrap transition-colors ${
                   active
                     ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
                     : 'text-white hover:text-white hover:bg-slate-800 border border-transparent'

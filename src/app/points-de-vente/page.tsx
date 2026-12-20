@@ -58,6 +58,7 @@ interface PointDeVente {
   telephone?: string;
   email?: string;
   active: boolean;
+  isMagasin?: boolean;
   gerant?: { id: number; nom: string; login: string } | null;
   vendeurs: Vendeur[];
   _count: { ventes: number; stocks: number; vendeurs: number };
@@ -412,17 +413,19 @@ function EquipeBoutique({ pointVenteId, onChange }: { pointVenteId: number; onCh
 
 function PDVFormModal({
   pdv,
+  estDepot = false,
   onClose,
   onSuccess,
 }: {
   pdv?: PointDeVente | null;
+  estDepot?: boolean;
   onClose: () => void;
   onSuccess: () => void;
 }) {
   const isEdit = !!pdv;
   const [form, setForm] = useState({
     nom: pdv?.nom || '',
-    codeBoutique: pdv?.codeBoutique || '',
+    codeBoutique: pdv?.codeBoutique || (estDepot ? 'MAG-' : ''),
     ville: pdv?.ville || 'Conakry',
     adresse: pdv?.adresse || '',
     telephone: pdv?.telephone || '',
@@ -430,14 +433,20 @@ function PDVFormModal({
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [depotUser, setDepotUser] = useState({ nom: '', login: '', motDePasse: '' });
   const { showSuccess, showError } = useToast();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError('');
+    if (estDepot && !isEdit && (!depotUser.nom.trim() || !depotUser.login.trim() || !depotUser.motDePasse.trim())) {
+      setError('Renseignez le nom, le login et le mot de passe de l’utilisateur du dépôt.');
+      setLoading(false);
+      return;
+    }
     try {
-      const payload = isEdit ? { id: pdv!.id, ...form } : form;
+      const payload = isEdit ? { id: pdv!.id, ...form } : { ...form, isMagasin: estDepot };
       const res = await fetch('/api/points-de-vente', {
         method: isEdit ? 'PATCH' : 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -445,10 +454,43 @@ function PDVFormModal({
       });
       const json = await res.json();
       if (json.success) {
-        showSuccess(
-          isEdit ? 'La boutique a été mise à jour.' : 'Le point de vente a été créé.',
-          isEdit ? 'Boutique modifiée' : 'Boutique créée'
-        );
+        if (estDepot && !isEdit) {
+          const pointVenteId = json.pointDeVente?.id;
+          const uRes = await fetch('/api/users', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              nom: depotUser.nom.trim(),
+              login: depotUser.login.trim(),
+              motDePasse: depotUser.motDePasse.trim(),
+              role: 'MAGASINIER',
+              pointVenteId,
+              telephone: form.telephone || null,
+              email: form.email || null,
+              ville: form.ville,
+              profil: 'Gestionnaire Dépôt',
+            }),
+          });
+          const uJson = await uRes.json().catch(() => null);
+          if (uJson?.success) {
+            await fetch('/api/points-de-vente', {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ id: pointVenteId, gerantId: uJson.user.id }),
+            }).catch(() => undefined);
+            showSuccess('Dépôt et utilisateur créés.', 'Dépôt créé');
+          } else {
+            showError(
+              uJson?.error || 'Dépôt créé mais utilisateur non créé',
+              'Dépôt créé sans utilisateur'
+            );
+          }
+        } else {
+          showSuccess(
+            isEdit ? 'La boutique a été mise à jour.' : 'Le point de vente a été créé.',
+            isEdit ? 'Boutique modifiée' : 'Boutique créée'
+          );
+        }
         onSuccess();
         onClose();
       } else {
@@ -467,7 +509,7 @@ function PDVFormModal({
   // Auto-generate code boutique (uniquement en création)
   const handleVilleChange = (ville: string) => {
     if (!isEdit) {
-      const prefix = ville.substring(0, 3).toUpperCase();
+      const prefix = estDepot ? 'MAG' : ville.substring(0, 3).toUpperCase();
       const code = form.codeBoutique.match(/^[A-Z]{3}-/) ? form.codeBoutique.replace(/^[A-Z]{3}/, prefix) : `${prefix}-`;
       setForm((f) => ({ ...f, ville, codeBoutique: code }));
     } else {
@@ -493,14 +535,18 @@ function PDVFormModal({
         <div className="flex items-center justify-between mb-6">
           <div className="flex items-center gap-3">
             <div className="p-2 rounded-xl bg-amber-500/20 text-amber-400 border border-amber-500/30">
-              {isEdit ? <Edit3 className="w-5 h-5" /> : <Store className="w-5 h-5" />}
+              {isEdit ? <Edit3 className="w-5 h-5" /> : estDepot ? <Boxes className="w-5 h-5" /> : <Store className="w-5 h-5" />}
             </div>
             <div>
               <h2 className="text-xl font-black text-white">
-                {isEdit ? 'Modifier le Point de Vente' : 'Nouveau Point de Vente'}
+                {isEdit ? 'Modifier le Point de Vente' : estDepot ? 'Nouveau Dépôt' : 'Nouveau Point de Vente'}
               </h2>
               <p className="text-xs text-slate-400">
-                {isEdit ? `Édition de ${pdv!.nom} (${pdv!.codeBoutique})` : 'Créer une boutique ou agence'}
+                {isEdit
+                  ? `Édition de ${pdv!.nom} (${pdv!.codeBoutique})`
+                  : estDepot
+                    ? 'Créer un dépôt central de stock'
+                    : 'Créer une boutique ou agence'}
               </p>
             </div>
           </div>
@@ -511,9 +557,9 @@ function PDVFormModal({
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <InputField
-            label="Nom de la boutique *"
+            label="Nom du dépot *"
             id="nom"
-            placeholder="Ex: Agence Hamdallaye ACI"
+            placeholder="Ex: Dépot Kankan Mohamed"
             value={form.nom}
             onChange={(e) => setForm((f) => ({ ...f, nom: e.target.value }))}
             required
@@ -561,6 +607,44 @@ function PDVFormModal({
             />
           </div>
 
+          {estDepot && !isEdit && (
+            <div className="space-y-3 p-4 rounded-2xl bg-sky-500/10 border border-sky-500/30">
+              <p className="text-xs font-bold text-sky-300 uppercase tracking-wider">
+                Utilisateur du dépôt
+              </p>
+              <InputField
+                label="Nom de l'utilisateur *"
+                id="depotUserNom"
+                placeholder="Ex : Mohamed Camara"
+                value={depotUser.nom}
+                onChange={(e) => setDepotUser((u) => ({ ...u, nom: e.target.value }))}
+                required
+              />
+              <div className="grid grid-cols-2 gap-3">
+                <InputField
+                  label="Login *"
+                  id="depotUserLogin"
+                  placeholder="Ex : depot.kankan"
+                  value={depotUser.login}
+                  onChange={(e) => setDepotUser((u) => ({ ...u, login: e.target.value.toLowerCase() }))}
+                  required
+                />
+                <InputField
+                  label="Mot de passe *"
+                  id="depotUserPassword"
+                  type="password"
+                  placeholder="Mot de passe de connexion"
+                  value={depotUser.motDePasse}
+                  onChange={(e) => setDepotUser((u) => ({ ...u, motDePasse: e.target.value }))}
+                  required
+                />
+              </div>
+              <p className="text-[11px] text-slate-400">
+                Cet utilisateur sera créé avec le rôle Magasinier : réception des produits et transferts uniquement.
+              </p>
+            </div>
+          )}
+
           {isEdit && (
             <EquipeBoutique pointVenteId={pdv!.id} onChange={onSuccess} />
           )}
@@ -590,7 +674,7 @@ function PDVFormModal({
               ) : isEdit ? (
                 <><Edit3 className="w-4 h-4" />Enregistrer</>
               ) : (
-                <><Plus className="w-4 h-4" />Créer la Boutique</>
+                <><Plus className="w-4 h-4" />{estDepot ? 'Créer le Dépôt' : 'Créer la Boutique'}</>
               )}
             </button>
           </div>
@@ -1049,6 +1133,7 @@ export default function PointsDeVentePage() {
   const [points, setPoints] = useState<PointDeVente[]>([]);
   const [loading, setLoading] = useState(true);
   const [showCreate, setShowCreate] = useState(false);
+  const [showCreateDepot, setShowCreateDepot] = useState(false);
   const [editingPDV, setEditingPDV] = useState<PointDeVente | null>(null);
   const [selectedPDV, setSelectedPDV] = useState<PointDeVente | null>(null);
   const [deletingPDV, setDeletingPDV] = useState<PointDeVente | null>(null);
@@ -1112,7 +1197,7 @@ export default function PointsDeVentePage() {
   const fetchPoints = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/points-de-vente');
+      const res = await fetch('/api/points-de-vente?includeMagasins=1');
       const json = await res.json();
       if (json.success) setPoints(json.pointsDeVente || []);
     } catch (err) {
@@ -1165,6 +1250,15 @@ export default function PointsDeVentePage() {
             >
               <Plus className="w-4 h-4" />
               Nouvelle Boutique
+            </button>
+          )}
+          {isAdmin && (
+            <button
+              onClick={() => setShowCreateDepot(true)}
+              className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-sky-500/10 border border-sky-500/30 text-sky-300 hover:bg-sky-500/20 text-sm font-bold"
+            >
+              <Boxes className="w-4 h-4" />
+              Nouveau Dépôt
             </button>
           )}
         </div>
@@ -1261,6 +1355,11 @@ export default function PointsDeVentePage() {
                         <span className="text-[10px] font-bold font-mono opacity-70 bg-black/20 px-2 py-0.5 rounded-full">
                           {p.codeBoutique}
                         </span>
+                        {p.isMagasin && (
+                          <span className="ml-2 text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-200 border border-sky-400/30">
+                            DÉPÔT / MAGASIN
+                          </span>
+                        )}
                       </div>
                     </div>
                     <span className={`flex items-center gap-1 text-[10px] font-bold px-2.5 py-1 rounded-full border ${p.active ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30' : 'bg-rose-500/20 text-rose-300 border-rose-500/30'}`}>
@@ -1432,6 +1531,13 @@ export default function PointsDeVentePage() {
         {showCreate && (
           <PDVFormModal
             onClose={() => setShowCreate(false)}
+            onSuccess={fetchPoints}
+          />
+        )}
+        {showCreateDepot && (
+          <PDVFormModal
+            estDepot
+            onClose={() => setShowCreateDepot(false)}
             onSuccess={fetchPoints}
           />
         )}

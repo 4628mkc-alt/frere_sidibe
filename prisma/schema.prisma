@@ -48,6 +48,7 @@ model PointDeVente {
   email        String?
   gerantId     Int?     @map("gerant_id")
   active       Boolean  @default(true)
+  isMagasin    Boolean  @default(false) @map("is_magasin")
   dateCreation DateTime @default(now()) @map("date_creation")
   updatedAt    DateTime @updatedAt @map("updated_at")
 
@@ -303,6 +304,18 @@ model VenteLigne {
   variante ProduitVariante? @relation(fields: [varianteId], references: [id])
 
   @@map("vente_details")
+}
+
+model ArchiveAnnuelle {
+  id           Int      @id @default(autoincrement())
+  annee        Int
+  pointVenteId Int?     @map("point_vente_id")
+  donnees      Json
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  @@unique([annee, pointVenteId])
+  @@map("archives_annuelles")
 }
 
 model PaiementDette {

@@ -73,11 +73,53 @@ export async function GET(request: NextRequest) {
     }
 
     if (search) {
-      whereClause.OR = [
-        { reference: { contains: search } },
-        { nomClient: { contains: search } },
+      const orConditions: Record<string, unknown>[] = [
+        { reference: { contains: search, mode: 'insensitive' } },
+        { nomClient: { contains: search, mode: 'insensitive' } },
         { telephoneClient: { contains: search } },
+        { client: { nom: { contains: search, mode: 'insensitive' } } },
       ];
+
+      // Recherche par montant : « 284000 », « 284 000 », « 284 000 GNF »…
+      if (/^[\d\s.,]+(gnf)?$/i.test(search.trim())) {
+        const digits = search.replace(/[^\d]/g, '');
+        const montant = Number(digits);
+        if (Number.isFinite(montant) && montant > 0) {
+          orConditions.push(
+            { total: { equals: montant } },
+            { montantPaye: { equals: montant } },
+            { montantRestant: { equals: montant } }
+          );
+        }
+      }
+
+      // Recherche par statut, y compris les libellés affichés dans l'interface
+      const statutNormalise = search
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .trim();
+      const statuts: Record<string, string> = {
+        paye: 'PAYE',
+        payee: 'PAYE',
+        impaye: 'IMPAYE',
+        impayee: 'IMPAYE',
+        commencer: 'PARTIEL',
+        acompte: 'PARTIEL',
+        partiel: 'PARTIEL',
+        brouillon: 'BROUILLON',
+        annule: 'ANNULEE',
+        annulee: 'ANNULEE',
+        supprime: 'SUPPRIMEE',
+        supprimee: 'SUPPRIMEE',
+        credit: 'IMPAYE',
+      };
+      const statutTrouve = statuts[statutNormalise];
+      if (statutTrouve) {
+        orConditions.push({ statutPaiement: statutTrouve });
+      }
+
+      whereClause.OR = orConditions;
     }
 
     if (statut === 'SUPPRIMEE') {

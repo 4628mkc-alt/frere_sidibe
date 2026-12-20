@@ -96,6 +96,7 @@ export async function GET(request: NextRequest) {
         {
           stock: number;
           vendu: number;
+          transfere: number;
           ajoute: number;
           qteAjoutee: number;
           dernierAjout: number;
@@ -111,6 +112,7 @@ export async function GET(request: NextRequest) {
         let stockBoutique = 0;
         let hasMovement = false;
         let qteAjouteeBoutique = 0;
+        let qteTransfereeBoutique = 0;
         let dernierAjoutBoutique = 0;
         let lastAjoutMovId = 0;
 
@@ -122,6 +124,9 @@ export async function GET(request: NextRequest) {
           if (varMovsPdv.length > 0) {
             hasMovement = true;
           }
+          qteTransfereeBoutique += varMovsPdv
+            .filter((m) => m.typeMouvement === 'TRANSFERT_SORTANT')
+            .reduce((sum, m) => sum + Math.abs(Number(m.quantite) || 0), 0);
 
           // Calculer uniquement les quantités ajoutées à un stock existant (hors stock initial de création)
           // Les corrections manuelles négatives (AJUSTEMENT) réduisent la quantité ajoutée nette.
@@ -165,6 +170,7 @@ export async function GET(request: NextRequest) {
         statsParBoutique[pdv.id] = {
           stock: stockBoutique,
           vendu: venduBoutique,
+          transfere: qteTransfereeBoutique,
           ajoute: stockBoutique + venduBoutique,
           qteAjoutee: qteAjouteeBoutique,
           dernierAjout: dernierAjoutBoutique,

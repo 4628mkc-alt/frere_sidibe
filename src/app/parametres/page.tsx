@@ -735,8 +735,8 @@ export default function ParametresPage() {
         </div>
       </section>
 
-      {/* ─── SECTIONS ADMIN UNIQUEMENT ───────────────────────────────────────── */}
-      {isAdmin ? (
+      {/* ─── SECTIONS ADMIN + PERSONNALISATION THÈME (accessible aux vendeurs) ─── */}
+      {(isAdmin || activeMenu === 'theme') ? (
         <>
           {/* ════════════════════════════════════════════════════════════════════
               SECTION 1 BIS : COULEURS DES ONGLETS, BOUTONS & INTERFACE (ADMIN)

@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
+    const includeMagasins = new URL(request.url).searchParams.get('includeMagasins') === '1';
     const pointsDeVente = await prisma.pointDeVente.findMany({
+      where: includeMagasins ? undefined : { isMagasin: false },
       include: {
         gerant: { select: { id: true, nom: true, login: true } },
         vendeurs: { select: { id: true, nom: true, login: true, role: true, active: true } },
@@ -174,7 +176,7 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { nom, codeBoutique, ville, adresse, telephone, email, gerantId } = body;
+    const { nom, codeBoutique, ville, adresse, telephone, email, gerantId, isMagasin } = body;
 
     if (!nom || !codeBoutique || !ville) {
       return NextResponse.json({ success: false, error: 'Champs obligatoires manquants (nom, code, ville)' }, { status: 400 });
@@ -188,8 +190,8 @@ export async function POST(req: NextRequest) {
         adresse: adresse || null,
         telephone: telephone || null,
         email: email || null,
-        gerantId: gerantId ? parseInt(gerantId) : null,
         active: true,
+        isMagasin: !!isMagasin,
       },
     });
 
@@ -206,7 +208,7 @@ export async function POST(req: NextRequest) {
 export async function PATCH(req: NextRequest) {
   try {
     const body = await req.json();
-    const { id, nom, codeBoutique, ville, adresse, telephone, email, gerantId, active } = body;
+    const { id, nom, codeBoutique, ville, adresse, telephone, email, gerantId, active, isMagasin } = body;
 
     if (!id) {
       return NextResponse.json({ success: false, error: 'ID requis' }, { status: 400 });
@@ -221,8 +223,11 @@ export async function PATCH(req: NextRequest) {
         ...(adresse !== undefined && { adresse: adresse || null }),
         ...(telephone !== undefined && { telephone: telephone || null }),
         ...(email !== undefined && { email: email || null }),
-        ...(gerantId !== undefined && { gerantId: gerantId ? parseInt(gerantId) : null }),
+        ...(gerantId !== undefined && {
+          gerant: gerantId ? { connect: { id: parseInt(gerantId) } } : { disconnect: true },
+        }),
         ...(active !== undefined && { active }),
+        ...(isMagasin !== undefined && { isMagasin: !!isMagasin }),
       },
       include: {
         gerant: { select: { id: true, nom: true, login: true } },

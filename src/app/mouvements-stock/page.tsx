@@ -113,8 +113,6 @@ const OPTIONS_TYPES = [
   { value: '', label: 'Tous les types' },
   { value: 'VENTE', label: 'Ventes' },
   { value: 'ACHAT', label: 'Achats / Réapprovisionnements' },
-  { value: 'TRANSFERT_ENTRANT', label: 'Transferts entrants' },
-  { value: 'TRANSFERT_SORTANT', label: 'Transferts sortants' },
   { value: 'AJUSTEMENT', label: 'Ajustements de stock' },
 ];
 
@@ -141,7 +139,7 @@ function formatSigne(valeur: number): string {
 }
 
 export default function MouvementsStockPage() {
-  const { user, isAdmin, activePointVenteId } = useAuth();
+  const { user, isAdmin, isMagasinier, activePointVenteId } = useAuth();
 
   const [mouvements, setMouvements] = useState<MouvementStock[]>([]);
   const [pdvList, setPdvList] = useState<PointDeVente[]>([]);
@@ -276,9 +274,11 @@ export default function MouvementsStockPage() {
     },
     {
       key: 'SORTIES',
-      titre: 'Stock vendu / sorti',
+      titre: isMagasinier ? 'Transfert' : 'Stock vendu / sorti',
       valeur: formatSigne(stats.sorties),
-      sousTitre: `${stats.sortiesCount} sortie${stats.sortiesCount > 1 ? 's' : ''}`,
+      sousTitre: isMagasinier
+        ? `${stats.sortiesCount} transfert${stats.sortiesCount > 1 ? 's' : ''}`
+        : `${stats.sortiesCount} sortie${stats.sortiesCount > 1 ? 's' : ''}`,
       icon: ArrowUpCircle,
       classe: 'from-rose-500/15 to-rose-500/5 border-rose-500/30 text-rose-300',
       actif: filterSens === 'SORTIES',
@@ -286,9 +286,9 @@ export default function MouvementsStockPage() {
     },
     {
       key: 'SOLDE',
-      titre: 'Solde net',
+      titre: 'STOCK RESTANT',
       valeur: formatSigne(stats.soldeNet),
-      sousTitre: 'Entrées - sorties',
+      sousTitre: isMagasinier ? 'Entrées - transferts' : 'Entrées - sorties',
       icon: Scale,
       classe: 'from-amber-500/15 to-amber-500/5 border-amber-500/30 text-amber-300',
       actif: false,
@@ -413,29 +413,41 @@ export default function MouvementsStockPage() {
         </div>
 
         <div className="flex flex-col sm:flex-row flex-wrap gap-3">
-          <div className="relative flex-1 min-w-[190px]">
-            <ListFilter className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 pointer-events-none" />
-            <select
-              value={filterType}
-              onChange={(e) => choisirType(e.target.value)}
-              className={`${champClasse} pl-9`}
-            >
-              {OPTIONS_TYPES.map((t) => (
-                <option key={t.value} value={t.value}>
-                  {t.label}
-                </option>
-              ))}
-            </select>
-          </div>
+          {!isMagasinier && (
+            <div className="relative flex-1 min-w-[190px]">
+              <ListFilter className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 pointer-events-none" />
+              <select
+                value={filterType}
+                onChange={(e) => choisirType(e.target.value)}
+                className={`${champClasse} pl-9`}
+              >
+                {OPTIONS_TYPES.map((t) => (
+                  <option key={t.value} value={t.value}>
+                    {t.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           <select
             value={filterSens}
             onChange={(e) => choisirSens(e.target.value)}
             className={`${champClasse} sm:max-w-[190px]`}
           >
-            <option value="">Entrées et sorties</option>
-            <option value="ENTREES">Entrées (+)</option>
-            <option value="SORTIES">Sorties (-)</option>
+            {isMagasinier ? (
+              <>
+                <option value="">Entrées et transferts</option>
+                <option value="ENTREES">Stock entré (+)</option>
+                <option value="SORTIES">Transferts (-)</option>
+              </>
+            ) : (
+              <>
+                <option value="">Entrées et sorties</option>
+                <option value="ENTREES">Entrées (+)</option>
+                <option value="SORTIES">Sorties (-)</option>
+              </>
+            )}
           </select>
 
           <div className="flex items-center gap-2">
@@ -524,7 +536,11 @@ export default function MouvementsStockPage() {
                         {produit?.nom || 'Produit supprimé'}
                       </p>
                       <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${meta.colors}`}>
-                        {meta.label}
+                        {isMagasinier && m.typeMouvement === 'AJUSTEMENT'
+                          ? 'Entrée de stock'
+                          : isMagasinier && m.typeMouvement === 'TRANSFERT_SORTANT'
+                            ? 'Transfert'
+                            : meta.label}
                       </span>
                       {isAdmin && m.pointDeVente && (
                         <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full border border-amber-500/30 bg-amber-500/10 text-amber-300">

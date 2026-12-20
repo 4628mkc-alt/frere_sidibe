@@ -82,7 +82,7 @@ interface Produit {
 }
 
 export default function ProduitsPage() {
-  const { canManageProducts, isAdmin, isGerant, isVendeur, user, activePointVenteId } = useAuth();
+  const { canManageProducts, canCreateProducts, isAdmin, isGerant, isVendeur, isMagasinier, user, activePointVenteId } = useAuth();
   const { settings } = useSettings();
   const { showSuccess, showError, showWarning } = useToast();
 
@@ -355,8 +355,8 @@ export default function ProduitsPage() {
   // Création produit (Admin & Gérant uniquement) - supporte plusieurs produits
   const handleCreateProduct = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!canManageProducts) {
-      showError("Action non autorisée. Seuls l'Administrateur et le Gérant peuvent ajouter des produits.", 'Accès refusé');
+    if (!canCreateProducts) {
+      showError("Action non autorisée. Seuls l'Administrateur, le Gérant et le Magasinier peuvent ajouter des produits.", 'Accès refusé');
       return;
     }
 
@@ -809,16 +809,9 @@ export default function ProduitsPage() {
             <span>{exportingPdf ? 'Export PDF...' : 'Exporter PDF'}</span>
             <span className="text-[10px] font-bold text-slate-500">{filtered.length}</span>
           </button>
-          <button
-            onClick={fetchProduits}
-            title="Actualiser"
-            className="p-3 rounded-2xl bg-slate-900 border border-slate-700 text-slate-300 hover:text-white transition-colors"
-          >
-            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-          </button>
-
-          {/* Bouton visible UNIQUEMENT pour Admin et Gérant */}
-          {canManageProducts ? (
+          
+          {/* Bouton visible pour Admin, Gérant et Magasinier */}
+          {canCreateProducts ? (
             <motion.button
               whileHover={{ scale: 1.03 }}
               whileTap={{ scale: 0.97 }}
@@ -841,15 +834,22 @@ export default function ProduitsPage() {
               <span>Mode Consultation Vendeur</span>
             </div>
           )}
+          <button
+            onClick={fetchProduits}
+            title="Actualiser"
+            className="p-3 rounded-2xl bg-slate-900 border border-slate-700 text-slate-300 hover:text-white transition-colors"
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+          </button>
         </div>
       </div>
 
       {/* Avertissement pour les vendeurs */}
-      {!canManageProducts && (
+      {!canCreateProducts && (
         <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-300/90 flex items-center gap-2.5">
           <ShieldAlert className="w-4 h-4 text-amber-400 flex-shrink-0" />
           <span>
-            <strong>Accès Restreint :</strong> Seuls l&apos;Administrateur et le Gérant ont l&apos;autorisation d&apos;ajouter, modifier ou supprimer des articles du catalogue. En tant que vendeur, vous pouvez consulter les articles et leurs stocks pour vos ventes.
+            <strong>Accès Restreint :</strong> Seuls l&apos;Administrateur, le Gérant et le Magasinier peuvent ajouter des articles. La modification et la suppression restent réservées à l&apos;Administrateur et au Gérant.
           </span>
         </div>
       )}
@@ -991,8 +991,12 @@ export default function ProduitsPage() {
                 </th>
                 <th className="px-4 py-4 text-center">
                   <span className="text-amber-400 inline-flex items-center gap-1.5 font-bold">
-                    <Receipt className="w-3.5 h-3.5" />
-                    Qté Vendue
+                    {isMagasinier ? (
+                      <ArrowLeftRight className="w-3.5 h-3.5" />
+                    ) : (
+                      <Receipt className="w-3.5 h-3.5" />
+                    )}
+                    {isMagasinier ? 'Qté transférée' : 'Qté Vendue'}
                   </span>
                 </th>
                 <th className="px-4 py-4 text-center">
@@ -1125,11 +1129,17 @@ export default function ProduitsPage() {
                         </div>
                       </td>
 
-                      {/* 6. Quantité Vendue (Sorties) */}
+                      {/* 6. Quantité Vendue (Sorties) ou transférée pour le magasinier */}
                       <td className="px-4 py-4 text-center">
                         <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-amber-500/15 text-amber-400 border border-amber-500/30">
-                          <Receipt className="w-3.5 h-3.5" />
-                          {qteVendue} vendue{qteVendue > 1 ? 's' : ''}
+                          {isMagasinier ? (
+                            <ArrowLeftRight className="w-3.5 h-3.5" />
+                          ) : (
+                            <Receipt className="w-3.5 h-3.5" />
+                          )}
+                          {isMagasinier
+                            ? `${boutiqueStats?.transfere ?? 0} transférée${(boutiqueStats?.transfere ?? 0) > 1 ? 's' : ''}`
+                            : `${qteVendue} vendue${qteVendue > 1 ? 's' : ''}`}
                         </span>
                       </td>
 
@@ -1199,9 +1209,9 @@ export default function ProduitsPage() {
       </div>
 
       {/* =========================================================================
-          MODAL: AJOUT PRODUIT (Admin & Gérant uniquement)
+          MODAL: AJOUT PRODUIT (Admin, Gérant et Magasinier)
       ========================================================================= */}
-      {canManageProducts && (
+      {canCreateProducts && (
         <AnimatedModal
           isOpen={isAddModalOpen}
           onClose={() => setIsAddModalOpen(false)}
@@ -1244,24 +1254,40 @@ export default function ProduitsPage() {
                 <div className="flex items-center gap-2">
                   <Store className="w-4 h-4 text-amber-400" />
                   <p className="text-xs font-bold text-amber-400 uppercase tracking-wider">
-                    Boutique de Réception du Stock Initial *
+                    {isMagasinier
+                      ? 'Magasin de Réception du Stock Initial *'
+                      : 'Boutique de Réception du Stock Initial *'}
                   </p>
                 </div>
-                <select
-                  required
-                  value={formPointDeVente}
-                  onChange={(e) => setFormPointDeVente(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-amber-500/40 text-white text-sm focus:outline-none focus:border-amber-400"
-                >
-                  <option value="">-- Choisir une boutique --</option>
-                  {pointsDeVente.map((pdv) => (
-                    <option key={pdv.id} value={String(pdv.id)}>
-                      {pdv.nom}{pdv.ville ? ` — ${pdv.ville}` : ''}{pdv.codeBoutique ? ` (${pdv.codeBoutique})` : ''}
-                    </option>
-                  ))}
-                </select>
+                {isMagasinier ? (
+                  <div className="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-amber-500/40 text-white text-sm flex items-center gap-2">
+                    <Store className="w-4 h-4 text-amber-400" />
+                    <span className="font-bold">
+                      {pointsDeVente.find((pdv) => String(pdv.id) === formPointDeVente)?.nom ||
+                        user?.pointVenteNom ||
+                        'Mon Magasin'}
+                    </span>
+                    <input type="hidden" value={formPointDeVente} readOnly />
+                  </div>
+                ) : (
+                  <select
+                    required
+                    value={formPointDeVente}
+                    onChange={(e) => setFormPointDeVente(e.target.value)}
+                    className="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-amber-500/40 text-white text-sm focus:outline-none focus:border-amber-400"
+                  >
+                    <option value="">-- Choisir une boutique --</option>
+                    {pointsDeVente.map((pdv) => (
+                      <option key={pdv.id} value={String(pdv.id)}>
+                        {pdv.nom}{pdv.ville ? ` — ${pdv.ville}` : ''}{pdv.codeBoutique ? ` (${pdv.codeBoutique})` : ''}
+                      </option>
+                    ))}
+                  </select>
+                )}
                 <p className="text-[11px] text-slate-500">
-                  Le stock initial sera affecté à cette boutique. Les autres boutiques démarreront à 0 unité.
+                  {isMagasinier
+                    ? 'Le stock initial est enregistré dans votre magasin, puis transférable vers les boutiques.'
+                    : 'Le stock initial sera affecté à cette boutique. Les autres boutiques démarreront à 0 unité.'}
                 </p>
               </div>
             )}

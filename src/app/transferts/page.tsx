@@ -29,6 +29,7 @@ interface PointDeVente {
   nom: string;
   codeBoutique?: string;
   ville?: string;
+  isMagasin?: boolean;
 }
 
 interface Variante {
@@ -92,7 +93,7 @@ type ProductPick = {
 };
 
 export default function TransfertsPage() {
-  const { user, isAdmin, isGerant, isVendeur, activePointVenteId } = useAuth();
+  const { user, isAdmin, isGerant, isVendeur, isMagasinier, activePointVenteId } = useAuth();
   const { showSuccess, showError, showWarning } = useToast();
 
   const [transferts, setTransferts] = useState<Transfert[]>([]);
@@ -492,7 +493,13 @@ export default function TransfertsPage() {
     win.document.close();
   };
 
-  const filtered = transferts.filter(
+  const visibleTransferts = isMagasinier
+    ? transferts.filter(
+        (t) => t.pointOrigine?.id === user?.pointVenteId && t.initiePar?.id === user?.id
+      )
+    : transferts;
+
+  const filtered = visibleTransferts.filter(
     (t) =>
       t.reference.toLowerCase().includes(searchTerm.toLowerCase()) ||
       t.pointOrigine.nom.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -575,21 +582,27 @@ export default function TransfertsPage() {
             className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-400"
           />
         </div>
-        <div className="relative">
-          <Filter className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-amber-400 pointer-events-none" />
-          <select
-            value={filterPointVente}
-            onChange={(e) => setFilterPointVente(e.target.value)}
-            className="pl-9 pr-8 py-2.5 rounded-xl bg-slate-900 border border-amber-500/30 text-xs font-bold text-amber-300 focus:outline-none cursor-pointer"
-          >
-            <option value="">Toutes les Boutiques</option>
-            {pointsDeVente.map((pdv) => (
-              <option key={pdv.id} value={pdv.id}>
-                {pdv.nom}
-              </option>
-            ))}
-          </select>
-        </div>
+        {isMagasinier ? (
+          <div className="px-3 py-2.5 rounded-xl bg-sky-500/10 border border-sky-500/30 text-xs font-bold text-sky-300">
+            Transferts effectués depuis mon magasin
+          </div>
+        ) : (
+          <div className="relative">
+            <Filter className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-amber-400 pointer-events-none" />
+            <select
+              value={filterPointVente}
+              onChange={(e) => setFilterPointVente(e.target.value)}
+              className="pl-9 pr-8 py-2.5 rounded-xl bg-slate-900 border border-amber-500/30 text-xs font-bold text-amber-300 focus:outline-none cursor-pointer"
+            >
+              <option value="">Toutes les Boutiques</option>
+              {pointsDeVente.map((pdv) => (
+                <option key={pdv.id} value={pdv.id}>
+                  {pdv.nom}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
       </div>
 
       {/* Transferts List */}
@@ -723,22 +736,34 @@ export default function TransfertsPage() {
                 <Store className="w-3.5 h-3.5" />
                 Boutique Source (Expéditeur)
               </label>
-              <select
-                value={origineId}
-                onChange={(e) => {
-                  setOrigineId(e.target.value);
-                  setCartLignes([]);
-                  setProductPicks({});
-                }}
-                className="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-amber-400"
-              >
-                <option value="">-- Choisir source --</option>
-                {pointsDeVente.map((pdv) => (
-                  <option key={pdv.id} value={pdv.id}>
-                    {pdv.nom} {pdv.ville ? `(${pdv.ville})` : ''}
-                  </option>
-                ))}
-              </select>
+              {isMagasinier ? (
+                <div className="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white flex items-center gap-2">
+                  <Store className="w-4 h-4 text-amber-400" />
+                  <span className="font-bold">
+                    {pointsDeVente.find((p) => String(p.id) === origineId)?.nom ||
+                      user?.pointVenteNom ||
+                      'Mon Magasin'}
+                  </span>
+                  <input type="hidden" value={origineId} readOnly />
+                </div>
+              ) : (
+                <select
+                  value={origineId}
+                  onChange={(e) => {
+                    setOrigineId(e.target.value);
+                    setCartLignes([]);
+                    setProductPicks({});
+                  }}
+                  className="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-amber-400"
+                >
+                  <option value="">-- Choisir source --</option>
+                  {pointsDeVente.map((pdv) => (
+                    <option key={pdv.id} value={pdv.id}>
+                      {pdv.nom} {pdv.ville ? `(${pdv.ville})` : ''}
+                    </option>
+                  ))}
+                </select>
+              )}
             </div>
 
             <div>
@@ -753,7 +778,7 @@ export default function TransfertsPage() {
               >
                 <option value="">-- Choisir destination --</option>
                 {pointsDeVente
-                  .filter((p) => String(p.id) !== origineId)
+                  .filter((p) => String(p.id) !== origineId && (!isMagasinier || !p.isMagasin))
                   .map((pdv) => (
                     <option key={pdv.id} value={pdv.id}>
                       {pdv.nom} {pdv.ville ? `(${pdv.ville})` : ''}

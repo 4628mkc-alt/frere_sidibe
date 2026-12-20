@@ -8,7 +8,7 @@ import { useAuth } from '@/contexts/AuthContext';
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, isLoadingSession, impersonatedBy, stopImpersonation } = useAuth();
+  const { user, isLoadingSession, impersonatedBy, stopImpersonation, isMagasinier } = useAuth();
 
   const isLoginPage = pathname === '/login';
   const isBoutiquePage = pathname === '/boutique' || pathname?.startsWith('/boutique/');
@@ -23,6 +23,14 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       }
     }
   }, [user, isLoadingSession, isLoginPage, isBoutiquePage, router]);
+
+  useEffect(() => {
+    if (!isMagasinier || isLoadingSession || !user || isLoginPage || isBoutiquePage) return;
+    const cheminsAutorises = ['/produits', '/mouvements-stock', '/transferts'];
+    if (!cheminsAutorises.some((chemin) => pathname === chemin || pathname?.startsWith(chemin))) {
+      router.replace('/produits');
+    }
+  }, [isMagasinier, isLoadingSession, user, isLoginPage, isBoutiquePage, pathname, router]);
 
   // Les pages publiques (login et boutique vitrine) ne s'affichent pas avec la sidebar ERP
   if (isLoginPage || isBoutiquePage) {

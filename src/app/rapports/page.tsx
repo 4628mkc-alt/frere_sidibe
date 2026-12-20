@@ -198,7 +198,10 @@ export default function RapportsPage() {
   const [period, setPeriod] = useState<Period>('month');
   const [data, setData] = useState<RapportData | null>(null);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<'overview' | 'ventes' | 'depenses' | 'produits' | 'boutiques'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'ventes' | 'depenses' | 'produits' | 'boutiques' | 'archives'>('overview');
+  const [archives, setArchives] = useState<any[]>([]);
+  const [selectedYear, setSelectedYear] = useState<number | null>(null);
+  const [loadingArchives, setLoadingArchives] = useState(false);
   const [selectedBoutiqueId, setSelectedBoutiqueId] = useState<string>('');
 
   useEffect(() => {
@@ -330,7 +333,29 @@ export default function RapportsPage() {
     { id: 'depenses', label: 'Dépenses', icon: TrendingDown },
     { id: 'produits', label: 'Produits', icon: Package },
     ...(isAdmin && !isVendeur ? [{ id: 'boutiques' as const, label: 'Boutiques', icon: Building2 }] : []),
+    ...(isAdmin && !isVendeur ? [{ id: 'archives' as const, label: 'Historiques annuelles', icon: Calendar }] : []),
   ];
+
+  useEffect(() => {
+    if (activeTab !== 'archives' || !isAdmin) return;
+    let actif = true;
+    setLoadingArchives(true);
+    fetch('/api/archives')
+      .then((res) => res.json())
+      .then((json) => {
+        if (!actif) return;
+        const liste = json.archives || [];
+        setArchives(liste);
+        setSelectedYear((prev) => prev ?? liste[0]?.annee ?? null);
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (actif) setLoadingArchives(false);
+      });
+    return () => {
+      actif = false;
+    };
+  }, [activeTab, isAdmin]);
 
   const handlePrint = () => {
     window.print();
@@ -887,6 +912,82 @@ export default function RapportsPage() {
               ) : (
                 <p className="text-slate-500 text-sm text-center py-8">Aucune donnée par boutique sur cette période</p>
               )}
+            </div>
+          </motion.div>
+        )}
+        {activeTab === 'archives' && isAdmin && (
+          <motion.div
+            key="archives"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+          >
+            <div className="glass-card rounded-3xl border border-slate-800 p-6">
+              <h3 className="text-lg font-bold text-white mb-1 flex items-center gap-2">
+                <Calendar className="w-5 h-5 text-amber-400" />
+                Historiques annuelles
+              </h3>
+              <p className="text-xs text-slate-400 mb-4">
+                Chaque année passée est sauvegardée automatiquement. Cliquez sur une année pour voir le détail par boutique.
+              </p>
+
+              <div className="flex flex-wrap gap-2 mb-5">
+                {archives.map((archive) => (
+                  <button
+                    key={archive.id}
+                    type="button"
+                    onClick={() => setSelectedYear(archive.annee)}
+                    className={`px-4 py-2 rounded-xl text-xs font-bold transition-colors ${
+                      selectedYear === archive.annee
+                        ? 'bg-amber-500 text-slate-950'
+                        : 'bg-slate-900 border border-slate-700 text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    {archive.annee}
+                  </button>
+                ))}
+              </div>
+
+              {loadingArchives ? (
+                <div className="h-32 rounded-xl bg-slate-800 animate-pulse" />
+              ) : (() => {
+                const archive = archives.find((a) => a.annee === selectedYear);
+                const boutiques = archive?.donnees?.boutiques || [];
+                if (boutiques.length === 0) {
+                  return <p className="text-slate-500 text-sm text-center py-8">Aucune archive disponible.</p>;
+                }
+                return (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead className="bg-slate-900/80 text-slate-400 uppercase border-b border-slate-800">
+                        <tr>
+                          <th className="px-4 py-3">Boutique</th>
+                          <th className="px-4 py-3">Ventes</th>
+                          <th className="px-4 py-3">Chiffre d&apos;affaires</th>
+                          <th className="px-4 py-3">Encaissé</th>
+                          <th className="px-4 py-3">Dépenses</th>
+                          <th className="px-4 py-3">Virements</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-800/60">
+                        {boutiques.map((b: any) => (
+                          <tr key={b.boutiqueId} className={b.boutiqueId === 0 ? 'bg-slate-900/60' : ''}>
+                            <td className="px-4 py-3 font-bold text-white">
+                              {b.nom}
+                              {b.codeBoutique && <span className="ml-2 text-[10px] text-slate-500">{b.codeBoutique}</span>}
+                            </td>
+                            <td className="px-4 py-3 text-slate-300">{b.nombreVentes}</td>
+                            <td className="px-4 py-3 font-bold text-amber-400">{formatCurrency(b.chiffreAffaires)}</td>
+                            <td className="px-4 py-3 font-bold text-emerald-400">{formatCurrency(b.encaisse)}</td>
+                            <td className="px-4 py-3 text-rose-400">{formatCurrency(b.depenses)}</td>
+                            <td className="px-4 py-3 text-slate-300">{formatCurrency(b.virements)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                );
+              })()}
             </div>
           </motion.div>
         )}

@@ -195,7 +195,7 @@ export async function POST(request: NextRequest) {
             nomClient: nomClient || (finalClientId ? undefined : 'Client de passage'),
             telephoneClient: telephoneClient || undefined,
             clientId: finalClientId,
-            vendeurId: vendeurId ? parseInt(String(vendeurId)) : undefined,
+            vendeurId: actorId ?? (vendeurId ? parseInt(String(vendeurId)) : undefined),
             pointVenteId: pvId,
             pointVenteNom: pdv?.nom || `Boutique #${pvId}`,
             notes: notes || undefined,

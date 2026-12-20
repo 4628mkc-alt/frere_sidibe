@@ -28,6 +28,7 @@ import {
 import { formatCurrency, formatDate } from '@/lib/utils';
 import AnimatedModal from '@/components/AnimatedModal';
 import EditFactureModal from '@/components/EditFactureModal';
+import Pagination from '@/components/Pagination';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { useSettings } from '@/contexts/SettingsContext';
@@ -125,6 +126,8 @@ export default function VentesPage() {
   const [paymentMode, setPaymentMode] = useState('ESPECES');
   const [paymentNotes, setPaymentNotes] = useState('');
   const [paying, setPaying] = useState(false);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
   const canDeleteInvoice = isAdmin || isGerant;
   const canCancelSale = isAdmin || isGerant;
@@ -363,6 +366,14 @@ export default function VentesPage() {
     fetchVentes();
   }, [statutFilter, selectedBoutiqueId, isVendeur, user?.pointVenteId]);
 
+  // Recherche automatique (après une courte pause pour éviter les appels à chaque frappe)
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      fetchVentes();
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [searchTerm]);
+
   const handlePrint = () => {
     if (selectedVente) {
       const inv = buildVenteInvoiceData(selectedVente);
@@ -442,6 +453,11 @@ export default function VentesPage() {
   };
 
   const totalMontantVentes = ventes.reduce((sum, v) => sum + v.total, 0);
+  const visibleVentes = ventes.slice((page - 1) * pageSize, page * pageSize);
+
+  useEffect(() => {
+    setPage(1);
+  }, [searchTerm, statutFilter, selectedBoutiqueId]);
   const selectedRemise = Math.max(0, Math.round(selectedVente?.remise || 0));
   const selectedSousTotal = Math.round(
     (selectedVente?.sousTotal || 0) > 0 ? selectedVente!.sousTotal! : (selectedVente?.total || 0) + selectedRemise
@@ -529,10 +545,9 @@ export default function VentesPage() {
           <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
           <input
             type="text"
-            placeholder="Rechercher par référence, nom de client ou téléphone..."
+            placeholder="Rechercher par référence, client, téléphone, montant ou statut..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && fetchVentes()}
             className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-400"
           />
         </div>
@@ -572,6 +587,7 @@ export default function VentesPage() {
                 <th className="px-6 py-4">Réf. Facture / Vente</th>
                 <th className="px-6 py-4">Client</th>
                 {isAdmin && !selectedBoutiqueId && <th className="px-6 py-4">Boutique</th>}
+                <th className="px-6 py-4">Créer par</th>
                 <th className="px-6 py-4">Date & Heure</th>
                 <th className="px-6 py-4">Règlement</th>
                 <th className="px-6 py-4">Montant Total</th>
@@ -581,18 +597,18 @@ export default function VentesPage() {
             <tbody className="divide-y divide-slate-800/60 text-slate-300">
               {loading ? (
                 <tr>
-                  <td colSpan={isAdmin && !selectedBoutiqueId ? 8 : 7} className="px-6 py-12 text-center text-slate-500">
+                  <td colSpan={isAdmin && !selectedBoutiqueId ? 9 : 8} className="px-6 py-12 text-center text-slate-500">
                     Chargement des ventes...
                   </td>
                 </tr>
               ) : ventes.length === 0 ? (
                 <tr>
-                  <td colSpan={isAdmin && !selectedBoutiqueId ? 8 : 7} className="px-6 py-12 text-center text-slate-500">
+                  <td colSpan={isAdmin && !selectedBoutiqueId ? 9 : 8} className="px-6 py-12 text-center text-slate-500">
                     Aucune vente trouvée pour ces critères.
                   </td>
                 </tr>
               ) : (
-                ventes.map((v) => (
+                visibleVentes.map((v) => (
                   <tr key={v.id} className="hover:bg-slate-800/40 transition-colors">
                     <td className="px-6 py-4 font-bold text-white">
                       <button
@@ -616,6 +632,9 @@ export default function VentesPage() {
                         {v.pointVente?.nom || v.pointVenteNom || 'Boutique'}
                       </td>
                     )}
+                    <td className="px-6 py-4 text-xs text-slate-300">
+                      {v.vendeur?.nom || '—'}
+                    </td>
                     <td className="px-6 py-4 text-xs text-slate-400">
                       {formatDate(v.dateVente)}
                     </td>
@@ -659,6 +678,15 @@ export default function VentesPage() {
             </tbody>
           </table>
         </div>
+        {!loading && ventes.length > 0 && (
+          <Pagination
+            total={ventes.length}
+            page={page}
+            pageSize={pageSize}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+          />
+        )}
       </div>
 
       {/* MODAL: VALIDATION BROUILLON */}
@@ -844,6 +872,10 @@ export default function VentesPage() {
               <div className="flex justify-between font-black text-sm text-slate-900">
                 <span>TOTAL FACTURE NET</span>
                 <span>{formatCurrency(selectedVente?.total || 0)}</span>
+              </div>
+              <div className="flex justify-between text-slate-600">
+                <span>Créer par</span>
+                <span className="font-bold text-slate-900">{selectedVente?.vendeur?.nom || '—'}</span>
               </div>
               <div className="flex justify-between text-slate-600">
                 <span>Montant Réglé ({selectedVente?.modePaiement})</span>
