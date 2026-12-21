@@ -22,6 +22,7 @@ import { formatCurrency, formatDate } from '@/lib/utils';
 import AnimatedModal from '@/components/AnimatedModal';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
+import { useSettings } from '@/contexts/SettingsContext';
 
 interface ClientDette {
   id: number;
@@ -57,6 +58,7 @@ interface BoutiqueItem {
 export default function DettesPage() {
   const { user, isAdmin, isVendeur, activePointVenteId } = useAuth();
   const { showSuccess, showError, showWarning } = useToast();
+  const { settings } = useSettings();
 
   const [clients, setClients] = useState<ClientDette[]>([]);
   const [totalDettes, setTotalDettes] = useState(0);
@@ -197,20 +199,34 @@ export default function DettesPage() {
     (c.telephone && c.telephone.includes(searchTerm))
   );
 
-  // Factures impayées ou partielles depuis plus de 30 jours
-  const limite30Jours = new Date();
-  limite30Jours.setDate(limite30Jours.getDate() - 30);
-  const factures30Jours = clients.flatMap((c) =>
+  // Délais configurables dans Paramètres > Stock & commerce
+  const joursImpayes = Math.max(1, Number(settings.alerteImpayeJours) || 30);
+  const joursAcomptes = Math.max(1, Number(settings.alerteAcompteJours) || 30);
+  const limiteImpayes = new Date();
+  limiteImpayes.setDate(limiteImpayes.getDate() - joursImpayes);
+  const limiteAcomptes = new Date();
+  limiteAcomptes.setDate(limiteAcomptes.getDate() - joursAcomptes);
+
+  const impayes30Jours = clients.flatMap((c) =>
     c.ventes
       .filter(
         (v) =>
+          v.statutPaiement !== 'PARTIEL' &&
           (v.montantRestant || 0) > 0 &&
-          new Date(v.dateVente).getTime() < limite30Jours.getTime()
+          new Date(v.dateVente).getTime() < limiteImpayes.getTime()
       )
       .map((v) => ({ ...v, clientNom: c.nom }))
   );
-  const impayes30Jours = factures30Jours.filter((v) => v.statutPaiement !== 'PARTIEL');
-  const acomptes30Jours = factures30Jours.filter((v) => v.statutPaiement === 'PARTIEL');
+  const acomptes30Jours = clients.flatMap((c) =>
+    c.ventes
+      .filter(
+        (v) =>
+          v.statutPaiement === 'PARTIEL' &&
+          (v.montantRestant || 0) > 0 &&
+          new Date(v.dateVente).getTime() < limiteAcomptes.getTime()
+      )
+      .map((v) => ({ ...v, clientNom: c.nom }))
+  );
   const totalImpayes30Jours = impayes30Jours.reduce(
     (somme, facture) => somme + (facture.montantRestant || 0),
     0
@@ -295,7 +311,7 @@ export default function DettesPage() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs font-bold text-amber-300 flex items-center gap-2">
               <Clock className="w-4 h-4" />
-              Impayés de plus de 30 jours
+              Impayés de plus de {joursImpayes} jours
             </p>
             <span className="text-xs text-amber-200">
               {impayes30Jours.length} facture{impayes30Jours.length > 1 ? 's' : ''} •{' '}
@@ -329,7 +345,7 @@ export default function DettesPage() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs font-bold text-sky-300 flex items-center gap-2">
               <Clock className="w-4 h-4" />
-              Acomptes « Commencer » de plus de 30 jours
+              Acomptes « Commencer » de plus de {joursAcomptes} jours
             </p>
             <span className="text-xs text-sky-200">
               {acomptes30Jours.length} facture{acomptes30Jours.length > 1 ? 's' : ''} •{' '}

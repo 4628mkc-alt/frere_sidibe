@@ -26,6 +26,8 @@ export interface StoredCompanySettings {
   smtpFrom?: string;
   adminEmailNotif?: string;
   seuilStockFaible?: number;
+  alerteImpayeJours?: number;
+  alerteAcompteJours?: number;
   devise?: string;
   symboleDevise?: string;
   tvaTaux?: number;
@@ -54,6 +56,8 @@ export const defaultSettings: StoredCompanySettings = {
   smtpFrom: '',
   adminEmailNotif: '',
   seuilStockFaible: 5,
+  alerteImpayeJours: 30,
+  alerteAcompteJours: 30,
   devise: 'GNF',
   symboleDevise: 'GNF',
   tvaTaux: 18,

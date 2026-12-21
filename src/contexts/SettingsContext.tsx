@@ -30,6 +30,8 @@ export interface CompanySettings {
 
   // Configuration stock
   seuilStockFaible?: number;
+  alerteImpayeJours?: number;
+  alerteAcompteJours?: number;
 
   // Configuration monnaie & commerce
   devise?: string;
@@ -66,6 +68,8 @@ const defaultSettings: CompanySettings = {
   adminEmailNotif: '',
   // Stock
   seuilStockFaible: 5,
+  alerteImpayeJours: 30,
+  alerteAcompteJours: 30,
   // Monnaie
   devise: 'GNF',
   symboleDevise: 'GNF',

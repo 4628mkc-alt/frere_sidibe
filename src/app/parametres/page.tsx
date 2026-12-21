@@ -4,6 +4,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
 import {
   Settings,
+  Calendar,
   Sun,
   Moon,
   Image as ImageIcon,
@@ -208,6 +209,8 @@ export default function ParametresPage() {
 
   // ── Stock & Commerce
   const [seuilStockFaible, setSeuilStockFaible] = useState(5);
+  const [alerteImpayeJours, setAlerteImpayeJours] = useState(30);
+  const [alerteAcompteJours, setAlerteAcompteJours] = useState(30);
   const [devise, setDevise] = useState('GNF');
   const [symboleDevise, setSymboleDevise] = useState('GNF');
   const [tvaTaux, setTvaTaux] = useState(18);
@@ -247,6 +250,8 @@ export default function ParametresPage() {
     setSmtpFrom(settings.smtpFrom || '');
     setAdminEmailNotif(settings.adminEmailNotif || '');
     setSeuilStockFaible(settings.seuilStockFaible ?? 5);
+    setAlerteImpayeJours(settings.alerteImpayeJours ?? 30);
+    setAlerteAcompteJours(settings.alerteAcompteJours ?? 30);
     setDevise(settings.devise || 'GNF');
     setSymboleDevise(settings.symboleDevise || 'GNF');
     setTvaTaux(settings.tvaTaux ?? 18);
@@ -472,7 +477,15 @@ export default function ParametresPage() {
     e.preventDefault();
     try {
       setSavingCommerce(true);
-      const ok = await updateSettings({ seuilStockFaible, devise, symboleDevise, tvaTaux, tvaActive });
+      const ok = await updateSettings({
+        seuilStockFaible,
+        alerteImpayeJours,
+        alerteAcompteJours,
+        devise,
+        symboleDevise,
+        tvaTaux,
+        tvaActive,
+      });
       if (ok) showSuccess('Paramètres commerciaux enregistrés.', 'Commerce');
       else showError('Erreur lors de la sauvegarde.', 'Erreur');
     } finally {
@@ -1465,6 +1478,45 @@ export default function ParametresPage() {
                 </div>
                 <p className="text-xs text-slate-400">
                   Une notification SMS/Email sera envoyée automatiquement lorsqu&apos;un article passe sous ce seuil.
+                </p>
+              </div>
+
+              {/* Alertes de créances */}
+              <div className="p-5 rounded-2xl border border-slate-700 space-y-4">
+                <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                  <Calendar className="w-4 h-4 text-amber-400" />
+                  <span>Alertes des factures en retard</span>
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-400 mb-1">
+                      Factures impayées après (jours)
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={365}
+                      value={alerteImpayeJours}
+                      onChange={(e) => setAlerteImpayeJours(Number(e.target.value))}
+                      className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500 transition-all"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-400 mb-1">
+                      Acomptes « Commencer » après (jours)
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={365}
+                      value={alerteAcompteJours}
+                      onChange={(e) => setAlerteAcompteJours(Number(e.target.value))}
+                      className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500 transition-all"
+                    />
+                  </div>
+                </div>
+                <p className="text-xs text-slate-400">
+                  Ces délais alimentent les alertes de la page « Impayé ». Les deux valeurs sont actuellement à 30 jours.
                 </p>
               </div>
 
