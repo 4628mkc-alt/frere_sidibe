@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useEffect, useState } from 'react';
+import { useAuth } from '@/contexts/AuthContext';
 import {
   applyUiThemeToDocument,
   cacheUiThemeColors,
@@ -86,6 +87,8 @@ interface SettingsContextType {
   updateSettings: (newSettings: Partial<CompanySettings>) => Promise<boolean>;
   applySettings: (newSettings: Partial<CompanySettings>) => void;
   refreshSettings: () => Promise<void>;
+  /** Couleurs appliquées uniquement au compte connecté (non sauvegardées sur le serveur). */
+  saveUserColors: (colors: Partial<CompanySettings>) => void;
 }
 
 const SettingsContext = createContext<SettingsContextType>({
@@ -94,10 +97,13 @@ const SettingsContext = createContext<SettingsContextType>({
   updateSettings: async () => false,
   applySettings: () => { },
   refreshSettings: async () => { },
+  saveUserColors: () => { },
 });
 
 export function SettingsProvider({ children }: { children: React.ReactNode }) {
+  const { user } = useAuth();
   const [settings, setSettings] = useState<CompanySettings>(defaultSettings);
+  const userColorKey = `sidibe_ui_theme_cache_${user?.id || 'invite'}`;
   const [loading, setLoading] = useState(true);
 
   const fetchSettings = async () => {
@@ -188,6 +194,32 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  // Appliquer les couleurs propres au compte lors d'un changement d'utilisateur
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(userColorKey);
+      if (raw) {
+        const couleurs = JSON.parse(raw) as Partial<CompanySettings>;
+        applyUiThemeToDocument(couleurs);
+        setSettings((prev) => ({ ...prev, ...couleurs }));
+      }
+    } catch {
+      // ignore
+    }
+  }, [userColorKey]);
+
+  const saveUserColors = (colors: Partial<CompanySettings>) => {
+    const next = {
+      tabColor: colors.tabColor ?? DEFAULT_UI_THEME_COLORS.tabColor,
+      buttonColor: colors.buttonColor ?? DEFAULT_UI_THEME_COLORS.buttonColor,
+      accentColor: colors.accentColor ?? DEFAULT_UI_THEME_COLORS.accentColor,
+      sidebarBgColor: colors.sidebarBgColor ?? DEFAULT_UI_THEME_COLORS.sidebarBgColor,
+    };
+    localStorage.setItem(userColorKey, JSON.stringify(next));
+    setSettings((prev) => ({ ...prev, ...next }));
+    applyUiThemeToDocument(next);
+  };
+
   return (
     <SettingsContext.Provider
       value={{
@@ -196,6 +228,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
         updateSettings,
         applySettings,
         refreshSettings: fetchSettings,
+        saveUserColors,
       }}
     >
       {children}

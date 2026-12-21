@@ -100,7 +100,7 @@ interface BoutiqueItem {
 }
 
 export default function VentesPage() {
-  const { user, isAdmin, isGerant, isVendeur, activePointVenteId } = useAuth();
+  const { user, isAdmin, isGerant, isVendeur, activePointVenteId, hasPermission } = useAuth();
   const { showError, showSuccess, showWarning } = useToast();
   const { settings } = useSettings();
 
@@ -126,13 +126,15 @@ export default function VentesPage() {
   const [paymentMode, setPaymentMode] = useState('ESPECES');
   const [paymentNotes, setPaymentNotes] = useState('');
   const [paying, setPaying] = useState(false);
+  const [remiseCorrection, setRemiseCorrection] = useState('');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
 
-  const canDeleteInvoice = isAdmin || isGerant;
-  const canCancelSale = isAdmin || isGerant;
-  const canValidateDraft = isAdmin || isGerant || isVendeur;
-  const canEditInvoice = isAdmin || isGerant;
+  const canDeleteInvoice = hasPermission('invoices_manage');
+  const canCancelSale = hasPermission('invoices_manage');
+  const canValidateDraft = hasPermission('invoices_validate');
+  const canEditInvoice = hasPermission('invoices_manage');
+  const canPayInvoice = hasPermission('invoices_pay');
 
   const estFactureModifiable = (statut: string) =>
     statut === 'BROUILLON' || statut === 'PAYE' || statut === 'PARTIEL' || statut === 'IMPAYE';
@@ -221,6 +223,34 @@ export default function VentesPage() {
     } catch (err) {
       console.error('Erreur paiement facture:', err);
       showError('Erreur réseau lors du paiement.', 'Erreur réseau');
+    } finally {
+      setPaying(false);
+    }
+  };
+
+  const handleCorrigerRemise = async () => {
+    if (!selectedVente) return;
+    try {
+      setPaying(true);
+      const res = await fetch('/api/remises', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: selectedVente.id,
+          action: 'CORRIGER',
+          remise: Number(remiseCorrection) || 0,
+        }),
+      });
+      const json = await res.json();
+      if (!json.success) {
+        showError(json.error || 'Remise impossible.', 'Erreur remise');
+        return;
+      }
+      showSuccess(json.message || 'Remise envoyée à l’administrateur.', 'Remise transmise');
+      setSelectedVente(null);
+      await fetchVentes();
+    } catch {
+      showError('Erreur réseau lors de l’envoi de la remise.', 'Erreur réseau');
     } finally {
       setPaying(false);
     }
@@ -616,6 +646,7 @@ export default function VentesPage() {
                         onClick={() => {
                           setPaymentAmount(String(Math.round(v.montantRestant || 0)));
                           setPaymentNotes('');
+                          setRemiseCorrection(String(Math.round(v.remise || 0)));
                           setSelectedVente(v);
                         }}
                         className="text-amber-400 hover:text-amber-300 hover:underline font-mono transition-colors"
@@ -650,9 +681,13 @@ export default function VentesPage() {
                           ? 'bg-rose-500/15 text-rose-400 border border-rose-500/30'
                           : v.statutPaiement === 'ANNULEE'
                             ? 'bg-slate-500/20 text-slate-300 border border-slate-500/30'
-                            : v.statutPaiement === 'BROUILLON'
-                            ? 'bg-sky-500/15 text-sky-400 border border-sky-500/30'
-                            : v.statutPaiement === 'PAYE'
+                            : v.statutPaiement === 'EN_ATTENTE_REMISE'
+                            ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
+                            : v.statutPaiement === 'REMISE_A_CORRIGER'
+                              ? 'bg-sky-500/15 text-sky-300 border border-sky-500/30'
+                              : v.statutPaiement === 'BROUILLON'
+                                ? 'bg-sky-500/15 text-sky-400 border border-sky-500/30'
+                                : v.statutPaiement === 'PAYE'
                               ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
                               : v.statutPaiement === 'PARTIEL'
                                 ? 'bg-amber-500/15 text-amber-400 border border-amber-500/30'
@@ -663,9 +698,13 @@ export default function VentesPage() {
                           ? 'Supprimée'
                           : v.statutPaiement === 'ANNULEE'
                             ? 'Annulée'
-                            : v.statutPaiement === 'BROUILLON'
-                              ? 'Brouillon'
-                              : v.statutPaiement === 'PAYE'
+                            : v.statutPaiement === 'EN_ATTENTE_REMISE'
+                              ? 'Remise en attente'
+                              : v.statutPaiement === 'REMISE_A_CORRIGER'
+                                ? 'Remise à corriger'
+                                : v.statutPaiement === 'BROUILLON'
+                                  ? 'Brouillon'
+                                  : v.statutPaiement === 'PAYE'
                               ? 'Payé'
                               : v.statutPaiement === 'PARTIEL'
                                 ? 'Commencer'
@@ -896,6 +935,36 @@ export default function VentesPage() {
           </div>
 
           {selectedVente &&
+            ['EN_ATTENTE_REMISE', 'REMISE_A_CORRIGER'].includes(selectedVente.statutPaiement) && (
+              <div className="rounded-2xl border border-amber-500/30 bg-amber-500/5 p-4 space-y-2">
+                <p className="text-xs font-bold text-amber-300">
+                  {selectedVente.statutPaiement === 'REMISE_A_CORRIGER'
+                    ? 'L’administrateur a renvoyé la remise. Saisissez une nouvelle remise.'
+                    : 'Remise en attente de validation de l’administrateur. Vous pouvez la modifier.'}
+                </p>
+                <div className="flex flex-wrap items-end gap-2">
+                  <input
+                    type="number"
+                    min={0}
+                    max={Math.round(selectedVente.sousTotal || 0)}
+                    value={remiseCorrection}
+                    onChange={(e) => setRemiseCorrection(e.target.value)}
+                    className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-amber-400"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleCorrigerRemise}
+                    disabled={paying}
+                    className="px-4 py-2.5 rounded-xl btn-gold text-xs font-bold disabled:opacity-50"
+                  >
+                    Envoyer la remise
+                  </button>
+                </div>
+              </div>
+            )}
+
+          {selectedVente &&
+            canPayInvoice &&
             ['IMPAYE', 'PARTIEL', 'BROUILLON'].includes(selectedVente.statutPaiement) &&
             (selectedVente.montantRestant || 0) > 0 && (
               <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-4 space-y-3">

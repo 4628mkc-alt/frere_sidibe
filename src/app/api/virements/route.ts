@@ -24,7 +24,9 @@ export async function GET(req: NextRequest) {
     const ventes = await prisma.vente.findMany({
       where: {
         ...(pvId ? { pointVenteId: pvId } : {}),
-        statutPaiement: { not: 'SUPPRIMEE' },
+        statutPaiement: {
+          notIn: ['SUPPRIMEE', 'BROUILLON', 'ANNULEE', 'EN_ATTENTE_REMISE', 'REMISE_A_CORRIGER'],
+        },
       },
       select: {
         id: true,

@@ -97,7 +97,9 @@ export async function POST(request: NextRequest) {
       // Règlement par virement : le versement part directement sur le compte PDG
       let virementAuto: { reference: string; soldeReel: number } | null = null;
       let depenseAuto: { id: number; montant: number } | null = null;
-      if (modeReglement === 'VIREMENT') {
+      // Un brouillon n'envoie aucun argent dans une caisse : les mouvements
+      // ne sont créés qu'après validation de la facture.
+      if (!estBrouillon && modeReglement === 'VIREMENT') {
         const virement = await tx.clotureCaisse.create({
           data: buildAutoVirement({
             pointVenteId: vente.pointVenteId,
@@ -108,7 +110,7 @@ export async function POST(request: NextRequest) {
           }),
         });
         virementAuto = { reference: virement.reference, soldeReel: virement.soldeReel };
-      } else if (modeReglement === 'DEPENSE') {
+      } else if (!estBrouillon && modeReglement === 'DEPENSE') {
         const depense = await tx.depense.create({
           data: buildAutoDepense({
             pointVenteId: vente.pointVenteId,
@@ -121,7 +123,14 @@ export async function POST(request: NextRequest) {
         depenseAuto = { id: depense.id, montant: depense.montant };
       }
 
-      return { vente: venteMiseAJour, montantImpute, nouveauRestant, virementAuto, depenseAuto };
+      return {
+        vente: venteMiseAJour,
+        montantImpute,
+        nouveauRestant,
+        virementAuto,
+        depenseAuto,
+        draftEnAttente: estBrouillon,
+      };
     });
 
     return NextResponse.json({
@@ -131,11 +140,15 @@ export async function POST(request: NextRequest) {
           ? `Facture entièrement réglée • ${Math.round(result.virementAuto.soldeReel)} GNF virés au PDG`
           : result.depenseAuto
             ? `Facture entièrement réglée • ${Math.round(result.depenseAuto.montant)} GNF en dépense (caisse vendeur)`
-            : 'Facture entièrement réglée.'
+            : result.draftEnAttente
+              ? 'Facture entièrement réglée sur le brouillon. Validation requise avant affectation en caisse.'
+              : 'Facture entièrement réglée.'
         : result.virementAuto
           ? `Paiement enregistré • ${Math.round(result.virementAuto.soldeReel)} GNF virés au PDG`
           : result.depenseAuto
             ? `Paiement enregistré • ${Math.round(result.depenseAuto.montant)} GNF en dépense (caisse vendeur)`
+            : result.draftEnAttente
+            ? 'Acompte enregistré sur le brouillon. Aucun montant placé en caisse avant validation.'
             : 'Paiement enregistré.',
       ...result,
     });

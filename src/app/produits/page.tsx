@@ -82,7 +82,8 @@ interface Produit {
 }
 
 export default function ProduitsPage() {
-  const { canManageProducts, canCreateProducts, isAdmin, isGerant, isVendeur, isMagasinier, user, activePointVenteId } = useAuth();
+  const { canManageProducts, canCreateProducts, isAdmin, isGerant, isVendeur, isMagasinier, user, activePointVenteId, hasPermission } = useAuth();
+  const peutCreerProduit = canCreateProducts && hasPermission('products_create');
   const { settings } = useSettings();
   const { showSuccess, showError, showWarning } = useToast();
 
@@ -109,11 +110,12 @@ export default function ProduitsPage() {
   const [formPrix, setFormPrix] = useState('25000');
   const [formCout, setFormCout] = useState('15000');
   const [formStock, setFormStock] = useState('10');
+  const [formStockMin, setFormStockMin] = useState('5');
   const [formTaille, setFormTaille] = useState('Standard');
   const [formCouleur, setFormCouleur] = useState('Doré / Or');
   const [formPointDeVente, setFormPointDeVente] = useState<string>('');
   const [submitting, setSubmitting] = useState(false);
-  const [pendingNewProducts, setPendingNewProducts] = useState<Array<{ nom: string; ref?: string; description?: string; imageUrl?: string; categorieNom: string; prix: string; coutAchat: string; quantiteStock: string; taille: string; couleur: string; pointDeVenteId?: string }>>([]);
+  const [pendingNewProducts, setPendingNewProducts] = useState<Array<{ nom: string; ref?: string; description?: string; imageUrl?: string; categorieNom: string; prix: string; coutAchat: string; quantiteStock: string; stockMin: string; taille: string; couleur: string; pointDeVenteId?: string }>>([]);
 
   // Modal Edit Product
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -326,6 +328,7 @@ export default function ProduitsPage() {
     prix: formPrix,
     coutAchat: formCout,
     quantiteStock: formStock,
+    stockMin: formStockMin,
     taille: formTaille,
     couleur: formCouleur,
     pointDeVenteId: formPointDeVente || undefined,
@@ -337,6 +340,7 @@ export default function ProduitsPage() {
     setFormDescription('');
     setFormImageUrl('');
     setFormStock('10');
+    setFormStockMin('5');
     setFormTaille('Standard');
     setFormCouleur('Doré / Or');
     if (!keepPointVente) setFormPointDeVente('');
@@ -811,7 +815,7 @@ export default function ProduitsPage() {
           </button>
           
           {/* Bouton visible pour Admin, Gérant et Magasinier */}
-          {canCreateProducts ? (
+          {peutCreerProduit ? (
             <motion.button
               whileHover={{ scale: 1.03 }}
               whileTap={{ scale: 0.97 }}
@@ -1211,7 +1215,7 @@ export default function ProduitsPage() {
       {/* =========================================================================
           MODAL: AJOUT PRODUIT (Admin, Gérant et Magasinier)
       ========================================================================= */}
-      {canCreateProducts && (
+      {peutCreerProduit && (
         <AnimatedModal
           isOpen={isAddModalOpen}
           onClose={() => setIsAddModalOpen(false)}
@@ -1423,6 +1427,16 @@ export default function ProduitsPage() {
                     type="number"
                     value={formStock}
                     onChange={(e) => setFormStock(e.target.value)}
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] text-slate-400 block mb-1">Alerte stock minimal</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={formStockMin}
+                    onChange={(e) => setFormStockMin(e.target.value)}
                     className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white font-bold"
                   />
                 </div>

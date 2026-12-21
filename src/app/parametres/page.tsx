@@ -51,6 +51,7 @@ import {
   normalizeHexColor,
   UI_COLOR_PRESETS,
 } from '@/lib/themeColors';
+import { APP_BACKGROUNDS } from '@/lib/backgrounds';
 
 // ─── Toggle Switch Component ──────────────────────────────────────────────────
 function ToggleSwitch({
@@ -172,9 +173,9 @@ const MENU_GROUPES: Array<{
 ];
 
 export default function ParametresPage() {
-  const { user, isAdmin } = useAuth();
-  const { theme, setTheme } = useTheme();
-  const { settings, updateSettings, applySettings, refreshSettings } = useSettings();
+  const { user, isAdmin, isMagasinier } = useAuth();
+  const { theme, setTheme, backgroundId, setBackground } = useTheme();
+  const { settings, updateSettings, applySettings, refreshSettings, saveUserColors } = useSettings();
   const { showSuccess, showError, showWarning } = useToast();
   const [activeMenu, setActiveMenu] = useState<MenuId>('theme');
 
@@ -508,16 +509,22 @@ export default function ParametresPage() {
     e.preventDefault();
     try {
       setSavingColors(true);
-      const ok = await updateSettings({
+      const couleurs = {
         tabColor: normalizeHexColor(tabColor, DEFAULT_UI_THEME_COLORS.tabColor),
         buttonColor: normalizeHexColor(buttonColor, DEFAULT_UI_THEME_COLORS.buttonColor),
         accentColor: normalizeHexColor(accentColor, DEFAULT_UI_THEME_COLORS.accentColor),
         sidebarBgColor,
-      });
-      if (ok) {
-        showSuccess("Les couleurs des onglets, boutons et de l'interface ont été enregistrées.", 'Couleurs mises à jour');
+      };
+      if (isAdmin) {
+        const ok = await updateSettings(couleurs);
+        if (ok) {
+          showSuccess("Les couleurs des onglets, boutons et de l'interface ont été enregistrées pour tout le monde.", 'Couleurs mises à jour');
+        } else {
+          showError('Erreur lors de la sauvegarde des couleurs.', 'Erreur');
+        }
       } else {
-        showError('Erreur lors de la sauvegarde des couleurs.', 'Erreur');
+        saveUserColors(couleurs);
+        showSuccess('Ces couleurs sont appliquées uniquement à votre compte.', 'Couleurs mises à jour');
       }
     } finally {
       setSavingColors(false);
@@ -531,11 +538,16 @@ export default function ParametresPage() {
       setButtonColor(DEFAULT_UI_THEME_COLORS.buttonColor);
       setAccentColor(DEFAULT_UI_THEME_COLORS.accentColor);
       setSidebarBgColor(DEFAULT_UI_THEME_COLORS.sidebarBgColor);
-      const ok = await updateSettings({ ...DEFAULT_UI_THEME_COLORS });
-      if (ok) {
-        showSuccess('Les couleurs par défaut (Or Royal) ont été rétablies.', 'Couleurs réinitialisées');
+      if (isAdmin) {
+        const ok = await updateSettings({ ...DEFAULT_UI_THEME_COLORS });
+        if (ok) {
+          showSuccess('Les couleurs par défaut (Or Royal) ont été rétablies pour tout le monde.', 'Couleurs réinitialisées');
+        } else {
+          showError('Erreur lors de la réinitialisation des couleurs.', 'Erreur');
+        }
       } else {
-        showError('Erreur lors de la réinitialisation des couleurs.', 'Erreur');
+        saveUserColors({ ...DEFAULT_UI_THEME_COLORS });
+        showSuccess('Vos couleurs personnelles ont été réinitialisées.', 'Couleurs réinitialisées');
       }
     } finally {
       setSavingColors(false);
@@ -652,7 +664,7 @@ export default function ParametresPage() {
         <div className="px-4 py-2 rounded-2xl bg-slate-950/80 border border-slate-800 text-right">
           <span className="text-[10px] text-slate-400 block uppercase font-bold">Rôle actif</span>
           <span className="text-xs font-bold text-amber-400">
-            {isAdmin ? '👑 Admin Global' : '🛒 Vendeur'}
+            {isAdmin ? '👑 Admin Global' : isMagasinier ? '🏭 Magasinier' : '🛒 Vendeur'}
           </span>
         </div>
       </div>
@@ -730,6 +742,42 @@ export default function ParametresPage() {
               <div className="h-2 w-1/3 rounded bg-amber-500" />
               <div className="h-1.5 w-full rounded bg-slate-200" />
               <div className="h-1.5 w-4/5 rounded bg-slate-200" />
+            </div>
+          </div>
+
+          {/* Fond de l'application (propre au compte) */}
+          <div className="pt-4 border-t border-slate-800 space-y-3">
+            <div>
+              <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                <ImageIcon className="w-4 h-4 text-amber-400" />
+                Fond de l&apos;application
+              </h3>
+              <p className="text-[11px] text-slate-400 mt-1">
+                Choisissez le fond qui vous convient : il est enregistré uniquement pour votre compte.
+              </p>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+              {APP_BACKGROUNDS.map((fond) => (
+                <button
+                  key={fond.id}
+                  type="button"
+                  onClick={() => {
+                    setBackground(fond.id);
+                    showSuccess(`Fond « ${fond.label} » appliqué.`, 'Thème');
+                  }}
+                  className={`p-3 rounded-2xl border-2 text-left transition-all ${
+                    backgroundId === fond.id
+                      ? 'border-amber-400 ring-2 ring-amber-400/30'
+                      : 'border-slate-800 hover:border-slate-600'
+                  }`}
+                >
+                  <span
+                    className="block h-12 rounded-xl border border-white/10 mb-2"
+                    style={{ background: fond.css.replace('#090d16', '#151b2b') }}
+                  />
+                  <span className="text-[11px] font-bold text-white">{fond.label}</span>
+                </button>
+              ))}
             </div>
           </div>
         </div>

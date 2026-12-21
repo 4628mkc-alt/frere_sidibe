@@ -4,11 +4,12 @@ import React, { useState, useEffect } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import Header from '@/components/Header';
 import { useAuth } from '@/contexts/AuthContext';
+import { ROUTE_PERMISSIONS } from '@/lib/permissions';
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, isLoadingSession, impersonatedBy, stopImpersonation, isMagasinier } = useAuth();
+  const { user, isLoadingSession, impersonatedBy, stopImpersonation, isMagasinier, hasPermission } = useAuth();
 
   const isLoginPage = pathname === '/login';
   const isBoutiquePage = pathname === '/boutique' || pathname?.startsWith('/boutique/');
@@ -32,6 +33,16 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     }
   }, [isMagasinier, isLoadingSession, user, isLoginPage, isBoutiquePage, pathname, router]);
 
+  useEffect(() => {
+    if (!user || isLoadingSession || isLoginPage || isBoutiquePage || pathname === '/') return;
+    const droitRoute =
+      ROUTE_PERMISSIONS[pathname] ||
+      Object.entries(ROUTE_PERMISSIONS).find(
+        ([chemin]) => chemin !== '/' && pathname?.startsWith(chemin)
+      )?.[1];
+    if (droitRoute && !hasPermission(droitRoute)) router.replace('/');
+  }, [user, isLoadingSession, isLoginPage, isBoutiquePage, pathname, router, hasPermission]);
+
   // Les pages publiques (login et boutique vitrine) ne s'affichent pas avec la sidebar ERP
   if (isLoginPage || isBoutiquePage) {
     return <div className="min-h-screen bg-[#090d16] text-slate-100">{children}</div>;
@@ -52,12 +63,20 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   }
 
   return (
-    <div className="min-h-screen bg-[#090d16] text-slate-100 flex flex-col">
+    <div className="min-h-screen bg-app text-slate-100 flex flex-col">
       <div className="flex flex-col min-h-screen w-full">
         {impersonatedBy && (
           <div className="sticky top-0 z-[60] flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 bg-rose-600 text-white text-sm">
             <span>
-              Vous êtes connecté en tant que <strong>{user?.nom}</strong> ({user?.role === 'GERANT' ? 'Gérant' : 'Vendeur'}) — session ouverte par {impersonatedBy.nom}
+              Vous êtes connecté en tant que <strong>{user?.nom}</strong> (
+              {user?.role === 'ADMIN'
+                ? 'Admin'
+                : user?.role === 'GERANT'
+                  ? 'Gérant'
+                  : user?.role === 'MAGASINIER'
+                    ? 'Magasinier'
+                    : 'Vendeur'}
+              ) — session ouverte par {impersonatedBy.nom}
             </span>
             <button
               type="button"

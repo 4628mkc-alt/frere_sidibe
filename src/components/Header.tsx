@@ -4,6 +4,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
+  Menu,
+  BadgePercent,
   ShoppingCart,
   Bell,
   Search,
@@ -22,6 +24,7 @@ import {
 } from 'lucide-react';
 import { useRouter, usePathname } from 'next/navigation';
 import { navItems, countForHref, type AlertCounts } from '@/components/Sidebar';
+import { ROUTE_PERMISSIONS } from '@/lib/permissions';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSettings } from '@/contexts/SettingsContext';
 import { useTheme } from '@/contexts/ThemeContext';
@@ -42,10 +45,12 @@ interface NotificationItem {
 export default function Header() {
   const router = useRouter();
   const pathname = usePathname();
-  const { user, activePointVenteId, activePointVenteNom, logout, isAdmin, isGerant, isMagasinier } = useAuth();
+  const { user, activePointVenteId, activePointVenteNom, logout, isAdmin, isGerant, isMagasinier, hasPermission } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const { settings } = useSettings();
   const [notifOpen, setNotifOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [remisesCount, setRemisesCount] = useState(0);
   const [alertCounts, setAlertCounts] = useState<AlertCounts>({
     commandes: 0,
     virements: 0,
@@ -55,6 +60,7 @@ export default function Header() {
   });
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const mobileMenuRef = useRef<HTMLDivElement>(null);
 
   const fetchNotifs = async () => {
     try {
@@ -99,9 +105,28 @@ export default function Header() {
   }, [activePointVenteId]);
 
   useEffect(() => {
+    if (!isAdmin) return;
+    const charger = async () => {
+      try {
+        const res = await fetch('/api/remises');
+        const json = await res.json();
+        setRemisesCount(Array.isArray(json.ventes) ? json.ventes.length : 0);
+      } catch {
+        // ignore
+      }
+    };
+    charger();
+    const interval = setInterval(charger, 15000);
+    return () => clearInterval(interval);
+  }, [isAdmin]);
+
+  useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
         setNotifOpen(false);
+      }
+      if (mobileMenuRef.current && !mobileMenuRef.current.contains(event.target as Node)) {
+        setMobileMenuOpen(false);
       }
     }
     document.addEventListener('mousedown', handleClickOutside);
@@ -125,21 +150,39 @@ export default function Header() {
     }
   };
 
-  const menuLinks = isMagasinier
-    ? navItems.filter((item) => item.href === '/produits')
-    : navItems.filter((item) =>
-        [
-          '/',
-          '/ventes',
-          '/produits',
-          '/clients',
-          '/banque-caisse',
-          '/boutique',
-          '/commandes',
-          '/parametres',
-          ...(isAdmin || isGerant ? ['/rapports', '/achats'] : []),
-        ].includes(item.href)
-      );
+  const menuLinks = [
+    ...(
+      isMagasinier
+        ? navItems.filter((item) => item.href === '/produits')
+        : navItems.filter((item) =>
+            [
+              '/',
+              '/ventes',
+              '/produits',
+              '/clients',
+              '/banque-caisse',
+              '/boutique',
+              '/commandes',
+              '/parametres',
+              ...(isAdmin || isGerant ? ['/rapports', '/achats'] : []),
+            ].includes(item.href)
+          )
+    ),
+    ...(isAdmin
+      ? [
+          {
+            href: '/remises',
+            label: 'REMISES À VALIDER',
+            icon: BadgePercent,
+            badge: remisesCount > 0 ? String(remisesCount) : null,
+            section: 'main' as const,
+          },
+        ]
+      : []),
+  ].filter((item) => {
+    const droit = ROUTE_PERMISSIONS[item.href];
+    return !droit || hasPermission(droit);
+  });
 
   // Les sous-pages restent rattachées à leur menu parent dans la barre du haut.
   const sousMenus: Record<string, string[]> = {
@@ -163,10 +206,20 @@ export default function Header() {
           alt={settings.companyName || 'Logo ETS GFC'}
           className="w-9 h-9 rounded-xl object-cover border border-amber-500/30"
         />
-        <div className="leading-tight">
-          <p className="text-[20px] font-black text-white tracking-wide">
-            {settings.companyName || 'ETS GFC'}   -      <span className="text-[15px] text-yellow-400 truncate max-w-[160px]">
-            {isAdmin ? 'Administration' : user?.pointVenteNom || activePointVenteNom || 'Boutique'}</span>
+        <div className="leading-tight min-w-0">
+          <p className="text-[15px] sm:text-[20px] font-black text-white tracking-wide truncate max-w-[170px] sm:max-w-none">
+            {settings.companyName || 'ETS GFC'}
+          </p>
+          <p className="text-[10px] sm:text-[11px] font-semibold text-amber-400 truncate max-w-[170px] sm:max-w-none">
+            {user?.pointVenteNom || activePointVenteNom || 'Boutique'}
+            {' • '}
+            {isAdmin
+              ? 'Administration'
+              : isMagasinier
+                ? 'Magasinier'
+                : isGerant
+                  ? 'Gérant'
+                  : 'Vendeur'}
           </p>
         </div>
       </div>
@@ -324,7 +377,7 @@ export default function Header() {
         </Link> */}
 
         {/* Onglets de navigation visibles sur la ligne du bouton déconnexion */}
-        <nav className="flex items-center gap-1 max-w-[70vw] overflow-x-auto scrollbar-hide">
+        <nav className="hidden lg:flex items-center gap-1 max-w-[70vw] overflow-x-auto scrollbar-hide">
           {menuLinks.map((item) => {
             const active = isOngletActif(item.href);
             const count = countForHref(item.href, alertCounts);
@@ -333,7 +386,7 @@ export default function Header() {
                 key={item.href}
                 href={item.href}
                 title={item.label}
-                className={`shrink-0 px-2.5 py-1.5 rounded-lg text-[13px] font-semibold whitespace-nowrap transition-colors ${
+                className={`shrink-0 px-2.5 py-1.5 rounded-lg text-[12px] font-semibold whitespace-nowrap transition-colors ${
                   active
                     ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
                     : 'text-white hover:text-white hover:bg-slate-800 border border-transparent'
@@ -353,6 +406,60 @@ export default function Header() {
             );
           })}
         </nav>
+
+        {/* Bouton menu pour mobile */}
+        <div className="relative lg:hidden" ref={mobileMenuRef}>
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen((value) => !value)}
+            title="Ouvrir le menu"
+            aria-label="Ouvrir le menu"
+            className="p-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 hover:text-white hover:bg-slate-800 transition-colors flex items-center gap-1.5"
+          >
+            <Menu className="w-4 h-4" />
+            <span className="text-[11px] font-bold">Menu</span>
+          </button>
+
+          <AnimatePresence>
+            {mobileMenuOpen && (
+              <motion.div
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: 8 }}
+                transition={{ duration: 0.15 }}
+                className="absolute right-0 top-full mt-2 w-64 max-h-[70vh] overflow-y-auto rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl z-50 p-2"
+              >
+                {menuLinks.length === 0 ? (
+                  <p className="px-3 py-3 text-xs text-slate-500">Aucun menu disponible.</p>
+                ) : (
+                  menuLinks.map((item) => {
+                    const active = isOngletActif(item.href);
+                    const count = countForHref(item.href, alertCounts);
+                    return (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        onClick={() => setMobileMenuOpen(false)}
+                        className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
+                          active
+                            ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
+                            : 'text-slate-300 hover:text-white hover:bg-slate-800 border border-transparent'
+                        }`}
+                      >
+                        <span>{item.label}</span>
+                        {count > 0 || item.badge ? (
+                          <span className="text-[10px] text-amber-300 font-bold">
+                            {count > 0 ? count : item.badge}
+                          </span>
+                        ) : null}
+                      </Link>
+                    );
+                  })
+                )}
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
 
         {/* User menu / logout */}
         <button

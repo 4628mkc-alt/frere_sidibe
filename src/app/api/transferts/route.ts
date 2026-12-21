@@ -106,13 +106,8 @@ export async function POST(req: NextRequest) {
       if (!vId || isNaN(qte) || qte <= 0) {
         return NextResponse.json({ success: false, error: 'Quantité invalide' }, { status: 400 });
       }
-      const dispo = origMap.get(vId) ?? 0;
-      if (dispo < qte) {
-        return NextResponse.json({
-          success: false,
-          error: `Stock insuffisant pour "${varMap.get(vId)}" (disponible: ${dispo}, demandé: ${qte})`,
-        }, { status: 400 });
-      }
+      // Le transfert est autorisé même si le stock source est à 0 : le magasinier
+      // peut enregistrer une entrée puis l'expédier immédiatement.
     }
 
     const ref = `TRF-${Date.now().toString().slice(-8)}`;
@@ -161,10 +156,11 @@ export async function POST(req: NextRequest) {
         const qteAvantOrig = origMap.get(vId) ?? 0;
         const qteAvantDest = destMap.get(vId) ?? 0;
 
-        // Decrement stock at origin
-        await tx.stockParPoint.update({
+        // Decrement stock at origin (crée la ligne si elle n'existe pas encore)
+        await tx.stockParPoint.upsert({
           where: { varianteId_pointDeVenteId: { varianteId: vId, pointDeVenteId: origId } },
-          data: { quantite: { decrement: qte } },
+          update: { quantite: { decrement: qte } },
+          create: { varianteId: vId, pointDeVenteId: origId, quantite: -qte },
         });
 
         // Increment or create stock at destination

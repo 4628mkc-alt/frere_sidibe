@@ -22,7 +22,7 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { nom, login, telephone, email, role, pointVenteId, ville, profil, motDePasse } = body;
+    const { nom, login, telephone, email, role, pointVenteId, ville, profil, motDePasse, permissions } = body;
 
     if (!nom || !login) {
       return NextResponse.json({ success: false, error: 'Nom et login sont obligatoires' }, { status: 400 });
@@ -35,6 +35,7 @@ export async function POST(req: NextRequest) {
         telephone: telephone || null,
         email: email || null,
         role: role || 'VENDEUR',
+        permissions: permissions ? JSON.stringify(permissions) : null,
         pointVenteId: pointVenteId ? parseInt(pointVenteId) : null,
         ville: ville || 'Kankan',
         profil: profil || null,
@@ -60,7 +61,7 @@ export async function POST(req: NextRequest) {
 export async function PATCH(req: NextRequest) {
   try {
     const body = await req.json();
-    const { id, nom, login, telephone, email, role, pointVenteId, ville, profil, active, motDePasse } = body;
+    const { id, nom, login, telephone, email, role, pointVenteId, ville, profil, active, motDePasse, permissions } = body;
 
     if (!id) return NextResponse.json({ success: false, error: 'ID requis' }, { status: 400 });
 
@@ -72,6 +73,7 @@ export async function PATCH(req: NextRequest) {
         ...(telephone !== undefined && { telephone }),
         ...(email !== undefined && { email }),
         ...(role !== undefined && { role }),
+        ...(permissions !== undefined && { permissions: JSON.stringify(permissions) }),
         ...(pointVenteId !== undefined && { pointVenteId: pointVenteId ? parseInt(pointVenteId) : null }),
         ...(ville !== undefined && { ville }),
         ...(profil !== undefined && { profil }),

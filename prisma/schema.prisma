@@ -16,7 +16,8 @@ model User {
   email        String?  @unique
   motDePasse   String   @default("123456") @map("mot_de_passe")
   profil       String?
-  role         String   @default("VENDEUR") // ADMIN, GERANT, VENDEUR
+  role         String   @default("VENDEUR") // ADMIN, GERANT, VENDEUR, MAGASINIER
+  permissions  String?  @map("permissions") // liste JSON des droits accordés
   active       Boolean  @default(true)
   pointVenteId Int?     @map("point_vente_id")
   ville        String?  @default("Kankan")

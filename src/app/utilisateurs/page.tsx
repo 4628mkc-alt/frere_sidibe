@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   Users,
   UserPlus,
+  Boxes,
   User,
   Shield,
   Store,
@@ -28,6 +29,7 @@ import {
   LogIn,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { PERMISSION_GROUPS, DEFAULT_ROLE_PERMISSIONS, resolvePermissions } from '@/lib/permissions';
 import { useToast } from '@/contexts/ToastContext';
 
 interface PointDeVenteSimple {
@@ -50,12 +52,14 @@ interface UserData {
   pointVenteId?: number;
   pointVenteDefaut?: PointDeVenteSimple | null;
   dateCreation: string;
+  permissions?: string | string[] | null;
 }
 
 const ROLE_CONFIG: Record<string, { label: string; color: string; icon: React.ElementType }> = {
   ADMIN: { label: 'Administrateur', color: 'bg-amber-500/20 text-amber-400 border-amber-500/30', icon: Shield },
   GERANT: { label: 'Gérant', color: 'bg-blue-500/20 text-blue-400 border-blue-500/30', icon: Building2 },
   VENDEUR: { label: 'Vendeur', color: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30', icon: Store },
+  MAGASINIER: { label: 'Magasinier', color: 'bg-sky-500/20 text-sky-400 border-sky-500/30', icon: Boxes },
 };
 
 function InputField({ label, id, ...props }: { label: string; id: string } & React.InputHTMLAttributes<HTMLInputElement>) {
@@ -96,6 +100,7 @@ interface UserFormData {
   ville: string;
   profil: string;
   motDePasse: string;
+  permissions: string[];
 }
 
 function UserModal({
@@ -120,6 +125,7 @@ function UserModal({
     ville: user?.ville || 'Kankan',
     profil: user?.profil || '',
     motDePasse: '',
+    permissions: resolvePermissions(user?.role, user?.permissions),
   });
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -192,8 +198,17 @@ function UserModal({
             <InputField label="Identifiant (Login) *" id="login" value={form.login} onChange={set('login')} placeholder="vendeur.Kankan" required />
           </div>
 
-          <SelectField label="Rôle *" id="role" value={form.role} onChange={set('role')}>
+          <SelectField
+            label="Rôle *"
+            id="role"
+            value={form.role}
+            onChange={(e) => {
+              const role = e.target.value;
+              setForm((f) => ({ ...f, role, permissions: DEFAULT_ROLE_PERMISSIONS[role] || [] }));
+            }}
+          >
             <option value="VENDEUR">Vendeur</option>
+            <option value="MAGASINIER">Magasinier</option>
             <option value="GERANT">Gérant</option>
             <option value="ADMIN">Administrateur Général</option>
           </SelectField>
@@ -265,6 +280,51 @@ function UserModal({
                 ? 'Saisissez un nouveau mot de passe uniquement si vous souhaitez réinitialiser ou changer les accès de cet utilisateur.'
                 : 'Saisissez le mot de passe souhaité, ou laissez vide pour appliquer automatiquement 123456.'}
             </p>
+          </div>
+
+          {/* Droits d'accès */}
+          <div className="space-y-3 p-4 rounded-2xl bg-slate-950/80 border border-slate-800">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <p className="text-[12px] font-bold text-amber-400 flex items-center gap-1.5">
+                <Shield className="w-3.5 h-3.5" />
+                DROITS D&apos;ACCES
+              </p>
+              <button
+                type="button"
+                onClick={() => setForm((f) => ({ ...f, permissions: DEFAULT_ROLE_PERMISSIONS[f.role] || [] }))}
+                className="text-[12px] font-bold text-amber-400 hover:text-amber-300"
+              >
+                Réinitialiser
+              </button>
+            </div>
+            {PERMISSION_GROUPS.map((group) => (
+              <div key={group.label} className="space-y-1.5">
+                <p className="text-[12px] font-bold uppercase tracking-wider text-slate-500">{group.label}</p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-1">
+                  {group.items.map((item) => (
+                    <label
+                      key={item.key}
+                      className="flex items-start gap-2 text-[12px] text-slate-300 cursor-pointer hover:text-white"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={form.permissions.includes(item.key)}
+                        onChange={(e) =>
+                          setForm((f) => ({
+                            ...f,
+                            permissions: e.target.checked
+                              ? [...f.permissions, item.key]
+                              : f.permissions.filter((k) => k !== item.key),
+                          }))
+                        }
+                        className="mt-0.5 w-3.5 h-3.5 accent-amber-400 flex-shrink-0"
+                      />
+                      <span>{item.label}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            ))}
           </div>
 
           {error && (
@@ -438,7 +498,7 @@ export default function UsersPage() {
           />
         </div>
         <div className="flex gap-2">
-          {['all', 'ADMIN', 'GERANT', 'VENDEUR'].map((role) => (
+          {['all', 'ADMIN', 'GERANT', 'VENDEUR', 'MAGASINIER'].map((role) => (
             <button
               key={role}
               onClick={() => setFilterRole(role)}

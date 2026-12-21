@@ -102,15 +102,15 @@ export default function RootLayout({
         />
       </head>
       <body className="antialiased bg-[#090d16] text-slate-100" suppressHydrationWarning>
-        <ThemeProvider>
-          <SettingsProvider>
-            <AuthProvider>
+        <AuthProvider>
+          <ThemeProvider>
+            <SettingsProvider>
               <ToastProvider>
                 <DashboardLayout>{children}</DashboardLayout>
               </ToastProvider>
-            </AuthProvider>
-          </SettingsProvider>
-        </ThemeProvider>
+            </SettingsProvider>
+          </ThemeProvider>
+        </AuthProvider>
       </body>
     </html>
   );

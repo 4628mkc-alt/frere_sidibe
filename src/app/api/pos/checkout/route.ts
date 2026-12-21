@@ -51,6 +51,10 @@ export async function POST(request: NextRequest) {
       brouillon = false,
     } = body;
     const actorId = getActorId(request) ?? (parseInt(String(vendeurId ?? '')) || null);
+    const acteur = actorId
+      ? await prisma.user.findUnique({ where: { id: actorId }, select: { role: true } })
+      : null;
+    const estAdminCreateur = acteur?.role === 'ADMIN';
 
     if (!cartItems || cartItems.length === 0) {
       return NextResponse.json({ success: false, error: 'Le panier est vide' }, { status: 400 });
@@ -79,7 +83,17 @@ export async function POST(request: NextRequest) {
     const paye = Math.max(0, parseAmount(montantPaye));
     const restant = Math.max(0, totalVente - paye);
     const estBrouillon = brouillon === true || brouillon === 'true';
-    const statutPaiement = estBrouillon ? 'BROUILLON' : restant <= 0 ? 'PAYE' : paye > 0 ? 'PARTIEL' : 'IMPAYE';
+    // Toute remise saisie par un non-admin doit être approuvée avant validation.
+    const attenteRemise = remise > 0 && !estAdminCreateur;
+    const statutPaiement = estBrouillon
+      ? 'BROUILLON'
+      : attenteRemise
+        ? 'EN_ATTENTE_REMISE'
+        : restant <= 0
+          ? 'PAYE'
+          : paye > 0
+            ? 'PARTIEL'
+            : 'IMPAYE';
     const referenceVente = (typeof clientReference === 'string' && clientReference.trim())
       ? clientReference.trim()
       : (typeof offlineId === 'string' && offlineId.trim() ? `VTE-OFF-${offlineId.trim().slice(-12)}` : `VTE-${Date.now().toString().slice(-6)}`);
@@ -221,7 +235,7 @@ export async function POST(request: NextRequest) {
 
         // 3. Récupérer en 2 requêtes groupées toutes les variantes et stocks boutique (ultra-rapide)
         // Pour un brouillon, on ne touche ni au stock ni aux mouvements.
-        const validVarianteIds: number[] = estBrouillon ? [] : lignesVente
+        const validVarianteIds: number[] = estBrouillon || attenteRemise ? [] : lignesVente
           .map((item) => item.varianteId)
           .filter((id): id is number => typeof id === 'number' && Number.isFinite(id));
 
@@ -326,7 +340,7 @@ export async function POST(request: NextRequest) {
         }
 
         // 4. Mettre à jour la dette du client si vente à crédit ou acompte partiel
-        if (!estBrouillon && finalClientId && restant > 0) {
+        if (!estBrouillon && !attenteRemise && finalClientId && restant > 0) {
           await tx.client.update({
             where: { id: finalClientId },
             data: {
@@ -346,7 +360,13 @@ export async function POST(request: NextRequest) {
             totalFacture: totalVente,
             sousTotal,
             remise,
-            statut: estBrouillon ? 'BROUILLON' : statutPaiement === 'PAYE' ? 'COMMENCER' : 'IMPAYEE',
+            statut: estBrouillon
+              ? 'BROUILLON'
+              : attenteRemise
+                ? 'EN_ATTENTE_REMISE'
+                : statutPaiement === 'PAYE'
+                  ? 'COMMENCER'
+                  : 'IMPAYEE',
             lignes: {
               create: lignesVente.map((item) => ({
                 varianteId: item.varianteId,
@@ -363,7 +383,7 @@ export async function POST(request: NextRequest) {
         // et apparaît dans Banque|Caisse comme un virement validé.
         let virementAuto: { reference: string; soldeReel: number } | null = null;
         let depenseAuto: { id: number; montant: number } | null = null;
-        if (!estBrouillon && paye > 0) {
+        if (!estBrouillon && !attenteRemise && paye > 0) {
           if (modePaiement === 'VIREMENT') {
             const virement = await tx.clotureCaisse.create({
               data: buildAutoVirement({
@@ -410,13 +430,16 @@ export async function POST(request: NextRequest) {
       pointDeVente: pdv,
       message: estBrouillon
         ? 'Facture enregistrée en brouillon'
-        : result.virementAuto
+        : attenteRemise
+          ? `Facture en attente de validation de la remise (${Math.round(remise)} GNF).`
+          : result.virementAuto
           ? `Vente validée • ${Math.round(result.virementAuto.soldeReel)} GNF virés au PDG (${result.virementAuto.reference})`
           : result.depenseAuto
             ? `Vente validée • ${Math.round(result.depenseAuto.montant)} GNF enregistrés en dépense (caisse vendeur)`
             : 'Vente validée avec succès',
       virementAuto: result.virementAuto,
       depenseAuto: result.depenseAuto,
+      attenteRemise,
     });
   } catch (error: unknown) {
     console.error('Erreur Checkout POS:', error);

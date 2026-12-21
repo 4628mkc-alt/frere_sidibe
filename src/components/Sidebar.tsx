@@ -130,7 +130,14 @@ export default function Sidebar({ isOpen, setIsOpen, hidden = false, onHide }: S
 
   const displayName = user?.nom?.split(' ')[0] || 'Admin';
   const displayInitial = displayName[0]?.toUpperCase() || 'A';
-  const roleLabel = user?.role === 'ADMIN' ? 'Admin Global' : user?.role === 'GERANT' ? 'Gérant' : 'Vendeur';
+  const roleLabel =
+    user?.role === 'ADMIN'
+      ? 'Admin Global'
+      : user?.role === 'GERANT'
+        ? 'Gérant'
+        : user?.role === 'MAGASINIER'
+          ? 'Magasinier'
+          : 'Vendeur';
 
   // Les vendeurs ne doivent pas voir les menus Achats Fournisseurs ni Rapports & Finances
   const visibleNavItems = navItems.filter((item) => {

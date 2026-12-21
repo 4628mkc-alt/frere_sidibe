@@ -169,7 +169,10 @@ export default function PosPage() {
   const [modePaiement, setModePaiement] = useState<string>('ESPECES');
   const [remise, setRemise] = useState<string>('0');
   const [montantRecu, setMontantRecu] = useState<string>('');
-  const [venteBrouillon, setVenteBrouillon] = useState(false);
+  const estBrouillon = modePaiement === 'BROUILLON';
+  const [pendingRemiseId, setPendingRemiseId] = useState<number | null>(null);
+  const [pendingRemiseReference, setPendingRemiseReference] = useState<string | null>(null);
+  const [attenteRemise, setAttenteRemise] = useState(false);
   const [checkoutLoading, setCheckoutLoading] = useState(false);
 
   // Receipt Modal
@@ -431,13 +434,98 @@ export default function PosPage() {
       setClientNom(clientSearch.trim());
     }
     setMontantRecu(String(totalNet));
-    setVenteBrouillon(false);
+    setModePaiement('ESPECES');
+    setPendingRemiseId(null);
+    setPendingRemiseReference(null);
+    setAttenteRemise(false);
     setIsCheckoutModalOpen(true);
   };
+
+  // Surveille la décision de l'admin pendant que le modal reste ouvert
+  useEffect(() => {
+    if (!isCheckoutModalOpen || !pendingRemiseId) return;
+    let actif = true;
+    const verifier = async () => {
+      try {
+        const res = await fetch('/api/remises');
+        const json = await res.json();
+        const vente = (json.ventes || []).find((v: { id: number }) => v.id === pendingRemiseId);
+        if (!actif) return;
+        if (!vente) {
+          let annulee = false;
+          try {
+            const check = await fetch(
+              `/api/ventes?q=${encodeURIComponent(pendingRemiseReference || '')}`
+            );
+            const checkJson = await check.json();
+            const retrouvee = (checkJson.ventes || []).find(
+              (v: { id: number }) => v.id === pendingRemiseId
+            );
+            annulee = retrouvee?.statutPaiement === 'ANNULEE';
+          } catch {
+            // on considère que la remise a été validée
+          }
+          setAttenteRemise(false);
+          setPendingRemiseId(null);
+          setPendingRemiseReference(null);
+          setIsCheckoutModalOpen(false);
+          clearCart();
+          setModePaiement('ESPECES');
+          if (annulee) {
+            showError('L\'administrateur a annulé cette vente.', 'Vente annulée');
+          } else {
+            showSuccess('Remise validée par l\'administrateur. Vente enregistrée.', 'Vente validée');
+          }
+          return;
+        }
+        if (vente.statutPaiement === 'REMISE_A_CORRIGER' && attenteRemise) {
+          setAttenteRemise(false);
+          showWarning('L\'administrateur a renvoyé la remise. Modifiez-la puis validez à nouveau.', 'Remise à corriger');
+        }
+      } catch {
+        // on réessaiera au prochain intervalle
+      }
+    };
+    verifier();
+    const interval = setInterval(verifier, 3000);
+    return () => {
+      actif = false;
+      clearInterval(interval);
+    };
+  }, [isCheckoutModalOpen, pendingRemiseId, pendingRemiseReference, attenteRemise]);
 
   // Submit Checkout
   const handleValidateSale = async () => {
     if (cart.length === 0) return;
+
+    // La vente avait été renvoyée par l'admin : on soumet la nouvelle remise
+    // sur la même vente, sans recréer de facture.
+    if (pendingRemiseId && !attenteRemise) {
+      try {
+        setCheckoutLoading(true);
+        const res = await fetch('/api/remises', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            id: pendingRemiseId,
+            action: 'CORRIGER',
+            remise: remiseMontant,
+          }),
+        });
+        const json = await res.json();
+        if (json.success) {
+          setAttenteRemise(true);
+          showSuccess('Nouvelle remise envoyée à l\'administrateur.', 'Remise transmise');
+        } else {
+          showError(json.error || 'Envoi de la remise impossible.', 'Erreur remise');
+        }
+      } catch {
+        showError('Erreur réseau lors de l\'envoi de la remise.', 'Erreur réseau');
+      } finally {
+        setCheckoutLoading(false);
+      }
+      return;
+    }
 
     const nomFinal = clientNom.trim() || selectedClient?.nom || clientSearch.trim();
     const telFinal = clientTelephone.trim() || selectedClient?.telephone || '';
@@ -452,7 +540,7 @@ export default function PosPage() {
       showWarning('Veuillez renseigner le num?ro de t?l?phone du client.');
       return;
     }
-    if (!targetPointVenteId && !venteBrouillon) {
+    if (!targetPointVenteId && !estBrouillon) {
       showWarning('Sélectionnez la boutique de vente avant de valider.');
       return;
     }
@@ -479,7 +567,7 @@ export default function PosPage() {
       modePaiement: modePaiement === 'ORANGE_MONEY' && orangeMoneyRef ? `ORANGE_MONEY (R?f: ${orangeMoneyRef})` : modePaiement,
       montantPaye: modePaiement === 'CREDIT' ? 0 : montantPayeNumerique,
       remise: remiseMontant,
-      brouillon: venteBrouillon,
+      brouillon: estBrouillon,
       pointVenteId: targetPointVenteId,
       vendeurId: user?.id,
       notes: orangeMoneyRef ? `R?f Orange Money: ${orangeMoneyRef}` : undefined,
@@ -529,7 +617,7 @@ export default function PosPage() {
       setIsCheckoutModalOpen(false);
       setIsReceiptModalOpen(true);
       clearCart();
-      setVenteBrouillon(false);
+      setModePaiement('ESPECES');
       showWarning('Connexion faible/absente : vente enregistr?e hors ligne. Elle sera synchronis?e automatiquement.', 'Vente en attente de synchro');
     };
 
@@ -556,6 +644,16 @@ export default function PosPage() {
         return;
       }
       if (json.success) {
+        if (json.attenteRemise || json.vente?.statutPaiement === 'EN_ATTENTE_REMISE') {
+          setPendingRemiseId(json.vente?.id || null);
+          setPendingRemiseReference(json.vente?.reference || null);
+          setAttenteRemise(true);
+          showSuccess(
+            'Facture envoyée pour validation de la remise. Cette fenêtre reste ouverte.',
+            'Remise en attente'
+          );
+          return;
+        }
         const pdvSale = json.vente?.pointVente || json.pointDeVente;
         const bVille = pdvSale?.ville || user?.boutiqueVille || user?.ville || 'Guin?e';
         const bNom = pdvSale?.nom || activePointVenteNom || user?.pointVenteNom || 'ETSGFC Boutique';
@@ -592,8 +690,8 @@ export default function PosPage() {
         setIsCheckoutModalOpen(false);
         setIsReceiptModalOpen(true);
         clearCart();
-        setVenteBrouillon(false);
-        showSuccess(json.deduped ? 'Vente d?j? synchronis?e.' : venteBrouillon ? 'Facture enregistr?e en brouillon.' : 'La vente a ?t? enregistr?e.', venteBrouillon ? 'Brouillon' : 'Vente valid?e');
+        setModePaiement('ESPECES');
+        showSuccess(json.deduped ? 'Vente d?j? synchronis?e.' : estBrouillon ? 'Facture enregistr?e en brouillon.' : 'La vente a ?t? enregistr?e.', estBrouillon ? 'Brouillon' : 'Vente valid?e');
       } else {
         showError(json.error || 'Erreur lors de la vente', 'Erreur vente');
       }
@@ -1200,6 +1298,7 @@ export default function PosPage() {
                 { id: 'CREDIT', label: 'IMPAYE (Dette)', icon: Receipt },
                 { id: 'VIREMENT', label: 'CAISSE PDG', icon: CreditCard },
                 { id: 'DEPENSE', label: 'DEPENSE (- Caisse)', icon: TrendingDown },
+                { id: 'BROUILLON', label: 'BROUILLON', icon: FileText },
               ].map((m) => {
                 const Icon = m.icon;
                 const isSelected = modePaiement === m.id;
@@ -1208,7 +1307,7 @@ export default function PosPage() {
                     key={m.id}
                     onClick={() => {
                       setModePaiement(m.id);
-                      if (m.id === 'CREDIT') setMontantRecu('0');
+                      if (m.id === 'CREDIT' || m.id === 'BROUILLON') setMontantRecu('0');
                       else setMontantRecu(String(totalNet));
                     }}
                     className={`p-3 rounded-2xl border text-left flex items-center gap-2.5 transition-all ${isSelected
@@ -1231,25 +1330,6 @@ export default function PosPage() {
               </p>
             )}
 
-            {/* Option facture en brouillon */}
-            <label className="mt-4 flex items-start gap-3 p-3.5 rounded-2xl bg-sky-500/10 border border-sky-500/30 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={venteBrouillon}
-                onChange={(e) => {
-                  setVenteBrouillon(e.target.checked);
-                  if (e.target.checked) setMontantRecu('0');
-                  else setMontantRecu(String(totalNet));
-                }}
-                className="mt-0.5 w-4 h-4 accent-sky-400"
-              />
-              <span className="text-xs text-sky-100">
-                <span className="block font-bold text-sky-300">Mettre la facture en brouillon</span>
-                <span className="block text-slate-400 mt-0.5">
-                  Le stock n'est pas décrémenté. La vente sera finalisée depuis le dash admin.
-                </span>
-              </span>
-            </label>
           </div>
 
           {/* Special Orange Money Banner with Merchant Code */}
@@ -1286,10 +1366,10 @@ export default function PosPage() {
 
           {/* Amount inputs */}
           {modePaiement !== 'CREDIT' && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-1 gap-4">
               <div>
                 <label className="text-xls font-semibold text-slate-300 block mb-1">
-                  Montant Reçu :
+                  MONTANT TOTAL FACTURE :
                 </label>
                 <div className="relative">
                   <input
@@ -1304,6 +1384,7 @@ export default function PosPage() {
                 </div>
               </div>
 
+              {/*masquer monnaie à rendre 
               <div>
                 <label className="text-xls font-semibold text-slate-300 block mb-1">
                   Monnaie à rendre :
@@ -1311,7 +1392,7 @@ export default function PosPage() {
                 <div className="py-2.5 px-4 rounded-xl bg-slate-900/80 border border-slate-800 text-base font-black text-emerald-400">
                   {formatCurrency(monnaieARendre)}
                 </div>
-              </div>
+              </div>*/}
             </div>
           )}
 
@@ -1326,6 +1407,12 @@ export default function PosPage() {
             </div>
           )}
 
+          {attenteRemise && (
+            <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-300">
+              Remise envoyée à l&apos;administrateur. Cette fenêtre reste ouverte : elle se fermera automatiquement dès qu&apos;il aura validé ou modifié la remise.
+            </div>
+          )}
+
           {/* Modal Action Buttons */}
           <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-800">
             <button
@@ -1337,16 +1424,18 @@ export default function PosPage() {
             <motion.button
               whileHover={{ scale: 1.03 }}
               whileTap={{ scale: 0.97 }}
-              disabled={checkoutLoading}
+              disabled={checkoutLoading || attenteRemise}
               onClick={handleValidateSale}
               className="btn-gold px-6 py-2.5 rounded-xl text-xs font-black shadow-lg flex items-center gap-2"
             >
-              {checkoutLoading ? (
+              {attenteRemise ? (
+                <span>En attente de l&apos;administrateur...</span>
+              ) : checkoutLoading ? (
                 <span>Validation en cours...</span>
               ) : (
                 <>
                   <CheckCircle className="w-4 h-4" />
-                  <span>{venteBrouillon ? 'Enregistrer le brouillon' : 'VALIDER LA FACTURE'}</span>
+                  <span>{estBrouillon ? 'Enregistrer le brouillon' : 'VALIDER LA FACTURE'}</span>
                 </>
               )}
             </motion.button>

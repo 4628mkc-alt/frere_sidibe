@@ -221,6 +221,7 @@ export async function POST(request: NextRequest) {
       prix,
       coutAchat,
       quantiteStock,
+      stockMin,
       taille,
       couleur,
       pointDeVenteId, // boutique sélectionnée par l'utilisateur
@@ -281,7 +282,10 @@ export async function POST(request: NextRequest) {
             varianteId: v.id,
             pointDeVenteId: selectedPdvId,
             quantite: parsedStock,
-            stockMin: 3,
+            stockMin: (() => {
+              const seuil = parseFloat(String(stockMin ?? 3).replace(',', '.'));
+              return Number.isFinite(seuil) && seuil >= 0 ? seuil : 3;
+            })(),
           },
         });
 

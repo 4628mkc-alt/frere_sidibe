@@ -93,7 +93,7 @@ type ProductPick = {
 };
 
 export default function TransfertsPage() {
-  const { user, isAdmin, isGerant, isVendeur, isMagasinier, activePointVenteId } = useAuth();
+  const { user, isAdmin, isGerant, isMagasinier, activePointVenteId, hasPermission } = useAuth();
   const { showSuccess, showError, showWarning } = useToast();
 
   const [transferts, setTransferts] = useState<Transfert[]>([]);
@@ -182,18 +182,10 @@ export default function TransfertsPage() {
   const addToCart = (produit: ProduitAvecVariantes, variante: Variante) => {
     if (!origineId) return;
     const stockDispo = getStockDispo(variante, parseInt(origineId));
-    if (stockDispo <= 0) {
-      showWarning('Stock insuffisant dans cette boutique pour cet article.');
-      return;
-    }
     const nomArticle = `${produit.nom} - ${variante.taille || ''} ${variante.couleur || ''}`.trim();
     setCartLignes((prev) => {
       const existing = prev.find((l) => l.varianteId === variante.id);
       if (existing) {
-        if (existing.quantite >= stockDispo) {
-          showWarning(`Stock max atteint (${stockDispo} disponibles)`);
-          return prev;
-        }
         return prev.map((l) => (l.varianteId === variante.id ? { ...l, quantite: l.quantite + 1 } : l));
       }
       return [
@@ -213,10 +205,6 @@ export default function TransfertsPage() {
   const toggleProductPick = (produit: ProduitAvecVariantes, variante: Variante) => {
     if (!origineId) return;
     const stockDispo = getStockDispo(variante, parseInt(origineId));
-    if (stockDispo <= 0) {
-      showWarning('Stock insuffisant dans cette boutique pour cet article.');
-      return;
-    }
     const key = String(variante.id);
     const nomArticle = `${produit.nom} - ${variante.taille || ''} ${variante.couleur || ''}`.trim();
     setProductPicks((prev) => {
@@ -262,14 +250,9 @@ export default function TransfertsPage() {
       for (const pick of picks) {
         const qty = Math.max(1, Math.round(parseFloat(pick.quantite) || 0));
         if (qty <= 0) { skipped++; continue; }
-        if (qty > pick.stockDispo) {
-          showWarning(`Quantité invalide pour "${pick.produitNom}" (max: ${pick.stockDispo}).`);
-          skipped++;
-          continue;
-        }
         const existing = next.find((l) => l.varianteId === pick.varianteId);
         if (existing) {
-          const merged = Math.min(existing.stockDispo, existing.quantite + qty);
+          const merged = existing.quantite + qty;
           if (merged === existing.quantite) { skipped++; continue; }
           next = next.map((l) => (l.varianteId === pick.varianteId ? { ...l, quantite: merged, stockDispo: pick.stockDispo } : l));
         } else {
@@ -305,10 +288,6 @@ export default function TransfertsPage() {
         .map((l) => {
           if (l.varianteId === varianteId) {
             const newQty = l.quantite + delta;
-            if (newQty > l.stockDispo) {
-              showWarning(`Stock max: ${l.stockDispo}`);
-              return l;
-            }
             return newQty > 0 ? { ...l, quantite: newQty } : null;
           }
           return l;
@@ -325,10 +304,6 @@ export default function TransfertsPage() {
         if (raw === '') return { ...l, quantite: 0 as unknown as number };
         const n = Math.floor(Number(raw));
         if (!Number.isFinite(n)) return l;
-        if (n > l.stockDispo) {
-          showWarning(`Stock max: ${l.stockDispo}`);
-          return { ...l, quantite: l.stockDispo };
-        }
         return { ...l, quantite: n };
       })
     );
@@ -525,12 +500,12 @@ export default function TransfertsPage() {
     );
   };
 
-  if (isVendeur) {
+  if (!hasPermission('transfers')) {
     return (
       <div className="glass-panel p-8 rounded-3xl border border-rose-500/30 text-center space-y-2">
         <h1 className="text-xl font-black text-white">Accès réservé</h1>
         <p className="text-sm text-slate-400">
-          Les transferts de stock inter-boutiques sont réservés à l&apos;administration et aux gérants.
+          Vous n&apos;avez pas le droit d&apos;effectuer des transferts de stock. Demandez à l&apos;administrateur de vous accorder l&apos;accès.
         </p>
       </div>
     );
@@ -881,7 +856,9 @@ export default function TransfertsPage() {
                 >
                   <div>
                     <p className="font-semibold text-white">{l.produitNom}</p>
-                    <p className="text-slate-400">{l.varianteInfo} • max: {l.stockDispo}</p>
+                    <p className="text-slate-400">
+                      {l.varianteInfo} • stock actuel : {l.stockDispo}
+                    </p>
                   </div>
                   <div className="flex items-center gap-2">
                     <button
@@ -893,7 +870,7 @@ export default function TransfertsPage() {
                     <input
                       type="text"
                       inputMode="numeric"
-                      max={l.stockDispo}
+                      min={1}
                       value={l.quantite === 0 ? '' : l.quantite}
                       onChange={(e) => setQte(l.varianteId, e.target.value)}
                       onBlur={() => normalizeQte(l.varianteId)}
