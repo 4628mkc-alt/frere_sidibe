@@ -99,15 +99,37 @@ export async function POST(req: NextRequest) {
     const destMap = new Map(stocksDest.map((s) => [s.varianteId, s.quantite]));
     const varMap = new Map(variantes.map((v) => [v.id, v.produit?.nom || 'Article']));
 
-    // Pre-validate stock
+    // Pre-validate quantities against the source stock.
+    // Stock >= 1 : quantité entre 1 et le stock disponible (jamais au-delà, jamais négative).
+    // Stock = 0  : seul un transfert à quantité 0 est accepté (jamais plus).
+    const requestedByVariant = new Map<number, number>();
     for (const ligne of lignes) {
       const vId = parseInt(String(ligne.varianteId));
-      const qte = parseInt(String(ligne.quantite));
-      if (!vId || isNaN(qte) || qte <= 0) {
+      const qte = Number(ligne.quantite);
+      if (!Number.isInteger(vId) || !Number.isInteger(qte) || qte < 0) {
         return NextResponse.json({ success: false, error: 'Quantité invalide' }, { status: 400 });
       }
-      // Le transfert est autorisé même si le stock source est à 0 : le magasinier
-      // peut enregistrer une entrée puis l'expédier immédiatement.
+      requestedByVariant.set(vId, (requestedByVariant.get(vId) ?? 0) + qte);
+    }
+    for (const [vId, qte] of requestedByVariant) {
+      const stockOrig = origMap.get(vId) ?? 0;
+      const nom = varMap.get(vId) || 'Article';
+      if (stockOrig <= 0) {
+        if (qte !== 0) {
+          return NextResponse.json(
+            { success: false, error: `Stock épuisé pour « ${nom} » : seul un transfert à quantité 0 est autorisé` },
+            { status: 400 }
+          );
+        }
+      } else if (qte < 1 || qte > stockOrig) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: `Quantité invalide pour « ${nom} » : doit être comprise entre 1 et ${stockOrig} (stock disponible)`,
+          },
+          { status: 400 }
+        );
+      }
     }
 
     const ref = `TRF-${Date.now().toString().slice(-8)}`;
@@ -153,6 +175,7 @@ export async function POST(req: NextRequest) {
       for (const ligne of lignes) {
         const vId = parseInt(String(ligne.varianteId));
         const qte = parseInt(String(ligne.quantite));
+        if (qte === 0) continue;
         const qteAvantOrig = origMap.get(vId) ?? 0;
         const qteAvantDest = destMap.get(vId) ?? 0;
 

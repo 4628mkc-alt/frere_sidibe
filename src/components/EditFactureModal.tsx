@@ -177,7 +177,7 @@ export default function EditFactureModal({ vente, onClose, onSaved }: EditFactur
       try {
         const [prodRes, cliRes] = await Promise.all([
           fetch('/api/produits'),
-          fetch(`/api/clients?simple=1&pointVenteId=${pointVenteId}`),
+          fetch(`/api/clients?simple=1${boutiqueId ? `&pointVenteId=${boutiqueId}` : ''}`),
         ]);
         const prodJson = await prodRes.json().catch(() => null);
         const cliJson = await cliRes.json().catch(() => null);

@@ -179,29 +179,6 @@ export default function TransfertsPage() {
     return variante.stocksParPoint?.find((s) => s.pointDeVenteId === pdvId)?.quantite ?? 0;
   };
 
-  const addToCart = (produit: ProduitAvecVariantes, variante: Variante) => {
-    if (!origineId) return;
-    const stockDispo = getStockDispo(variante, parseInt(origineId));
-    const nomArticle = `${produit.nom} - ${variante.taille || ''} ${variante.couleur || ''}`.trim();
-    setCartLignes((prev) => {
-      const existing = prev.find((l) => l.varianteId === variante.id);
-      if (existing) {
-        return prev.map((l) => (l.varianteId === variante.id ? { ...l, quantite: l.quantite + 1 } : l));
-      }
-      return [
-        ...prev,
-        {
-          varianteId: variante.id,
-          produitNom: produit.nom,
-          varianteInfo: `${variante.taille || ''} / ${variante.couleur || ''}`.trim(),
-          nomArticle,
-          quantite: 1,
-          stockDispo,
-        },
-      ];
-    });
-  };
-
   const toggleProductPick = (produit: ProduitAvecVariantes, variante: Variante) => {
     if (!origineId) return;
     const stockDispo = getStockDispo(variante, parseInt(origineId));
@@ -212,7 +189,15 @@ export default function TransfertsPage() {
       return {
         ...prev,
         [key]: existing
-          ? { ...existing, selected: !existing.selected, stockDispo }
+          ? {
+              ...existing,
+              selected: !existing.selected,
+              stockDispo,
+              quantite:
+                stockDispo <= 0
+                  ? '0'
+                  : String(Math.min(stockDispo, Math.max(1, Math.floor(Number(existing.quantite) || 1)))),
+            }
           : {
               key,
               varianteId: variante.id,
@@ -221,7 +206,7 @@ export default function TransfertsPage() {
               nomArticle,
               stockDispo,
               selected: true,
-              quantite: '1',
+              quantite: stockDispo <= 0 ? '0' : '1',
             },
       };
     });
@@ -232,7 +217,17 @@ export default function TransfertsPage() {
     setProductPicks((prev) => {
       const existing = prev[key];
       if (!existing) return prev;
-      return { ...prev, [key]: { ...existing, quantite: value } };
+      const max = Math.max(0, existing.stockDispo);
+      if (max <= 0) {
+        return { ...prev, [key]: { ...existing, quantite: '0' } };
+      }
+      const digits = value.replace(/[^\d]/g, '');
+      if (digits === '') {
+        return { ...prev, [key]: { ...existing, quantite: '' } };
+      }
+      const n = Math.floor(Number(digits));
+      const clamped = Number.isFinite(n) ? Math.min(max, Math.max(1, n)) : 1;
+      return { ...prev, [key]: { ...existing, quantite: String(clamped) } };
     });
   };
 
@@ -243,43 +238,75 @@ export default function TransfertsPage() {
       return;
     }
 
+    let next = [...cartLignes];
+    const validKeys: string[] = [];
+    const invalidNames: string[] = [];
     let added = 0;
-    let skipped = 0;
-    setCartLignes((prev) => {
-      let next = [...prev];
-      for (const pick of picks) {
-        const qty = Math.max(1, Math.round(parseFloat(pick.quantite) || 0));
-        if (qty <= 0) { skipped++; continue; }
-        const existing = next.find((l) => l.varianteId === pick.varianteId);
-        if (existing) {
-          const merged = existing.quantite + qty;
-          if (merged === existing.quantite) { skipped++; continue; }
-          next = next.map((l) => (l.varianteId === pick.varianteId ? { ...l, quantite: merged, stockDispo: pick.stockDispo } : l));
-        } else {
-          next.push({
-            varianteId: pick.varianteId,
-            produitNom: pick.produitNom,
-            varianteInfo: pick.varianteInfo,
-            nomArticle: pick.nomArticle,
-            quantite: qty,
-            stockDispo: pick.stockDispo,
-          });
+
+    for (const pick of picks) {
+      const stock = Math.max(0, pick.stockDispo);
+      let qty = 0;
+
+      if (stock > 0) {
+        const parsed = Math.floor(Number(pick.quantite));
+        if (!Number.isFinite(parsed) || parsed < 1 || parsed > stock) {
+          invalidNames.push(pick.produitNom);
+          continue;
         }
-        added++;
+        qty = parsed;
+      } else {
+        // Stock épuisé : la quantité doit rester à 0
+        qty = 0;
       }
-      return next;
-    });
 
-    setProductPicks((prev) => {
-      const next = { ...prev };
-      for (const pick of picks) {
-        next[pick.key] = { ...pick, selected: false, quantite: '1' };
+      const existing = next.find((l) => l.varianteId === pick.varianteId);
+      if (existing) {
+        const merged = existing.quantite + qty;
+        if (stock > 0 && merged > stock) {
+          invalidNames.push(pick.produitNom);
+          continue;
+        }
+        next = next.map((l) =>
+          l.varianteId === pick.varianteId
+            ? { ...l, quantite: merged, stockDispo: stock }
+            : l
+        );
+      } else {
+        next.push({
+          varianteId: pick.varianteId,
+          produitNom: pick.produitNom,
+          varianteInfo: pick.varianteInfo,
+          nomArticle: pick.nomArticle,
+          quantite: qty,
+          stockDispo: stock,
+        });
       }
-      return next;
-    });
+      added++;
+      validKeys.push(pick.key);
+    }
 
-    if (added > 0) showSuccess(`${added} produit(s) ajouté(s) au transfert.`, 'Sélection ajoutée');
-    if (added === 0 && skipped > 0) showWarning('Aucun produit ajouté. Vérifiez les quantités.');
+    if (added > 0) {
+      setCartLignes(next);
+      setProductPicks((prev) => {
+        const updated = { ...prev };
+        for (const key of validKeys) {
+          if (!updated[key]) continue;
+          updated[key] = {
+            ...updated[key],
+            selected: false,
+            quantite: updated[key].stockDispo <= 0 ? '0' : '1',
+          };
+        }
+        return updated;
+      });
+      showSuccess(`${added} produit(s) ajouté(s) au transfert.`, 'Sélection ajoutée');
+    }
+    if (invalidNames.length > 0) {
+      showWarning(
+        `Quantité invalide pour : ${invalidNames.join(', ')}. Saisissez une quantité entre 1 et le stock disponible.`,
+        'Quantité invalide'
+      );
+    }
   };
 
   const updateQte = (varianteId: number, delta: number) => {
@@ -287,7 +314,8 @@ export default function TransfertsPage() {
       prev
         .map((l) => {
           if (l.varianteId === varianteId) {
-            const newQty = l.quantite + delta;
+            if (l.stockDispo <= 0) return { ...l, quantite: 0 };
+            const newQty = Math.min(l.stockDispo, l.quantite + delta);
             return newQty > 0 ? { ...l, quantite: newQty } : null;
           }
           return l;
@@ -301,19 +329,23 @@ export default function TransfertsPage() {
     setCartLignes((prev) =>
       prev.map((l) => {
         if (l.varianteId !== varianteId) return l;
-        if (raw === '') return { ...l, quantite: 0 as unknown as number };
+        if (l.stockDispo <= 0) return { ...l, quantite: 0 };
+        if (raw === '') return { ...l, quantite: 0 };
         const n = Math.floor(Number(raw));
         if (!Number.isFinite(n)) return l;
-        return { ...l, quantite: n };
+        return { ...l, quantite: Math.min(l.stockDispo, Math.max(0, n)) };
       })
     );
   };
 
   const normalizeQte = (varianteId: number) => {
     setCartLignes((prev) =>
-      prev
-        .map((l) => (l.varianteId === varianteId ? { ...l, quantite: Math.max(1, Math.floor(Number(l.quantite) || 0)) } : l))
-        .filter((l) => l.quantite > 0)
+      prev.map((l) => {
+        if (l.varianteId !== varianteId) return l;
+        if (l.stockDispo <= 0) return { ...l, quantite: 0 };
+        const n = Math.floor(Number(l.quantite) || 0);
+        return { ...l, quantite: Math.min(l.stockDispo, Math.max(1, n)) };
+      })
     );
   };
 
@@ -324,6 +356,18 @@ export default function TransfertsPage() {
     }
     if (origineId === destinationId) {
       showWarning('La source et la destination doivent être différentes.');
+      return;
+    }
+    const invalidLine = cartLignes.find((l) => {
+      if (l.stockDispo <= 0) return l.quantite !== 0;
+      return !Number.isInteger(l.quantite) || l.quantite < 1 || l.quantite > l.stockDispo;
+    });
+    if (invalidLine) {
+      showWarning(
+        invalidLine.stockDispo <= 0
+          ? `${invalidLine.produitNom} : stock épuisé, la quantité doit être 0.`
+          : `${invalidLine.produitNom} : la quantité doit être comprise entre 1 et ${invalidLine.stockDispo}.`
+      );
       return;
     }
     try {
@@ -782,22 +826,24 @@ export default function TransfertsPage() {
               <div className="max-h-56 overflow-y-auto space-y-1.5 pr-1">
                 {filteredProduits.slice(0, 30).map((p) =>
                   p.variantes.map((v) => {
-                    const dispo = getStockDispo(v, parseInt(origineId));
+                    const dispo = Math.max(0, getStockDispo(v, parseInt(origineId)));
                     const pick = productPicks[String(v.id)];
                     const selected = !!pick?.selected;
                     return (
                       <div
                         key={v.id}
-                        className={`w-full px-3 py-2 rounded-xl border text-xs flex items-center justify-between gap-2 transition-all ${dispo > 0
-                          ? (selected ? 'bg-amber-500/10 border-amber-400/50' : 'bg-slate-800/80 border-slate-700 hover:border-amber-400/40')
-                          : 'bg-slate-900/50 border-slate-800/50 opacity-40'
-                          }`}
+                        className={`w-full px-3 py-2 rounded-xl border text-xs flex items-center justify-between gap-2 transition-all ${
+                          selected
+                            ? 'bg-amber-500/10 border-amber-400/50'
+                            : dispo > 0
+                              ? 'bg-slate-800/80 border-slate-700 hover:border-amber-400/40'
+                              : 'bg-slate-800/50 border-slate-700 hover:border-amber-400/40'
+                        }`}
                       >
-                        <label className={`flex items-center gap-2 flex-1 min-w-0 ${dispo > 0 ? 'cursor-pointer' : 'cursor-not-allowed'}`}>
+                        <label className="flex items-center gap-2 flex-1 min-w-0 cursor-pointer">
                           <input
                             type="checkbox"
                             checked={selected}
-                            disabled={dispo <= 0}
                             onChange={() => toggleProductPick(p, v)}
                             className="h-3.5 w-3.5 rounded border-slate-600 bg-slate-900 text-amber-500 focus:ring-amber-500/30"
                           />
@@ -809,14 +855,15 @@ export default function TransfertsPage() {
                         <div className="flex items-center gap-2 flex-shrink-0">
                           <input
                             type="number"
-                            min={1}
+                            min={dispo <= 0 ? 0 : 1}
                             max={dispo}
-                            disabled={dispo <= 0 || !selected}
-                            value={pick?.quantite ?? '1'}
+                            disabled={!selected}
+                            readOnly={dispo <= 0}
+                            value={pick?.quantite ?? (dispo <= 0 ? '0' : '1')}
                             onChange={(e) => updateProductPickQty(v.id, e.target.value)}
                             onClick={(e) => e.stopPropagation()}
                             className="w-16 px-2 py-1 rounded-lg bg-slate-950 border border-slate-700 text-white text-[11px] text-center disabled:opacity-40"
-                            title="Quantité à transférer"
+                            title={dispo <= 0 ? 'Stock épuisé : quantité bloquée à 0' : `Quantité à transférer (max ${dispo})`}
                           />
                           <span className={`font-bold min-w-[52px] text-right ${dispo <= 5 ? 'text-amber-400' : 'text-emerald-400'}`}>
                             {dispo} dispo
@@ -859,29 +906,41 @@ export default function TransfertsPage() {
                     <p className="text-slate-400">
                       {l.varianteInfo} • stock actuel : {l.stockDispo}
                     </p>
+                    {l.stockDispo <= 0 && (
+                      <p className="text-amber-400/80 mt-0.5">
+                        Stock épuisé : quantité bloquée à 0
+                      </p>
+                    )}
                   </div>
                   <div className="flex items-center gap-2">
-                    <button
-                      onClick={() => updateQte(l.varianteId, -1)}
-                      className="w-6 h-6 rounded-lg bg-slate-800 border border-slate-700 text-white flex items-center justify-center hover:bg-slate-700"
-                    >
-                      -
-                    </button>
+                    {l.stockDispo > 0 && (
+                      <button
+                        onClick={() => updateQte(l.varianteId, -1)}
+                        className="w-6 h-6 rounded-lg bg-slate-800 border border-slate-700 text-white flex items-center justify-center hover:bg-slate-700"
+                      >
+                        -
+                      </button>
+                    )}
                     <input
                       type="text"
                       inputMode="numeric"
-                      min={1}
-                      value={l.quantite === 0 ? '' : l.quantite}
+                      min={l.stockDispo <= 0 ? 0 : 1}
+                      max={Math.max(0, l.stockDispo)}
+                      disabled={l.stockDispo <= 0}
+                      value={l.stockDispo <= 0 ? '0' : (l.quantite === 0 ? '' : l.quantite)}
                       onChange={(e) => setQte(l.varianteId, e.target.value)}
                       onBlur={() => normalizeQte(l.varianteId)}
-                      className="w-14 px-1 py-1 rounded-lg bg-slate-950 border border-slate-700 text-amber-400 font-black text-center text-xs focus:outline-none focus:border-amber-400"
+                      className="w-14 px-1 py-1 rounded-lg bg-slate-950 border border-slate-700 text-amber-400 font-black text-center text-xs focus:outline-none focus:border-amber-400 disabled:opacity-60"
                     />
-                    <button
-                      onClick={() => updateQte(l.varianteId, 1)}
-                      className="w-6 h-6 rounded-lg bg-slate-800 border border-slate-700 text-white flex items-center justify-center hover:bg-slate-700"
-                    >
-                      +
-                    </button>
+                    {l.stockDispo > 0 && (
+                      <button
+                        onClick={() => updateQte(l.varianteId, 1)}
+                        disabled={l.quantite >= l.stockDispo}
+                        className="w-6 h-6 rounded-lg bg-slate-800 border border-slate-700 text-white flex items-center justify-center hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed"
+                      >
+                        +
+                      </button>
+                    )}
                     <button
                       onClick={() => setCartLignes((prev) => prev.filter((x) => x.varianteId !== l.varianteId))}
                       className="p-1 rounded-lg text-rose-400 hover:bg-rose-500/10"
