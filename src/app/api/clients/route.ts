@@ -6,7 +6,19 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const search = searchParams.get('q') || '';
 
+    const avecAchats = searchParams.get('avecAchats') === 'true';
+    const simple = searchParams.get('simple') === 'true' || searchParams.get('simple') === '1';
+    const pointVenteId = searchParams.get('pointVenteId');
+    const pvId = pointVenteId && !isNaN(parseInt(pointVenteId)) ? parseInt(pointVenteId) : undefined;
+
     const whereClause: Record<string, unknown> = {};
+
+    // Filtre par boutique : ne montrer que les clients ayant au moins une vente dans cette boutique
+    if (pvId) {
+      whereClause.ventes = {
+        some: { pointVenteId: pvId },
+      };
+    }
 
     if (search) {
       whereClause.OR = [
@@ -17,17 +29,13 @@ export async function GET(request: NextRequest) {
       ];
     }
 
-    const avecAchats = searchParams.get('avecAchats') === 'true';
-    const simple = searchParams.get('simple') === 'true' || searchParams.get('simple') === '1';
-    const pointVenteId = searchParams.get('pointVenteId');
-    const pvId = pointVenteId && !isNaN(parseInt(pointVenteId)) ? parseInt(pointVenteId) : undefined;
-
-    // Dès qu'une boutique est ciblée (ou avec achats demandé), ne garder que les clients
-    // ayant au moins un achat dans cette boutique. Sans boutique, on conserve tous les clients.
     if (avecAchats || pvId) {
-      whereClause.ventes = {
-        some: pvId ? { pointVenteId: pvId } : {},
-      };
+      // Garde aussi le filtre ventes si avecAchats ou boutique spécifique
+      if (!whereClause.ventes) {
+        whereClause.ventes = {
+          some: {},
+        };
+      }
     }
 
     if (simple) {
@@ -39,6 +47,7 @@ export async function GET(request: NextRequest) {
           telephone: true,
           soldeDette: true,
           ville: true,
+          codeClient: true,
         },
         orderBy: { nom: 'asc' },
         take: 1000,
@@ -64,7 +73,6 @@ export async function GET(request: NextRequest) {
             },
             lignes: true,
           },
-          orderBy: { dateVente: 'desc' },
         },
       },
       orderBy: { nom: 'asc' },

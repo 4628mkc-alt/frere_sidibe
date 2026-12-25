@@ -205,7 +205,7 @@ export default function PosPage() {
         setLoading(true);
         const [prodRes, clientsRes, pdvRes] = await Promise.all([
           fetch('/api/produits'),
-          fetch('/api/clients'),
+          fetch(`/api/clients?pointVenteId=${targetPointVenteId}`),
           fetch('/api/points-de-vente'),
         ]);
         const prodData = await prodRes.json();
