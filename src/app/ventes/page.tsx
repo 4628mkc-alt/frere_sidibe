@@ -134,10 +134,44 @@ export default function VentesPage() {
   const canCancelSale = hasPermission('invoices_manage');
   const canValidateDraft = hasPermission('invoices_validate');
   const canEditInvoice = hasPermission('invoices_manage');
+  const canEditDraft = hasPermission('invoices_view') || hasPermission('invoices_validate') || hasPermission('invoices_manage');
   const canPayInvoice = hasPermission('invoices_pay');
 
   const estFactureModifiable = (statut: string) =>
     statut === 'BROUILLON' || statut === 'PAYE' || statut === 'PARTIEL' || statut === 'IMPAYE';
+
+  const reprendreBrouillonDansPanier = (vente: Vente) => {
+    if (!vente || vente.statutPaiement !== 'BROUILLON') return;
+    const payload = {
+      venteId: vente.id,
+      reference: vente.reference,
+      pointVenteId: vente.pointVenteId ?? vente.pointVente?.id ?? null,
+      pointVenteNom: vente.pointVente?.nom || vente.pointVenteNom || null,
+      clientId: vente.clientId ?? vente.client?.id ?? null,
+      nomClient: vente.nomClient || vente.client?.nom || '',
+      telephoneClient: vente.telephoneClient || vente.client?.telephone || '',
+      remise: Number(vente.remise) || 0,
+      modePaiement: vente.modePaiement || 'ESPECES',
+      lignes: (vente.lignes || []).map((l) => ({
+        produitId: l.produitId ?? null,
+        varianteId: l.varianteId ?? null,
+        nomProduit: l.nomProduit,
+        varianteInfo: l.varianteInfo ?? null,
+        quantite: l.quantite,
+        prixUnitaire: l.prixUnitaire,
+        coutUnitaire: l.coutUnitaire ?? 0,
+      })),
+    };
+    try {
+      window.sessionStorage.setItem('sidibe_pos_draft_to_load', JSON.stringify(payload));
+    } catch {
+      showError('Impossible de préparer le brouillon pour le panier.', 'Erreur');
+      return;
+    }
+    setSelectedVente(null);
+    setVenteToValidate(null);
+    window.location.href = '/pos';
+  };
 
   const handleConfirmValidateDraft = async () => {
     if (!venteToValidate) return;
@@ -1104,9 +1138,24 @@ export default function VentesPage() {
               </button>
             )}
 
-            {canEditInvoice &&
-              selectedVente &&
-              estFactureModifiable(selectedVente.statutPaiement) && (
+            {selectedVente &&
+              selectedVente.statutPaiement === 'BROUILLON' &&
+              canEditDraft && (
+                <button
+                  type="button"
+                  onClick={() => reprendreBrouillonDansPanier(selectedVente)}
+                  className="px-4 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/40 text-xs font-bold flex items-center gap-2 transition-colors cursor-pointer"
+                  title="Reprendre cette facture en brouillon dans le panier POS"
+                >
+                  <Pencil className="w-4 h-4" />
+                  Modifier dans le panier
+                </button>
+              )}
+
+            {selectedVente &&
+              selectedVente.statutPaiement !== 'BROUILLON' &&
+              estFactureModifiable(selectedVente.statutPaiement) &&
+              canEditInvoice && (
                 <button
                   type="button"
                   onClick={() => {
