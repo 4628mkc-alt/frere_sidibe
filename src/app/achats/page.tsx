@@ -34,6 +34,7 @@ import {
   printPurchaseInvoicePdf,
   type PurchaseInvoiceData,
 } from '@/lib/purchaseInvoicePdf';
+import { clearDraft, fetchWithTimeout, loadDraft, saveDraft } from '@/lib/draftStorage';
 
 interface PointDeVente {
   id: number;
@@ -121,6 +122,36 @@ interface CartLigne {
   quantite: number;
   prixUnitaireGros: number;
   prixVenteDetail: number;
+}
+
+interface CatalogPickDraft {
+  key: string;
+  varianteId: number;
+  produitId: number;
+  produitNom: string;
+  varianteInfo: string;
+  selected: boolean;
+  quantite: string;
+  prixGros: string;
+  prixDetail: string;
+}
+
+interface AchatDraft {
+  selectedFournisseur: string;
+  fournisseurNom: string;
+  fournisseurTelephone: string;
+  fournisseurAdresse: string;
+  fournisseurVille: string;
+  pointDeVenteId: string;
+  fraisTransport: string;
+  cartLignes: CartLigne[];
+  catalogPicks: Record<string, CatalogPickDraft>;
+  ajoutMode: 'catalogue' | 'manuel';
+  produitSearch: string;
+  manualNom: string;
+  manualQte: string;
+  manualPrixGros: string;
+  manualPrixDetail: string;
 }
 
 export default function AchatsPage() {
@@ -216,6 +247,76 @@ export default function AchatsPage() {
   const recentFournisseurTel = useRecentValues('achats_fournisseur_tel');
   const recentFournisseurAdresse = useRecentValues('achats_fournisseur_adresse');
   const recentProduitNom = useRecentValues('achats_produit_nom');
+
+  const [draftHydrated, setDraftHydrated] = useState(false);
+  const draftKey = `sidibe_achats_draft_v1_${user?.id ?? 'anon'}`;
+
+  // Restauration du brouillon d'achat (connexion coupée / rechargement)
+  useEffect(() => {
+    const draft = loadDraft<AchatDraft>(draftKey);
+    if (draft) {
+      setSelectedFournisseur(draft.selectedFournisseur ?? '');
+      setFournisseurNom(draft.fournisseurNom ?? '');
+      setFournisseurTelephone(draft.fournisseurTelephone ?? '');
+      setFournisseurAdresse(draft.fournisseurAdresse ?? '');
+      setFournisseurVille(draft.fournisseurVille ?? '');
+      setPointDeVenteId(draft.pointDeVenteId ?? '');
+      setFraisTransport(draft.fraisTransport ?? '');
+      setCartLignes(Array.isArray(draft.cartLignes) ? draft.cartLignes : []);
+      setCatalogPicks(draft.catalogPicks && typeof draft.catalogPicks === 'object' ? draft.catalogPicks : {});
+      setAjoutMode(draft.ajoutMode === 'manuel' ? 'manuel' : 'catalogue');
+      setProduitSearch(draft.produitSearch ?? '');
+      setManualNom(draft.manualNom ?? '');
+      setManualQte(draft.manualQte ?? '');
+      setManualPrixGros(draft.manualPrixGros ?? '');
+      setManualPrixDetail(draft.manualPrixDetail ?? '');
+    }
+    setDraftHydrated(true);
+  }, [draftKey]);
+
+  // Sauvegarde automatique du brouillon d'achat
+  useEffect(() => {
+    if (!draftHydrated) return;
+    const timer = setTimeout(() => {
+      saveDraft<AchatDraft>(draftKey, {
+        selectedFournisseur,
+        fournisseurNom,
+        fournisseurTelephone,
+        fournisseurAdresse,
+        fournisseurVille,
+        pointDeVenteId,
+        fraisTransport,
+        cartLignes,
+        catalogPicks,
+        ajoutMode,
+        produitSearch,
+        manualNom,
+        manualQte,
+        manualPrixGros,
+        manualPrixDetail,
+      });
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [
+    draftHydrated,
+    draftKey,
+    selectedFournisseur,
+    fournisseurNom,
+    fournisseurTelephone,
+    fournisseurAdresse,
+    fournisseurVille,
+    pointDeVenteId,
+    fraisTransport,
+    cartLignes,
+    catalogPicks,
+    ajoutMode,
+    produitSearch,
+    manualNom,
+    manualQte,
+    manualPrixGros,
+    manualPrixDetail,
+  ]);
+
   const fetchData = async () => {
     try {
       setLoading(true);
@@ -318,27 +419,31 @@ export default function AchatsPage() {
     }
     try {
       setSubmitting(true);
-      const res = await fetch('/api/achats', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          fournisseurId: selectedFournisseur || null,
-          fournisseurNom,
-          fournisseurTelephone,
-          fournisseurAdresse,
-          fournisseurVille,
-          pointDeVenteId,
-          utilisateurId: user?.id,
-          fraisTransport: fraisTransport || '0',
-          lignes: cartLignes.map((l) => ({
-            varianteId: l.varianteId || null,
-            produitNom: l.produitNom,
-            quantite: l.quantite,
-            prixUnitaireGros: l.prixUnitaireGros,
-            prixVenteDetail: l.prixVenteDetail,
-          })),
-        }),
-      });
+      const res = await fetchWithTimeout(
+        '/api/achats',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            fournisseurId: selectedFournisseur || null,
+            fournisseurNom,
+            fournisseurTelephone,
+            fournisseurAdresse,
+            fournisseurVille,
+            pointDeVenteId,
+            utilisateurId: user?.id,
+            fraisTransport: fraisTransport || '0',
+            lignes: cartLignes.map((l) => ({
+              varianteId: l.varianteId || null,
+              produitNom: l.produitNom,
+              quantite: l.quantite,
+              prixUnitaireGros: l.prixUnitaireGros,
+              prixVenteDetail: l.prixVenteDetail,
+            })),
+          }),
+        },
+        60000
+      );
       let json: {
         success?: boolean;
         error?: string;
@@ -362,11 +467,17 @@ export default function AchatsPage() {
           'Achat créé'
         );
       } else {
-        showError(json.error || 'Erreur lors de l\'enregistrement', 'Erreur achat');
+        showError(
+          json.error || 'Erreur lors de l\'enregistrement. Vos sélections sont conservées pour un nouvel essai.',
+          'Erreur achat'
+        );
       }
     } catch (err) {
       console.error(err);
-      showError('Erreur réseau', 'Erreur réseau');
+      showError(
+        "Connexion instable ou expirée : votre bon d'achat, le fournisseur et tous les articles sélectionnés sont conservés. Réessayez quand la connexion revient.",
+        'Sélection conservée'
+      );
     } finally {
       setSubmitting(false);
     }
@@ -380,6 +491,14 @@ export default function AchatsPage() {
     setFournisseurVille('');
     setSelectedFournisseur('');
     setFraisTransport('');
+    setCatalogPicks({});
+    setAjoutMode('catalogue');
+    setProduitSearch('');
+    setManualNom('');
+    setManualQte('');
+    setManualPrixGros('');
+    setManualPrixDetail('');
+    clearDraft(draftKey);
   };
 
   const filteredAchats = achats.filter(
@@ -1336,6 +1455,9 @@ export default function AchatsPage() {
 
                 {/* Actions */}
                 <div className="flex items-center justify-end gap-3 pt-2 border-t border-slate-800">
+                  <p className="mr-auto text-[11px] text-emerald-400/80 hidden sm:block">
+                    Brouillon et sélections conservés automatiquement en cas de coupure réseau.
+                  </p>
                   <button
                     onClick={() => setIsModalOpen(false)}
                     className="px-5 py-2.5 rounded-xl bg-slate-800 text-slate-300 hover:text-white text-xs font-semibold"

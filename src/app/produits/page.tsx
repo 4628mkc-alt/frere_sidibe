@@ -41,6 +41,7 @@ import ExportButton from '@/components/ExportButton';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSettings } from '@/contexts/SettingsContext';
 import { useToast } from '@/contexts/ToastContext';
+import { clearDraft, fetchWithTimeout, loadDraft, saveDraft } from '@/lib/draftStorage';
 
 interface Variante {
   id: number;
@@ -51,6 +52,39 @@ interface Variante {
   coutAchat?: number;
   quantiteStock: number;
   stocksParPoint?: Array<{ id: number; pointDeVenteId: number; quantite: number }>;
+}
+
+interface PendingProductDraft {
+  nom: string;
+  ref?: string;
+  description?: string;
+  imageUrl?: string;
+  categorieNom: string;
+  prix: string;
+  coutAchat: string;
+  quantiteStock: string;
+  stockMin: string;
+  taille: string;
+  couleur: string;
+  pointDeVenteId?: string;
+}
+
+interface ProduitFormDraft {
+  formNom: string;
+  formRef: string;
+  formCategorie: string;
+  formDescription: string;
+  formImageUrl: string;
+  formImageDataUrl: string;
+  imageInputMode: 'upload' | 'url';
+  formPrix: string;
+  formCout: string;
+  formStock: string;
+  formStockMin: string;
+  formTaille: string;
+  formCouleur: string;
+  formPointDeVente: string;
+  pendingNewProducts: PendingProductDraft[];
 }
 
 interface Produit {
@@ -105,6 +139,7 @@ export default function ProduitsPage() {
   const [formCategorie, setFormCategorie] = useState('Tapis');
   const [formDescription, setFormDescription] = useState('');
   const [formImageUrl, setFormImageUrl] = useState('');
+  const [formImageDataUrl, setFormImageDataUrl] = useState('');
   const [uploadingImage, setUploadingImage] = useState(false);
   const [imageInputMode, setImageInputMode] = useState<'upload' | 'url'>('upload');
   const [formPrix, setFormPrix] = useState('25000');
@@ -115,7 +150,9 @@ export default function ProduitsPage() {
   const [formCouleur, setFormCouleur] = useState('Doré / Or');
   const [formPointDeVente, setFormPointDeVente] = useState<string>('');
   const [submitting, setSubmitting] = useState(false);
-  const [pendingNewProducts, setPendingNewProducts] = useState<Array<{ nom: string; ref?: string; description?: string; imageUrl?: string; categorieNom: string; prix: string; coutAchat: string; quantiteStock: string; stockMin: string; taille: string; couleur: string; pointDeVenteId?: string }>>([]);
+  const [pendingNewProducts, setPendingNewProducts] = useState<PendingProductDraft[]>([]);
+  const [draftHydrated, setDraftHydrated] = useState(false);
+  const draftKey = `sidibe_produits_draft_v1_${user?.id ?? 'anon'}`;
 
   // Modal Edit Product
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -161,10 +198,10 @@ export default function ProduitsPage() {
         setCategories(json.categories || []);
         const pdvList = json.pointsDeVente || [];
         setPointsDeVente(pdvList);
-        // Pré-sélectionner la première boutique par défaut
-        if (pdvList.length > 0 && !formPointDeVente) {
+        // Pré-sélectionner la première boutique par défaut sans écraser un brouillon restauré
+        if (pdvList.length > 0) {
           const ownPdv = user?.pointVenteId ?? activePointVenteId;
-          setFormPointDeVente(String(ownPdv || pdvList[0].id));
+          setFormPointDeVente((prev) => prev || String(ownPdv || pdvList[0].id));
         }
       }
     } catch (err) {
@@ -177,6 +214,72 @@ export default function ProduitsPage() {
   useEffect(() => {
     fetchProduits();
   }, []);
+
+  // Restauration du brouillon d'ajout de produit (connexion coupée / rechargement)
+  useEffect(() => {
+    const draft = loadDraft<ProduitFormDraft>(draftKey);
+    if (draft) {
+      setFormNom(draft.formNom ?? '');
+      setFormRef(draft.formRef ?? '');
+      setFormCategorie(draft.formCategorie ?? 'Tapis');
+      setFormDescription(draft.formDescription ?? '');
+      setFormImageUrl(draft.formImageUrl ?? '');
+      setFormImageDataUrl(draft.formImageDataUrl ?? '');
+      setImageInputMode(draft.imageInputMode === 'url' ? 'url' : 'upload');
+      setFormPrix(draft.formPrix ?? '25000');
+      setFormCout(draft.formCout ?? '15000');
+      setFormStock(draft.formStock ?? '10');
+      setFormStockMin(draft.formStockMin ?? '5');
+      setFormTaille(draft.formTaille ?? 'Standard');
+      setFormCouleur(draft.formCouleur ?? 'Doré / Or');
+      setFormPointDeVente(draft.formPointDeVente ?? '');
+      setPendingNewProducts(Array.isArray(draft.pendingNewProducts) ? draft.pendingNewProducts : []);
+    }
+    setDraftHydrated(true);
+  }, [draftKey]);
+
+  // Sauvegarde automatique du brouillon
+  useEffect(() => {
+    if (!draftHydrated) return;
+    const timer = setTimeout(() => {
+      saveDraft<ProduitFormDraft>(draftKey, {
+        formNom,
+        formRef,
+        formCategorie,
+        formDescription,
+        formImageUrl,
+        formImageDataUrl: formImageDataUrl.length <= 900_000 ? formImageDataUrl : '',
+        imageInputMode,
+        formPrix,
+        formCout,
+        formStock,
+        formStockMin,
+        formTaille,
+        formCouleur,
+        formPointDeVente,
+        pendingNewProducts,
+      });
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [
+    draftHydrated,
+    draftKey,
+    formNom,
+    formRef,
+    formCategorie,
+    formDescription,
+    formImageUrl,
+    formImageDataUrl,
+    imageInputMode,
+    formPrix,
+    formCout,
+    formStock,
+    formStockMin,
+    formTaille,
+    formCouleur,
+    formPointDeVente,
+    pendingNewProducts,
+  ]);
 
   // Chaque utilisateur voit par défaut sa propre boutique (produits propres à la boutique).
   // Si aucune boutique propre n'est définie (ex: admin global), on prend la première boutique.
@@ -270,12 +373,20 @@ export default function ProduitsPage() {
     try {
       setUploadingImage(true);
       const { uploadFile, dataUrl } = await optimizeProductImage(file);
+      // Conserver immédiatement l'image localement (aperçu + repli si réseau instable)
+      if (isEdit) {
+        setEditImageUrl(dataUrl);
+      } else {
+        setFormImageUrl('');
+        setFormImageDataUrl(dataUrl);
+      }
       let json: { success?: boolean; url?: string; error?: string } | null = null;
+      let networkFailed = false;
 
       try {
         const fd = new FormData();
         fd.append('file', uploadFile);
-        const res = await fetch('/api/upload', { method: 'POST', body: fd });
+        const res = await fetchWithTimeout('/api/upload', { method: 'POST', body: fd }, 20000);
         const raw = await res.text();
         try {
           json = JSON.parse(raw);
@@ -283,21 +394,30 @@ export default function ProduitsPage() {
           json = null;
         }
       } catch {
+        networkFailed = true;
         json = null;
       }
 
-      // Repli JSON si l'envoi multipart échoue
-      if ((!json || !json.success) && dataUrl && dataUrl.length < 1_500_000) {
-        const resJson = await fetch('/api/upload', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ imageDataUrl: dataUrl }),
-        });
-        const rawJson = await resJson.text();
+      // Repli JSON uniquement si le serveur a répondu mais a refusé le multipart
+      if (!networkFailed && (!json || !json.success) && dataUrl && dataUrl.length < 1_500_000) {
         try {
-          json = JSON.parse(rawJson);
+          const resJson = await fetchWithTimeout(
+            '/api/upload',
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ imageDataUrl: dataUrl }),
+            },
+            20000
+          );
+          const rawJson = await resJson.text();
+          try {
+            json = JSON.parse(rawJson);
+          } catch {
+            json = null;
+          }
         } catch {
-          json = null;
+          networkFailed = true;
         }
       }
 
@@ -306,7 +426,17 @@ export default function ProduitsPage() {
           setEditImageUrl(json.url);
         } else {
           setFormImageUrl(json.url);
+          setFormImageDataUrl('');
         }
+      } else if (networkFailed && dataUrl) {
+        if (!isEdit) {
+          setFormImageUrl('');
+          setFormImageDataUrl(dataUrl);
+        }
+        showWarning(
+          "Connexion instable : l'image sélectionnée est conservée localement et sera enregistrée avec le produit.",
+          'Image conservée'
+        );
       } else {
         showError(json?.error || 'Erreur lors du téléchargement de l\'image', 'Erreur image');
       }
@@ -323,7 +453,7 @@ export default function ProduitsPage() {
     nom: formNom.trim(),
     ref: formRef || undefined,
     description: formDescription,
-    imageUrl: formImageUrl || undefined,
+    imageUrl: formImageUrl || formImageDataUrl || undefined,
     categorieNom: formCategorie || 'Tapis',
     prix: formPrix,
     coutAchat: formCout,
@@ -339,11 +469,19 @@ export default function ProduitsPage() {
     setFormRef('');
     setFormDescription('');
     setFormImageUrl('');
+    setFormImageDataUrl('');
     setFormStock('10');
     setFormStockMin('5');
     setFormTaille('Standard');
     setFormCouleur('Doré / Or');
     if (!keepPointVente) setFormPointDeVente('');
+  };
+
+  const cancelProductDraft = () => {
+    setIsAddModalOpen(false);
+    setPendingNewProducts([]);
+    resetProductForm(true);
+    clearDraft(draftKey);
   };
 
   const addCurrentProductToBatch = () => {
@@ -364,12 +502,10 @@ export default function ProduitsPage() {
       return;
     }
 
-    const payloads = [...pendingNewProducts];
-    if (formNom.trim()) {
-      payloads.push(buildProductPayload());
-    }
+    const pendingSnapshot = [...pendingNewProducts];
+    const currentPayload = formNom.trim() ? buildProductPayload() : null;
 
-    if (payloads.length === 0) {
+    if (pendingSnapshot.length === 0 && !currentPayload) {
       showWarning('Veuillez renseigner au moins un produit.');
       return;
     }
@@ -377,38 +513,105 @@ export default function ProduitsPage() {
     try {
       setSubmitting(true);
       let created = 0;
-      const errors = [];
-      for (const payload of payloads) {
-        const res = await fetch('/api/produits', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-        });
-        const json = await res.json().catch(() => ({}));
-        if (res.ok && json.success) {
-          created++;
-        } else {
-          errors.push(`${payload.nom}: ${json.error || 'erreur'}`);
+      const errors: string[] = [];
+      let networkError = false;
+      const remainingPending: PendingProductDraft[] = [];
+
+      for (const payload of pendingSnapshot) {
+        if (networkError) {
+          remainingPending.push(payload);
+          continue;
+        }
+        try {
+          const res = await fetchWithTimeout(
+            '/api/produits',
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload),
+            },
+            30000
+          );
+          const json = await res.json().catch(() => ({}));
+          if (res.ok && json.success) {
+            created++;
+          } else {
+            errors.push(`${payload.nom}: ${json.error || 'erreur'}`);
+            remainingPending.push(payload);
+          }
+        } catch (err) {
+          console.error('Erreur réseau création produit:', err);
+          networkError = true;
+          errors.push(`${payload.nom}: connexion instable`);
+          remainingPending.push(payload);
+        }
+      }
+      setPendingNewProducts(remainingPending);
+
+      let currentCreated = false;
+      if (!networkError && currentPayload) {
+        try {
+          const res = await fetchWithTimeout(
+            '/api/produits',
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(currentPayload),
+            },
+            30000
+          );
+          const json = await res.json().catch(() => ({}));
+          if (res.ok && json.success) {
+            created++;
+            currentCreated = true;
+          } else {
+            errors.push(`${currentPayload.nom}: ${json.error || 'erreur'}`);
+          }
+        } catch (err) {
+          console.error('Erreur réseau création produit:', err);
+          networkError = true;
+          errors.push(`${currentPayload.nom}: connexion instable`);
         }
       }
 
+      if (currentCreated) {
+        resetProductForm(true);
+      }
       if (created > 0) {
+        await fetchProduits();
+      }
+
+      const hasRemaining = remainingPending.length > 0 || Boolean(currentPayload && !currentCreated);
+      if (!hasRemaining && errors.length === 0) {
         setIsAddModalOpen(false);
         setPendingNewProducts([]);
         resetProductForm(true);
-        fetchProduits();
-      }
-
-      if (errors.length === 0) {
-        showSuccess(created > 1 ? `${created} produits ont été ajoutés au catalogue.` : 'Le produit a été ajouté au catalogue.', created > 1 ? 'Produits créés' : 'Produit créé');
+        clearDraft(draftKey);
+        showSuccess(
+          created > 1 ? `${created} produits ont été ajoutés au catalogue.` : 'Le produit a été ajouté au catalogue.',
+          created > 1 ? 'Produits créés' : 'Produit créé'
+        );
       } else if (created > 0) {
-        showWarning(`${created} produit(s) créé(s), mais certains ont échoué: ${errors.slice(0,2).join(' | ')}`);
+        showWarning(
+          `${created} produit(s) créé(s). Les produits restants et vos sélections ont été conservés pour un nouvel essai${
+            errors.length ? ` (${errors.slice(0, 2).join(' | ')})` : ''
+          }.`,
+          'Sélection conservée'
+        );
+      } else if (networkError) {
+        showError(
+          "Connexion instable : vos sélections et le produit en cours ont été conservés. Réessayez dès que la connexion revient.",
+          'Connexion instable'
+        );
       } else {
         showError(errors[0] || 'Erreur lors de la création', 'Erreur produit');
       }
     } catch (err) {
       console.error(err);
-      showError('Erreur réseau lors de la création', 'Erreur réseau');
+      showError(
+        "Connexion instable : vos sélections et le produit en cours ont été conservés.",
+        'Erreur réseau'
+      );
     } finally {
       setSubmitting(false);
     }
@@ -1365,10 +1568,17 @@ export default function ProduitsPage() {
                     className="hidden"
                   />
                 </label>
-                {formImageUrl && (
+                {(formImageUrl || formImageDataUrl) && (
                   <div className="mt-2 flex items-center gap-2 text-xs text-emerald-400 bg-emerald-500/10 p-2 rounded-lg border border-emerald-500/20">
-                    <CheckCircle className="w-3.5 h-3.5" />
-                    <span className="truncate">Image chargée avec succès</span>
+                    <img
+                      src={formImageUrl || formImageDataUrl}
+                      alt="Aperçu du produit"
+                      className="w-10 h-10 object-cover border border-slate-700 shrink-0"
+                    />
+                    <CheckCircle className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">
+                      {formImageUrl ? 'Image chargée avec succès' : 'Image conservée localement'}
+                    </span>
                   </div>
                 )}
               </div>
@@ -1489,7 +1699,7 @@ export default function ProduitsPage() {
             <div className="flex items-center justify-between gap-3 pt-4 border-t border-slate-800 flex-wrap">
               <button
                 type="button"
-                onClick={() => { setIsAddModalOpen(false); setPendingNewProducts([]); }}
+                onClick={cancelProductDraft}
                 className="px-5 py-2.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-semibold"
               >
                 Annuler
