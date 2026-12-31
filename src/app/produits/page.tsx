@@ -56,10 +56,8 @@ interface Variante {
 
 interface PendingProductDraft {
   nom: string;
-  ref?: string;
   description?: string;
   imageUrl?: string;
-  categorieNom: string;
   prix: string;
   coutAchat: string;
   quantiteStock: string;
@@ -71,8 +69,6 @@ interface PendingProductDraft {
 
 interface ProduitFormDraft {
   formNom: string;
-  formRef: string;
-  formCategorie: string;
   formDescription: string;
   formImageUrl: string;
   formImageDataUrl: string;
@@ -122,21 +118,17 @@ export default function ProduitsPage() {
   const { showSuccess, showError, showWarning } = useToast();
 
   const [produits, setProduits] = useState<Produit[]>([]);
-  const [categories, setCategories] = useState<Array<{ id: number; nom: string }>>([]);
   const [pointsDeVente, setPointsDeVente] = useState<Array<{ id: number; nom: string; codeBoutique?: string; ville?: string }>>([]);
   const [loading, setLoading] = useState(true);
   const [exportingPdf, setExportingPdf] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [priceFilter, setPriceFilter] = useState('');
   const [priceFilterMode, setPriceFilterMode] = useState<'exact' | 'max' | 'min'>('exact');
-  const [selectedCategory, setSelectedCategory] = useState<number | null>(null);
   const [selectedPointDeVente, setSelectedPointDeVente] = useState<number | null>(null);
 
   // Modal Add Product
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [formNom, setFormNom] = useState('');
-  const [formRef, setFormRef] = useState('');
-  const [formCategorie, setFormCategorie] = useState('Tapis');
   const [formDescription, setFormDescription] = useState('');
   const [formImageUrl, setFormImageUrl] = useState('');
   const [formImageDataUrl, setFormImageDataUrl] = useState('');
@@ -158,8 +150,6 @@ export default function ProduitsPage() {
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Produit | null>(null);
   const [editNom, setEditNom] = useState('');
-  const [editRef, setEditRef] = useState('');
-  const [editCategorie, setEditCategorie] = useState('');
   const [editDescription, setEditDescription] = useState('');
   const [editImageUrl, setEditImageUrl] = useState('');
   const [editPrix, setEditPrix] = useState('');
@@ -195,7 +185,6 @@ export default function ProduitsPage() {
       const json = await res.json();
       if (json.success) {
         setProduits(json.produits || []);
-        setCategories(json.categories || []);
         const pdvList = json.pointsDeVente || [];
         setPointsDeVente(pdvList);
         // Pré-sélectionner la première boutique par défaut sans écraser un brouillon restauré
@@ -220,8 +209,6 @@ export default function ProduitsPage() {
     const draft = loadDraft<ProduitFormDraft>(draftKey);
     if (draft) {
       setFormNom(draft.formNom ?? '');
-      setFormRef(draft.formRef ?? '');
-      setFormCategorie(draft.formCategorie ?? 'Tapis');
       setFormDescription(draft.formDescription ?? '');
       setFormImageUrl(draft.formImageUrl ?? '');
       setFormImageDataUrl(draft.formImageDataUrl ?? '');
@@ -244,8 +231,6 @@ export default function ProduitsPage() {
     const timer = setTimeout(() => {
       saveDraft<ProduitFormDraft>(draftKey, {
         formNom,
-        formRef,
-        formCategorie,
         formDescription,
         formImageUrl,
         formImageDataUrl: formImageDataUrl.length <= 900_000 ? formImageDataUrl : '',
@@ -265,8 +250,6 @@ export default function ProduitsPage() {
     draftHydrated,
     draftKey,
     formNom,
-    formRef,
-    formCategorie,
     formDescription,
     formImageUrl,
     formImageDataUrl,
@@ -451,10 +434,8 @@ export default function ProduitsPage() {
   // Création produit (Admin & Gérant uniquement)
   const buildProductPayload = () => ({
     nom: formNom.trim(),
-    ref: formRef || undefined,
     description: formDescription,
     imageUrl: formImageUrl || formImageDataUrl || undefined,
-    categorieNom: formCategorie || 'Tapis',
     prix: formPrix,
     coutAchat: formCout,
     quantiteStock: formStock,
@@ -466,7 +447,6 @@ export default function ProduitsPage() {
 
   const resetProductForm = (keepPointVente = true) => {
     setFormNom('');
-    setFormRef('');
     setFormDescription('');
     setFormImageUrl('');
     setFormImageDataUrl('');
@@ -645,8 +625,6 @@ export default function ProduitsPage() {
     setEditingProduct(product);
     setEditPointDeVenteId(targetPdvId ? String(targetPdvId) : '');
     setEditNom(product.nom);
-    setEditRef(product.ref || '');
-    setEditCategorie(product.categorieNom || 'Tapis');
     setEditDescription(product.description || '');
     setEditImageUrl(product.imageUrl || '');
     setEditPrix(mainVar ? String(mainVar.prix) : '25000');
@@ -684,10 +662,8 @@ export default function ProduitsPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           nom: editNom,
-          ref: editRef,
           description: editDescription,
           imageUrl: editImageUrl,
-          categorieNom: editCategorie,
           prix: editPrix,
           coutAchat: editCout,
           quantiteStock: finalStock,
@@ -774,8 +750,6 @@ export default function ProduitsPage() {
     const matchSearch =
       !term ||
       p.nom.toLowerCase().includes(term) ||
-      (p.ref && p.ref.toLowerCase().includes(term)) ||
-      (p.categorieNom && p.categorieNom.toLowerCase().includes(term)) ||
       // Recherche directe par prix dans la barre de recherche (ex: "50000" ou "50 000")
       p.variantes.some((v) => {
         const pStr = String(v.prix);
@@ -786,8 +760,6 @@ export default function ProduitsPage() {
           (!isNaN(termNum) && v.prix === termNum)
         );
       });
-
-    const matchCategory = selectedCategory ? p.categorieId === selectedCategory : true;
 
     // Filtre dédié par prix (Exact, Max ou Min)
     let matchPrice = true;
@@ -821,7 +793,7 @@ export default function ProduitsPage() {
       }
     }
 
-    return matchSearch && matchCategory && matchPrice && matchBoutique;
+    return matchSearch && matchPrice && matchBoutique;
   });
 
   const handleExportProduits = () => {
@@ -839,8 +811,6 @@ export default function ProduitsPage() {
         const bStats = effectivePointDeVenteId ? (p.statsParBoutique?.[effectivePointDeVenteId] ?? (p.statsParBoutique as any)?.[String(effectivePointDeVenteId)] ?? (p.statsParBoutique as any)?.[Number(effectivePointDeVenteId)]) : undefined;
         rows.push([
           p.nom,
-          p.ref || '',
-          p.categorieNom || '',
           v.taille || '',
           v.couleur || '',
           v.prix ?? '',
@@ -855,7 +825,7 @@ export default function ProduitsPage() {
     });
     downloadCsv(
       stampFilename('produits_stock'),
-      ['Produit', 'Référence', 'Catégorie', 'Taille', 'Couleur', 'Prix vente (GNF)', 'Coût achat (GNF)', 'Stock', 'Qté vendue', 'Qté ajoutée', 'Entrées totales', 'Boutique'],
+      ['Produit', 'Taille', 'Couleur', 'Prix vente (GNF)', 'Coût achat (GNF)', 'Stock', 'Qté vendue', 'Qté ajoutée', 'Entrées totales', 'Boutique'],
       rows
     );
     showSuccess(`${rows.length} ligne(s) exportée(s).`, 'Export Excel');
@@ -896,9 +866,7 @@ export default function ProduitsPage() {
 
           pdfRows.push({
             nom: p.nom,
-            ref: p.ref || `PRD-${p.id}`,
             imageUrl: p.imageUrl || undefined,
-            categorieNom: p.categorieNom || 'Général',
             taille: v.taille || 'Standard',
             couleur: v.couleur || 'Classique',
             prixVente: v.prix || 0,
@@ -911,10 +879,6 @@ export default function ProduitsPage() {
       });
 
       const filters: string[] = [];
-      if (selectedCategory) {
-        const cat = categories.find((c) => c.id === selectedCategory);
-        if (cat) filters.push(`Catégorie: ${cat.nom}`);
-      }
       if (searchTerm.trim()) {
         filters.push(`Recherche: "${searchTerm.trim()}"`);
       }
@@ -1064,12 +1028,12 @@ export default function ProduitsPage() {
       {/* Filter Bar */}
       <div className="glass-panel p-4 rounded-2xl border border-slate-800 flex flex-col gap-4">
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-          {/* Recherche par nom / référence / catégorie / prix */}
+          {/* Recherche par nom / prix */}
           <div className="relative flex-1 max-w-md">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
             <input
               type="text"
-              placeholder="Rechercher par nom, réf, catégorie ou prix (ex: 25000)..."
+              placeholder="Rechercher par nom ou prix (ex: 25000)..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="w-full pl-10 pr-9 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-400"
@@ -1147,32 +1111,6 @@ export default function ProduitsPage() {
           )}
         </div>
 
-        {/* Category filters */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-1">
-          <button
-            onClick={() => setSelectedCategory(null)}
-            data-ui-tab={selectedCategory === null ? 'active' : 'idle'}
-            className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all ${selectedCategory === null
-                ? 'bg-amber-500 text-slate-950 font-bold'
-                : 'bg-slate-900 text-slate-400 hover:text-white border border-slate-800'
-              }`}
-          >
-            Toutes ({filtered.length})
-          </button>
-          {categories.map((cat) => (
-            <button
-              key={cat.id}
-              onClick={() => setSelectedCategory(cat.id)}
-              data-ui-tab={selectedCategory === cat.id ? 'active' : 'idle'}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all ${selectedCategory === cat.id
-                  ? 'bg-amber-500 text-slate-950 font-bold'
-                  : 'bg-slate-900 text-slate-400 hover:text-white border border-slate-800'
-                }`}
-            >
-              {cat.nom}
-            </button>
-          ))}
-        </div>
       </div>
 
       {/* Products Table */}
@@ -1181,8 +1119,7 @@ export default function ProduitsPage() {
           <table className="w-full text-left text-sm">
             <thead className="bg-slate-900/90 text-slate-400 text-xs uppercase tracking-wider border-b border-slate-800">
               <tr>
-                <th className="px-5 py-4">Produit & Réf</th>
-                <th className="px-4 py-4">Catégorie</th>
+                <th className="px-5 py-4">Produit</th>
                 <th className="px-4 py-4">Prix de Vente</th>
                 <th className="px-4 py-4 text-center">
                   <span className="text-sky-400 inline-flex items-center gap-1.5 font-bold">
@@ -1225,13 +1162,13 @@ export default function ProduitsPage() {
             <tbody className="divide-y divide-slate-800/60 text-slate-300">
               {loading ? (
                 <tr>
-                  <td colSpan={8} className="px-6 py-12 text-center text-slate-500">
+                  <td colSpan={7} className="px-6 py-12 text-center text-slate-500">
                     Chargement du catalogue...
                   </td>
                 </tr>
               ) : filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-6 py-12 text-center text-slate-500">
+                  <td colSpan={7} className="px-6 py-12 text-center text-slate-500">
                     Aucun article trouvé.
                   </td>
                 </tr>
@@ -1262,7 +1199,7 @@ export default function ProduitsPage() {
 
                   return (
                     <tr key={p.id} className="hover:bg-slate-800/40 transition-colors">
-                      {/* 1. Produit & Réf */}
+                      {/* 1. Produit */}
                       <td className="px-5 py-4">
                         <div className="flex items-center gap-3">
                           {p.imageUrl ? (
@@ -1278,12 +1215,11 @@ export default function ProduitsPage() {
                           )}
                           <div className="min-w-0">
                             <p
-                              className="font-bold text-white text-sm hover:text-amber-400 transition-colors cursor-pointer truncate"
+                              className="font-black text-white text-lg sm:text-xl lg:text-2xl leading-tight hover:text-amber-400 transition-colors cursor-pointer"
                               onClick={() => setSelectedProduct(p)}
                             >
                               {p.nom}
                             </p>
-                            <p className="text-xs text-slate-400 mt-0.5">Réf: {p.ref || `PRD-${p.id}`}</p>
                             {mainVar && (
                               <p className="text-[11px] text-slate-500">
                                 {mainVar.taille || 'Standard'} • {mainVar.couleur || 'Classique'}
@@ -1293,14 +1229,7 @@ export default function ProduitsPage() {
                         </div>
                       </td>
 
-                      {/* 2. Catégorie */}
-                      <td className="px-4 py-4">
-                        <span className="px-2.5 py-1 rounded-full bg-slate-800 text-amber-400 font-semibold text-xs whitespace-nowrap">
-                          {p.categorieNom || 'Général'}
-                        </span>
-                      </td>
-
-                      {/* 3. Prix de vente */}
+                      {/* 2. Prix de vente */}
                       <td className="px-4 py-4 font-black text-amber-400 whitespace-nowrap">
                         {formatCurrency(mainVar?.prix || 0)}
                       </td>
@@ -1426,33 +1355,18 @@ export default function ProduitsPage() {
           subtitle="Créez l'article et sa variante initiale avec tarif et stock"
         >
           <form onSubmit={handleCreateProduct} className="space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="text-xs font-semibold text-slate-300 block mb-1">
-                  Nom du Produit *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={formNom}
-                  onChange={(e) => setFormNom(e.target.value)}
-                  placeholder="Ex: Tapis Royal Doré 200x300"
-                  className="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:outline-none focus:border-amber-400"
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-semibold text-slate-300 block mb-1">
-                  Référence (optionnelle)
-                </label>
-                <input
-                  type="text"
-                  value={formRef}
-                  onChange={(e) => setFormRef(e.target.value)}
-                  placeholder="Ex: TAP-ROY-001"
-                  className="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:outline-none focus:border-amber-400"
-                />
-              </div>
+            <div>
+              <label className="text-xs font-semibold text-slate-300 block mb-1">
+                Nom du Produit *
+              </label>
+              <input
+                type="text"
+                required
+                value={formNom}
+                onChange={(e) => setFormNom(e.target.value)}
+                placeholder="Ex: Tapis Royal Doré 200x300"
+                className="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:outline-none focus:border-amber-400"
+              />
             </div>
 
             {/* Sélection de la boutique */}
@@ -1499,31 +1413,7 @@ export default function ProduitsPage() {
               </div>
             )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="text-xs font-semibold text-slate-300 block mb-1">
-                  Catégorie
-                </label>
-                <select
-                  value={formCategorie}
-                  onChange={(e) => setFormCategorie(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:outline-none focus:border-amber-400"
-                >
-                  <option value="Tapis">Tapis</option>
-                  <option value="Rideaux">Rideaux</option>
-                  <option value="Barres & Accessoires pour Rideaux">Barres & Accessoires pour Rideaux</option>
-                  <option value="Panneaux Muraux">Panneaux Muraux</option>
-                  <option value="Draps & Linge de Lit">Draps & Linge de Lit</option>
-                  <option value="Couettes & Couvertures">Couettes & Couvertures</option>
-                  <option value="Oreillers & Coussins">Oreillers & Coussins</option>
-                  <option value="Housses de Canapé & Fauteuil">Housses de Canapé & Fauteuil</option>
-                  <option value="Décoration Murale">Décoration Murale</option>
-                  <option value="Luminaires & Lampes">Luminaires & Lampes</option>
-                  <option value="Vases & Objets Décoratifs">Vases & Objets Décoratifs</option>
-                  <option value="Accessoires">Accessoires</option>
-                </select>
-              </div>
-
+            <div className="grid grid-cols-1 gap-4">
               <div>
                 <label className="text-xs font-semibold text-slate-300 block mb-1">
                   Photo du Produit
@@ -1740,58 +1630,20 @@ export default function ProduitsPage() {
           subtitle={`Édition de l'article : ${editingProduct?.nom || ''}`}
         >
           <form onSubmit={handleUpdateProduct} className="space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="text-xs font-semibold text-slate-300 block mb-1">
-                  Nom du Produit *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={editNom}
-                  onChange={(e) => setEditNom(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:outline-none focus:border-amber-400"
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-semibold text-slate-300 block mb-1">
-                  Référence
-                </label>
-                <input
-                  type="text"
-                  value={editRef}
-                  onChange={(e) => setEditRef(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:outline-none focus:border-amber-400"
-                />
-              </div>
+            <div>
+              <label className="text-xs font-semibold text-slate-300 block mb-1">
+                Nom du Produit *
+              </label>
+              <input
+                type="text"
+                required
+                value={editNom}
+                onChange={(e) => setEditNom(e.target.value)}
+                className="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:outline-none focus:border-amber-400"
+              />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="text-xs font-semibold text-slate-300 block mb-1">
-                  Catégorie
-                </label>
-                <select
-                  value={editCategorie}
-                  onChange={(e) => setEditCategorie(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:outline-none focus:border-amber-400"
-                >
-                  <option value="Tapis">Tapis</option>
-                  <option value="Rideaux">Rideaux</option>
-                  <option value="Barres & Accessoires pour Rideaux">Barres & Accessoires pour Rideaux</option>
-                  <option value="Panneaux Muraux">Panneaux Muraux</option>
-                  <option value="Draps & Linge de Lit">Draps & Linge de Lit</option>
-                  <option value="Couettes & Couvertures">Couettes & Couvertures</option>
-                  <option value="Oreillers & Coussins">Oreillers & Coussins</option>
-                  <option value="Housses de Canapé & Fauteuil">Housses de Canapé & Fauteuil</option>
-                  <option value="Décoration Murale">Décoration Murale</option>
-                  <option value="Luminaires & Lampes">Luminaires & Lampes</option>
-                  <option value="Vases & Objets Décoratifs">Vases & Objets Décoratifs</option>
-                  <option value="Accessoires">Accessoires</option>
-                </select>
-              </div>
-
+            <div className="grid grid-cols-1 gap-4">
               <div>
                 <label className="text-xs font-semibold text-slate-300 block mb-1">
                   URL de la Photo
@@ -2043,7 +1895,7 @@ export default function ProduitsPage() {
                   Êtes-vous sûr de vouloir supprimer cet article ?
                 </p>
                 <p className="text-xs text-slate-300 mt-1">
-                  Article : <strong>{productToDelete?.nom}</strong> (Réf: {productToDelete?.ref || '-'})
+                  Article : <strong>{productToDelete?.nom}</strong>
                 </p>
                 <p className="text-[11px] text-slate-400 mt-1.5">
                   Si cet article figure déjà dans des factures ou ventes existantes, il sera archivé en toute sécurité pour conserver l&apos;historique comptable sans supprimer les factures associées.
@@ -2082,9 +1934,7 @@ export default function ProduitsPage() {
         isOpen={Boolean(selectedProduct)}
         onClose={() => setSelectedProduct(null)}
         title={selectedProduct?.nom || 'Détails Article'}
-        subtitle={`Réf: ${selectedProduct?.ref || ''} • Catégorie: ${selectedProduct?.categorieNom || 'Mode'}${
-          effectiveBoutique ? ` • 🏪 ${effectiveBoutique.nom}` : ''
-        }`}
+        subtitle={effectiveBoutique ? `Boutique : ${effectiveBoutique.nom}` : 'Détails du produit'}
       >
         <div className="space-y-4">
           {selectedProduct?.imageUrl && (
@@ -2165,7 +2015,6 @@ export default function ProduitsPage() {
                       <p className="font-bold text-white">
                         Taille: {v.taille || 'Standard'} • Couleur: {v.couleur || 'Classique'}
                       </p>
-                      <p className="text-slate-400 text-[11px]">Réf variante: {v.reference || '-'}</p>
                     </div>
                     <div className="text-right">
                       <p className="font-black text-amber-400">{formatCurrency(v.prix)}</p>

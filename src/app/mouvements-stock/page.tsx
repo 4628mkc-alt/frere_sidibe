@@ -550,12 +550,11 @@ export default function MouvementsStockPage() {
                       )}
                     </div>
 
-                    <p className="text-xs text-slate-400 mt-1">
-                      {varianteInfo && <span>{varianteInfo}</span>}
-                      {m.variante?.reference && <span> · Réf. {m.variante.reference}</span>}
-                      {produit?.ref && <span> · Code {produit.ref}</span>}
-                      {produit?.categorieNom && <span> · {produit.categorieNom}</span>}
-                    </p>
+                    {varianteInfo && (
+                      <p className="text-xs text-slate-400 mt-1">
+                        <span>{varianteInfo}</span>
+                      </p>
+                    )}
 
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2 text-[11px] text-slate-500">
                       <span>{formatDate(m.dateMouvement)}</span>

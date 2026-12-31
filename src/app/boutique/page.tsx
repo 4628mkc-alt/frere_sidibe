@@ -148,12 +148,10 @@ export default function BoutiqueVitrinePage() {
 
   // Produits et données
   const [produits, setProduits] = useState<Produit[]>([]);
-  const [categories, setCategories] = useState<{ id: number; nom: string }[]>([]);
   const [pointsDeVente, setPointsDeVente] = useState<{ id: number; nom: string; ville: string; telephone?: string }[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Filtres
-  const [selectedCategorie, setSelectedCategorie] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState<'default' | 'prix-asc' | 'prix-desc' | 'nom'>('default');
 
@@ -198,7 +196,6 @@ export default function BoutiqueVitrinePage() {
       const data = await res.json();
       if (data.success) {
         setProduits(data.produits || []);
-        setCategories(data.categories || []);
         setPointsDeVente(data.pointsDeVente || []);
       }
     } catch (err) {
@@ -213,34 +210,16 @@ export default function BoutiqueVitrinePage() {
     fetchBoutiqueData();
   }, []);
 
-  // Liste des catégories déduites des produits et db
-  const allCategories = useMemo(() => {
-    const set = new Set<string>();
-    produits.forEach((p) => {
-      if (p.categorieNom) set.add(p.categorieNom);
-    });
-    categories.forEach((c) => {
-      if (c.nom) set.add(c.nom);
-    });
-    return Array.from(set);
-  }, [produits, categories]);
-
   // Filtrage et Tri des produits
   const filteredProduits = useMemo(() => {
     let result = [...produits];
-
-    if (selectedCategorie !== 'all') {
-      result = result.filter((p) => p.categorieNom === selectedCategorie);
-    }
 
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase().trim();
       result = result.filter(
         (p) =>
           p.nom.toLowerCase().includes(q) ||
-          (p.ref && p.ref.toLowerCase().includes(q)) ||
-          (p.description && p.description.toLowerCase().includes(q)) ||
-          (p.categorieNom && p.categorieNom.toLowerCase().includes(q))
+          (p.description && p.description.toLowerCase().includes(q))
       );
     }
 
@@ -261,7 +240,7 @@ export default function BoutiqueVitrinePage() {
     }
 
     return result;
-  }, [produits, selectedCategorie, searchQuery, sortBy]);
+  }, [produits, searchQuery, sortBy]);
 
   // Stock de la variante dans la boutique choisie par le client
   const stockDansBoutique = (v: Variante) => {
@@ -714,56 +693,6 @@ export default function BoutiqueVitrinePage() {
       </section>
 
       {/* =========================================================================
-          SÉLECTEUR DE CATÉGORIES (HORIZONTAL SCROLL)
-      ========================================================================= */}
-      <section className="bg-[#090d17] border-b border-slate-800/80 py-4 sticky top-[69px] z-30 backdrop-blur-md">
-        <div className="w-full px-3 sm:px-5 lg:px-6">
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-thin scrollbar-thumb-slate-700">
-            <button
-              onClick={() => setSelectedCategorie('all')}
-              data-ui-tab={selectedCategorie === 'all' ? 'active' : 'idle'}
-              className={`px-4 py-2 rounded-2xl text-xs font-bold whitespace-nowrap transition-all flex items-center gap-2 ${selectedCategorie === 'all'
-                ? 'bg-amber-500 text-black shadow-lg shadow-amber-500/20 scale-105'
-                : 'bg-slate-900 border border-slate-700 text-slate-300 hover:text-white hover:border-slate-600'
-                }`}
-            >
-              <span>✨</span>
-              <span>Tous les Produits</span>
-              <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-black/20">
-                {produits.length}
-              </span>
-            </button>
-
-            {allCategories.map((cat) => {
-              const count = produits.filter((p) => p.categorieNom === cat).length;
-              const icon = CATEGORIES_ICONS[cat] || '📦';
-              const isSelected = selectedCategorie === cat;
-
-              return (
-                <button
-                  key={cat}
-                  onClick={() => setSelectedCategorie(cat)}
-                  data-ui-tab={isSelected ? 'active' : 'idle'}
-                  className={`px-4 py-2 rounded-2xl text-xs font-bold whitespace-nowrap transition-all flex items-center gap-2 ${isSelected
-                    ? 'bg-amber-500 text-black shadow-lg shadow-amber-500/20 scale-105'
-                    : 'bg-slate-900 border border-slate-700 text-slate-300 hover:text-white hover:border-slate-600'
-                    }`}
-                >
-                  <span>{icon}</span>
-                  <span>{cat}</span>
-                  {count > 0 && (
-                    <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${isSelected ? 'bg-black/20' : 'bg-slate-800 text-slate-400'}`}>
-                      {count}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      {/* =========================================================================
           CATALOGUE PRODUITS & GRILLE E-COMMERCE
       ========================================================================= */}
       <main id="catalogue-section" className="flex-1 w-full px-3 sm:px-5 lg:px-6 pt-6 pb-8 flex flex-col gap-6">
@@ -799,7 +728,7 @@ export default function BoutiqueVitrinePage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h2 className="text-xl sm:text-2xl font-black text-white flex items-center gap-2.5">
-              <span>{selectedCategorie === 'all' ? 'Catalogue Complet' : selectedCategorie}</span>
+              <span>Catalogue Complet</span>
               <span className="text-xs px-2.5 py-0.5 rounded-full bg-slate-800 text-amber-400 font-bold border border-slate-700">
                 {filteredProduits.length} article(s)
               </span>
@@ -853,11 +782,10 @@ export default function BoutiqueVitrinePage() {
             <Store className="w-16 h-16 mx-auto mb-3 text-slate-600" />
             <h3 className="text-lg font-bold text-white mb-1">Aucun produit ne correspond à votre recherche</h3>
             <p className="text-xs text-slate-400 max-w-md mx-auto mb-5">
-              Essayez de modifier votre mot-clé ou sélectionnez une autre catégorie d&apos;articles.
+              Essayez de modifier votre mot-clé de recherche.
             </p>
             <button
               onClick={() => {
-                setSelectedCategorie('all');
                 setSearchQuery('');
               }}
               className="px-5 py-2.5 rounded-2xl btn-gold text-xs font-bold"
@@ -872,7 +800,6 @@ export default function BoutiqueVitrinePage() {
               const prix = premiereVariante?.prix || 0;
               const enStock = produit.variantes.some((v) => stockDansBoutique(v) > 0);
               const totalStock = produit.variantes.reduce((sum, v) => sum + stockDansBoutique(v), 0);
-              const iconCat = CATEGORIES_ICONS[produit.categorieNom || ''] || '✨';
 
               return (
                 <motion.div
@@ -884,14 +811,6 @@ export default function BoutiqueVitrinePage() {
                 >
                   {/* Visuel du Produit */}
                   <div className="relative h-44 sm:h-52 lg:h-56 xl:flex-1 xl:min-h-[14rem] bg-gradient-to-br from-slate-800/80 to-slate-950 flex items-center justify-center p-3 overflow-hidden border-b border-slate-800/60">
-                    {/* Badge Catégorie */}
-                    <div className="absolute top-3 left-3 z-10">
-                      <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-slate-950/80 border border-slate-700/80 text-amber-400 flex items-center gap-1 backdrop-blur-sm">
-                        <span>{iconCat}</span>
-                        <span>{produit.categorieNom || 'Décoration'}</span>
-                      </span>
-                    </div>
-
                     {/* Badge Stock */}
                     <div className="absolute top-3 right-3 z-10">
                       <span
@@ -931,7 +850,7 @@ export default function BoutiqueVitrinePage() {
                     <div>
                       <h3
                         onClick={() => openProductModal(produit)}
-                        className="font-bold text-white text-sm hover:text-amber-400 cursor-pointer transition-colors line-clamp-1"
+                        className="font-black text-white text-base sm:text-lg leading-snug hover:text-amber-400 cursor-pointer transition-colors line-clamp-2"
                       >
                         {produit.nom}
                       </h3>
@@ -1165,19 +1084,13 @@ export default function BoutiqueVitrinePage() {
                         (e.target as HTMLImageElement).src = CATEGORIES_DEFAULT_IMAGES[selectedProduit.categorieNom || ''] || 'https://images.unsplash.com/photo-1584100936595-c0654b55a2e2?auto=format&fit=crop&w=800&q=80';
                       }}
                     />
-                    <div className="absolute bottom-2 left-2 px-2.5 py-1 rounded-lg bg-black/70 backdrop-blur-md text-[10px] font-mono text-slate-300 border border-white/10">
-                      Réf: {selectedProduit.ref || 'SIDIBE-ART'}
-                    </div>
                   </div>
                 </div>
 
                 {/* Infos & Choix */}
                 <div className="p-6 flex flex-col justify-between space-y-5">
                   <div className="space-y-3">
-                    <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/20">
-                      {selectedProduit.categorieNom || 'Décoration'}
-                    </span>
-                    <h2 className="text-xl font-black text-white">{selectedProduit.nom}</h2>
+                    <h2 className="text-2xl font-black text-white">{selectedProduit.nom}</h2>
                     {selectedProduit.description && (
                       <p className="text-xs text-slate-300 leading-relaxed">{selectedProduit.description}</p>
                     )}

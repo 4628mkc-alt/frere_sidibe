@@ -141,13 +141,11 @@ export default function PosPage() {
     : (activePointVenteId ?? user?.pointVenteId);
 
   const [produits, setProduits] = useState<Produit[]>([]);
-  const [categories, setCategories] = useState<Array<{ id: number; nom: string }>>([]);
   const [clients, setClients] = useState<Client[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Filters
   const [searchTerm, setSearchTerm] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState<number | null>(null);
 
   // Cart & Client state
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -218,7 +216,6 @@ export default function PosPage() {
         const pdvData = await pdvRes.json().catch(() => ({}));
         if (prodData.success) {
           setProduits(prodData.produits || []);
-          setCategories(prodData.categories || []);
         }
         if (clientsData.success) {
           setClients(clientsData.clients || []);
@@ -478,8 +475,6 @@ export default function PosPage() {
     const matchSearch =
       !term ||
       p.nom.toLowerCase().includes(term) ||
-      (p.ref && p.ref.toLowerCase().includes(term)) ||
-      (p.categorieNom && p.categorieNom.toLowerCase().includes(term)) ||
       // Recherche directe par prix dans la caisse POS (ex: "50000" ou "50 000")
       p.variantes.some((v) => {
         const pStr = String(v.prix);
@@ -490,8 +485,6 @@ export default function PosPage() {
           (!isNaN(termNum) && v.prix === termNum)
         );
       });
-
-    const matchCategory = selectedCategory ? p.categorieId === selectedCategory : true;
 
     // Si une boutique spécifique est connectée, afficher UNIQUEMENT les produits disponibles dans cette boutique
     if (targetPointVenteId) {
@@ -505,7 +498,7 @@ export default function PosPage() {
       if (stockBoutique <= 0) return false;
     }
 
-    return matchSearch && matchCategory;
+    return matchSearch;
   });
 
   // Filtered Clients for dropdown
@@ -1074,7 +1067,7 @@ export default function PosPage() {
                 type="text"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Scanner ou rechercher un produit (nom, réf, catégorie, prix)..."
+                placeholder="Scanner ou rechercher un produit (nom, prix)..."
                 className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white placeholder-slate-500 text-sm focus:outline-none focus:border-amber-400"
               />
               {searchTerm && (
@@ -1087,32 +1080,6 @@ export default function PosPage() {
               )}
             </div>
 
-            {/* Category tabs */}
-            <div className="flex items-center gap-2 overflow-x-auto pb-1">
-              <button
-                onClick={() => setSelectedCategory(null)}
-                data-ui-tab={selectedCategory === null ? 'active' : 'idle'}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all ${selectedCategory === null
-                  ? 'bg-amber-500 text-slate-950 shadow-md shadow-amber-500/20'
-                  : 'bg-slate-900 text-slate-400 hover:text-white border border-slate-800'
-                  }`}
-              >
-                Tous les articles ({produits.length})
-              </button>
-              {categories.map((cat) => (
-                <button
-                  key={cat.id}
-                  onClick={() => setSelectedCategory(cat.id)}
-                  data-ui-tab={selectedCategory === cat.id ? 'active' : 'idle'}
-                  className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all ${selectedCategory === cat.id
-                    ? 'bg-amber-500 text-slate-950 shadow-md shadow-amber-500/20'
-                    : 'bg-slate-900 text-slate-400 hover:text-white border border-slate-800'
-                    }`}
-                >
-                  {cat.nom}
-                </button>
-              ))}
-            </div>
           </div>
 
           {/* Product cards grid */}
@@ -1154,10 +1121,7 @@ export default function PosPage() {
                     )}
 
                     <div>
-                      <div className="flex items-start justify-between gap-2">
-                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-amber-400 font-semibold uppercase tracking-wider">
-                          {p.categorieNom || 'Mode'}
-                        </span>
+                      <div className="flex items-start justify-end gap-2">
                         <span
                           className={`text-[11px] px-2 py-0.5 rounded-full font-bold ${stock > 5
                             ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
@@ -1170,12 +1134,9 @@ export default function PosPage() {
                         </span>
                       </div>
 
-                      <h3 className="text-sm font-bold text-white mt-2.5 line-clamp-2 group-hover:text-amber-300 transition-colors">
+                      <h3 className="text-base sm:text-lg font-black text-white mt-2 leading-snug line-clamp-2 group-hover:text-amber-300 transition-colors">
                         {p.nom}
                       </h3>
-                      <p className="text-xs text-slate-400 mt-1">
-                        Réf: {p.ref || `PRD-${p.id}`}
-                      </p>
                     </div>
 
                     <div className="mt-4 pt-3 border-t border-slate-800 flex items-center justify-between">
