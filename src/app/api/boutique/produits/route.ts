@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { readSettings } from '@/lib/settingsStore';
-import { normalizeBoutiqueMarkup, normalizeBoutiquePriceAdjustments } from '@/lib/boutiquePricing';
+import {
+  computeBoutiquePriceBoundaries,
+  normalizeBoutiqueMarkup,
+  normalizeBoutiquePriceAdjustments,
+} from '@/lib/boutiquePricing';
 
 export async function GET(request: NextRequest) {
   try {
@@ -61,6 +65,16 @@ export async function GET(request: NextRequest) {
       },
     });
 
+    // Bornes automatiques des 3 groupes de prix calculées sur tout le catalogue actif
+    // (toutes les variantes), afin que l'affichage et les commandes utilisent les mêmes groupes.
+    const toutesVariantesPrix = await prisma.produitVariante.findMany({
+      where: { produit: { actif: true } },
+      select: { prix: true },
+    });
+    const priceBoundaries = computeBoutiquePriceBoundaries(
+      toutesVariantesPrix.map((variante) => variante.prix)
+    );
+
     // Les prix de base sont renvoyés ; le client applique l'ajustement de la boutique choisie.
     const settings = readSettings();
 
@@ -69,6 +83,7 @@ export async function GET(request: NextRequest) {
       produits,
       categories: categoriesDb,
       pointsDeVente,
+      priceBoundaries,
       boutiquePriceMarkup: normalizeBoutiqueMarkup(settings.boutiquePriceMarkup),
       boutiquePriceAdjustments: normalizeBoutiquePriceAdjustments(settings.boutiquePriceAdjustments),
     });

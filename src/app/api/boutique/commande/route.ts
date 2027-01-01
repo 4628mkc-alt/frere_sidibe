@@ -3,7 +3,11 @@ import prisma from '@/lib/prisma';
 import { notifyAdminNewOrder } from '@/lib/sms';
 import { notifyAdminNewOrderEmail } from '@/lib/email';
 import { readSettings } from '@/lib/settingsStore';
-import { applyBoutiqueMarkup, resolveBoutiquePriceAdjustment } from '@/lib/boutiquePricing';
+import {
+  applyBoutiqueMarkup,
+  computeBoutiquePriceBoundaries,
+  resolveBoutiquePriceAdjustment,
+} from '@/lib/boutiquePricing';
 
 // GET - Lister les commandes en ligne (admin)
 export async function GET(request: NextRequest) {
@@ -140,6 +144,15 @@ export async function POST(request: NextRequest) {
     });
     const variantesMap = new Map(variantesDb.map((v) => [v.id, v]));
 
+    // Groupes de prix automatiques calculés sur tout le catalogue actif
+    const toutesVariantesPrix = await prisma.produitVariante.findMany({
+      where: { produit: { actif: true } },
+      select: { prix: true },
+    });
+    const priceBoundaries = computeBoutiquePriceBoundaries(
+      toutesVariantesPrix.map((variante) => variante.prix)
+    );
+
     const lignesCommande = (items as Array<{
       produitId?: number | string;
       varianteId?: number | string;
@@ -160,7 +173,8 @@ export async function POST(request: NextRequest) {
           settings.boutiquePriceAdjustments,
           pointVenteId,
           basePrice,
-          settings.boutiquePriceMarkup
+          settings.boutiquePriceMarkup,
+          priceBoundaries
         )
       );
       const coutUnitaire = variante ? variante.coutAchat : parseFloat(String(item.coutAchat || 0)) || 0;

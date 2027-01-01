@@ -2,16 +2,12 @@
 // et aux commandes en ligne. Les prix internes (POS, ventes, etc.) restent inchangés.
 
 export interface BoutiquePriceTierConfig {
-  /** % appliqué aux produits dont le prix est <= minThreshold. */
+  /** % appliqué aux produits du groupe « prix minimal » (les moins chers). Négatif ou nul. */
   minPercent: number;
-  /** % appliqué aux produits situés entre les deux seuils. */
+  /** % appliqué aux produits du groupe « prix normal » (prix intermédiaires). Négatif, nul ou positif. */
   normalPercent: number;
-  /** % appliqué aux produits dont le prix est >= maxThreshold. */
+  /** % appliqué aux produits du groupe « prix maximal » (les plus chers). Positif ou nul. */
   maxPercent: number;
-  /** Seuil de prix bas (GNF). 0 = désactivé. */
-  minThreshold: number;
-  /** Seuil de prix haut (GNF). 0 = désactivé. */
-  maxThreshold: number;
 }
 
 export type BoutiquePriceAdjustments = Record<string, BoutiquePriceTierConfig>;
@@ -20,15 +16,25 @@ export const DEFAULT_BOUTIQUE_PRICE_CONFIG: BoutiquePriceTierConfig = {
   minPercent: 0,
   normalPercent: 0,
   maxPercent: 0,
-  minThreshold: 0,
-  maxThreshold: 0,
 };
 
 /** Options héritées de majoration globale : 0 à +100 % par pas de 5. */
 export const BOUTIQUE_MARKUP_OPTIONS = Array.from({ length: 21 }, (_, index) => index * 5);
 
-/** Options d'ajustement par boutique : -100 % à +100 % par pas de 5. */
+/** Options du pourcentage « prix normal » : -100 % à +100 % par pas de 5. */
 export const BOUTIQUE_ADJUSTMENT_OPTIONS = Array.from({ length: 41 }, (_, index) => (index - 20) * 5);
+
+/** Options du pourcentage « prix minimal » : 0 % puis -5 % à -100 % (la liste commence à 0). */
+export const BOUTIQUE_MIN_ADJUSTMENT_OPTIONS = [
+  0,
+  ...Array.from({ length: 20 }, (_, index) => -(index + 1) * 5),
+];
+
+/** Options du pourcentage « prix maximal » : 0 % puis +5 % à +100 % (la liste commence à 0). */
+export const BOUTIQUE_MAX_ADJUSTMENT_OPTIONS = [
+  0,
+  ...Array.from({ length: 20 }, (_, index) => (index + 1) * 5),
+];
 
 /** Borne et arrondit un pourcentage d'ajustement (négatif ou positif) par pas de 5. */
 export function normalizeBoutiqueMarkup(value: unknown): number {
@@ -38,14 +44,23 @@ export function normalizeBoutiqueMarkup(value: unknown): number {
   return Math.round(clamped / 5) * 5;
 }
 
-/** Normalise un seuil de prix en GNF (entier positif ou nul). */
-export function normalizePriceThreshold(value: unknown): number {
-  const numeric = typeof value === 'number' ? value : parseFloat(String(value ?? 0));
-  if (!Number.isFinite(numeric) || numeric <= 0) return 0;
-  return Math.round(numeric);
+/** Normalise un pourcentage négatif ou nul (-100 % à 0 %). */
+export function normalizeNegativeMarkup(value: unknown): number {
+  return Math.min(0, normalizeBoutiqueMarkup(value));
 }
 
-/** Normalise la configuration d'ajustement d'une boutique (compatible ancien format nombre). */
+/** Normalise un pourcentage positif ou nul (0 % à +100 %). */
+export function normalizePositiveMarkup(value: unknown): number {
+  return Math.max(0, normalizeBoutiqueMarkup(value));
+}
+
+/**
+ * Normalise la configuration d'ajustement d'une boutique.
+ * Accepte aussi les anciens formats :
+ * - nombre (majoration globale -> normalPercent),
+ * - objet avec `mode` (mode min/normal/max désormais ignoré),
+ * - objet avec `minThreshold`/`maxThreshold` (seuils manuels supprimés).
+ */
 export function normalizeBoutiqueAdjustmentConfig(value: unknown): BoutiquePriceTierConfig {
   // Ancien format : une simple valeur en pourcentage appliquée à tous les produits.
   if (typeof value === 'number' || typeof value === 'string') {
@@ -60,26 +75,10 @@ export function normalizeBoutiqueAdjustmentConfig(value: unknown): BoutiquePrice
       ? (value as Record<string, unknown>)
       : {};
 
-  let minThreshold = normalizePriceThreshold(raw.minThreshold);
-  let maxThreshold = normalizePriceThreshold(raw.maxThreshold);
-
-  // Si les deux seuils sont renseignés et inversés, on les remet dans le bon ordre.
-  if (minThreshold > 0 && maxThreshold > 0) {
-    if (maxThreshold < minThreshold) {
-      const temp = minThreshold;
-      minThreshold = maxThreshold;
-      maxThreshold = temp;
-    } else if (maxThreshold === minThreshold) {
-      maxThreshold = 0;
-    }
-  }
-
   return {
-    minPercent: normalizeBoutiqueMarkup(raw.minPercent),
+    minPercent: normalizeNegativeMarkup(raw.minPercent),
     normalPercent: normalizeBoutiqueMarkup(raw.normalPercent),
-    maxPercent: normalizeBoutiqueMarkup(raw.maxPercent),
-    minThreshold,
-    maxThreshold,
+    maxPercent: normalizePositiveMarkup(raw.maxPercent),
   };
 }
 
@@ -87,9 +86,7 @@ function hasAdjustmentValue(config: BoutiquePriceTierConfig): boolean {
   return (
     config.minPercent !== 0 ||
     config.normalPercent !== 0 ||
-    config.maxPercent !== 0 ||
-    config.minThreshold !== 0 ||
-    config.maxThreshold !== 0
+    config.maxPercent !== 0
   );
 }
 
@@ -119,37 +116,106 @@ export function getBoutiquePriceConfig(
   return config ? { ...config } : null;
 }
 
-/** Choisit le pourcentage applicable à un produit selon son prix de base et la config boutique. */
-export function resolveBoutiqueAdjustmentPercent(
-  config: BoutiquePriceTierConfig,
-  prixProduit: number | string | null | undefined
-): number {
-  const price = typeof prixProduit === 'number' ? prixProduit : parseFloat(String(prixProduit ?? 0));
-  if (Number.isFinite(price) && price > 0) {
-    if (config.minThreshold > 0 && price <= config.minThreshold) {
-      return config.minPercent;
-    }
-    if (config.maxThreshold > 0 && price >= config.maxThreshold) {
-      return config.maxPercent;
+/** Bornes automatiques (en GNF) des trois groupes de prix du catalogue. */
+export interface BoutiquePriceBoundaries {
+  /** Borne haute incluse du groupe « prix minimal ». 0 = groupe neutralisé. */
+  minThreshold: number;
+  /** Borne basse incluse du groupe « prix maximal ». 0 = groupe neutralisé. */
+  maxThreshold: number;
+}
+
+export const EMPTY_BOUTIQUE_PRICE_BOUNDARIES: BoutiquePriceBoundaries = {
+  minThreshold: 0,
+  maxThreshold: 0,
+};
+
+function toPositivePrice(value: unknown): number | null {
+  const numeric = typeof value === 'number' ? value : parseFloat(String(value ?? ''));
+  return Number.isFinite(numeric) && numeric > 0 ? numeric : null;
+}
+
+/**
+ * Classe automatiquement les prix du catalogue en trois groupes équilibrés
+ * (tiers de niveaux de prix distincts) et retourne les deux bornes inclusives :
+ * - prix <= minThreshold -> groupe minimal,
+ * - prix >= maxThreshold -> groupe maximal,
+ * - entre les deux       -> groupe normal.
+ *
+ * Le classement se fait sur les niveaux de prix distincts (les doublons ne
+ * créent pas de faux groupes). Avec moins de deux niveaux distincts, aucune
+ * borne n'est retournée et le pourcentage normal s'applique à tous les produits.
+ */
+export function computeBoutiquePriceBoundaries(
+  prices: Array<number | string | null | undefined> | Iterable<number | string | null | undefined>
+): BoutiquePriceBoundaries {
+  const values: number[] = [];
+  if (prices && typeof (prices as Iterable<unknown>)[Symbol.iterator] === 'function') {
+    for (const raw of prices as Iterable<unknown>) {
+      const price = toPositivePrice(raw);
+      if (price !== null) values.push(price);
     }
   }
-  return config.normalPercent;
+
+  if (values.length === 0) return { ...EMPTY_BOUTIQUE_PRICE_BOUNDARIES };
+
+  values.sort((a, b) => a - b);
+  const unique = Array.from(new Set(values));
+
+  if (unique.length < 2) return { ...EMPTY_BOUTIQUE_PRICE_BOUNDARIES };
+
+  // Tiers équilibrés sur les niveaux distincts : au moins 1 niveau par groupe extrême.
+  const tierSize = Math.max(1, Math.floor(unique.length / 3));
+  const low = unique[tierSize - 1];
+  const high = unique[unique.length - tierSize];
+
+  if (!(high > low)) return { ...EMPTY_BOUTIQUE_PRICE_BOUNDARIES };
+
+  return {
+    minThreshold: Math.round(low),
+    maxThreshold: Math.round(high),
+  };
+}
+
+/**
+ * Choisit le pourcentage applicable à un produit selon son prix et les bornes
+ * automatiques du catalogue. Sans bornes, c'est le pourcentage normal qui
+ * s'applique (comportement de repli).
+ */
+export function resolveBoutiqueAdjustmentPercent(
+  config: BoutiquePriceTierConfig,
+  prixProduit?: number | string | null,
+  boundaries?: BoutiquePriceBoundaries | null
+): number {
+  const normalized = normalizeBoutiqueAdjustmentConfig(config);
+  const price = toPositivePrice(prixProduit);
+
+  if (price !== null && boundaries) {
+    if (boundaries.minThreshold > 0 && price <= boundaries.minThreshold) {
+      return normalized.minPercent;
+    }
+    if (boundaries.maxThreshold > 0 && price >= boundaries.maxThreshold) {
+      return normalized.maxPercent;
+    }
+  }
+
+  return normalized.normalPercent;
 }
 
 /**
  * Retourne le pourcentage applicable à un produit d'une boutique donnée.
- * Priorité au réglage par boutique (selon la fourchette de prix), sinon repli
+ * Priorité au réglage par boutique (groupe de prix automatique), sinon repli
  * sur l'ancienne majoration globale.
  */
 export function resolveBoutiquePriceAdjustment(
   adjustments: unknown,
   pointVenteId: number | string | null | undefined,
-  prixProduit: number | string | null | undefined,
-  legacyMarkup?: unknown
+  prixProduit?: number | string | null,
+  legacyMarkup?: unknown,
+  boundaries?: BoutiquePriceBoundaries | null
 ): number {
   const config = getBoutiquePriceConfig(adjustments, pointVenteId);
   if (config) {
-    return resolveBoutiqueAdjustmentPercent(config, prixProduit);
+    return resolveBoutiqueAdjustmentPercent(config, prixProduit, boundaries);
   }
   return normalizeBoutiqueMarkup(legacyMarkup);
 }
