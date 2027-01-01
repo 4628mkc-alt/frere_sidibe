@@ -113,8 +113,12 @@ function nomCompletVariante(opt: OptionVariante): string {
 }
 
 export default function EditFactureModal({ vente, onClose, onSaved }: EditFactureModalProps) {
-  const { user } = useAuth();
+  const { user, hasPermission } = useAuth();
   const { showError, showSuccess } = useToast();
+
+  // La correction d'une facture n'autorise pas à encaisser un paiement :
+  // le montant réglé reste verrouillé tant que le droit `invoices_pay` n'est pas accordé.
+  const peutEncaisser = hasPermission('invoices_pay');
 
   const [variantes, setVariantes] = useState<OptionVariante[]>([]);
   const [clients, setClients] = useState<ClientOption[]>([]);
@@ -531,7 +535,9 @@ export default function EditFactureModal({ vente, onClose, onSaved }: EditFactur
                 <select
                   value={modePaiement}
                   onChange={(e) => setModePaiement(e.target.value)}
-                  className={`${inputClass} pl-9`}
+                  disabled={!peutEncaisser}
+                  title={!peutEncaisser ? "Le mode de paiement est lié à l'encaissement (droit de règlement requis)." : undefined}
+                  className={`${inputClass} pl-9 disabled:opacity-60 disabled:cursor-not-allowed`}
                 >
                   {modesPaiementDisponibles.map((m) => (
                     <option key={m} value={m}>
@@ -748,13 +754,15 @@ export default function EditFactureModal({ vente, onClose, onSaved }: EditFactur
             <div>
               <div className="flex items-center justify-between mb-1">
                 <label className={`${labelClass} mb-0`}>Montant payé / reçu (GNF)</label>
-                <button
-                  type="button"
-                  onClick={() => setMontantPaye(String(totalNet))}
-                  className="text-[10px] font-bold text-amber-400 hover:text-amber-300"
-                >
-                  Tout payer ({formatCurrency(totalNet)})
-                </button>
+                {peutEncaisser && (
+                  <button
+                    type="button"
+                    onClick={() => setMontantPaye(String(totalNet))}
+                    className="text-[10px] font-bold text-amber-400 hover:text-amber-300"
+                  >
+                    Tout payer ({formatCurrency(totalNet)})
+                  </button>
+                )}
               </div>
               <input
                 type="number"
@@ -762,8 +770,16 @@ export default function EditFactureModal({ vente, onClose, onSaved }: EditFactur
                 step="any"
                 value={montantPaye}
                 onChange={(e) => setMontantPaye(e.target.value)}
-                className={inputClass}
+                disabled={!peutEncaisser}
+                title={!peutEncaisser ? "Le montant encaissé se règle via l'action de règlement de facture." : undefined}
+                className={`${inputClass} disabled:opacity-60 disabled:cursor-not-allowed`}
               />
+              {!peutEncaisser && (
+                <p className="mt-1.5 text-[10px] leading-relaxed text-slate-500">
+                  Montant déjà réglé verrouillé : vous corrigez les articles, quantités, prix, remise et client.
+                  L&apos;encaissement d&apos;un paiement passe par le bouton de règlement (droit dédié).
+                </p>
+              )}
             </div>
             <div className="flex items-center justify-between text-xs">
               <span className="text-slate-400">Reste à payer</span>

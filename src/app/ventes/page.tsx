@@ -32,6 +32,7 @@ import Pagination from '@/components/Pagination';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { useSettings } from '@/contexts/SettingsContext';
+import { factureEstNonPayee } from '@/lib/permissions';
 import {
   sendInvoiceViaWhatsApp,
   downloadInvoicePdf,
@@ -139,6 +140,16 @@ export default function VentesPage() {
 
   const estFactureModifiable = (statut: string) =>
     statut === 'BROUILLON' || statut === 'PAYE' || statut === 'PARTIEL' || statut === 'IMPAYE';
+
+  // Les vendeurs peuvent corriger les factures non payées (IMPAYE / PARTIEL).
+  // Le droit `invoices_manage` conserve la correction de toutes les factures, y compris payées.
+  const peutEditerFacture = (vente: Vente | null): boolean => {
+    if (!vente) return false;
+    if (vente.statutPaiement === 'BROUILLON') return false; // flux dédié « Modifier dans le panier »
+    if (!estFactureModifiable(vente.statutPaiement)) return false;
+    if (canEditInvoice) return true;
+    return isVendeur && factureEstNonPayee(vente.statutPaiement);
+  };
 
   const reprendreBrouillonDansPanier = (vente: Vente) => {
     if (!vente || vente.statutPaiement !== 'BROUILLON') return;
@@ -1152,10 +1163,7 @@ export default function VentesPage() {
                 </button>
               )}
 
-            {selectedVente &&
-              selectedVente.statutPaiement !== 'BROUILLON' &&
-              estFactureModifiable(selectedVente.statutPaiement) &&
-              canEditInvoice && (
+            {peutEditerFacture(selectedVente) && (
                 <button
                   type="button"
                   onClick={() => {
@@ -1164,7 +1172,11 @@ export default function VentesPage() {
                     setVenteToEdit(v);
                   }}
                   className="px-4 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/40 text-xs font-bold flex items-center gap-2 transition-colors cursor-pointer"
-                  title="Modifier cette facture (correction)"
+                  title={
+                    canEditInvoice
+                      ? 'Modifier cette facture (correction)'
+                      : 'Corriger cette facture non payée (articles, quantités, prix, remise, client)'
+                  }
                 >
                   <Pencil className="w-4 h-4" />
                   Modifier

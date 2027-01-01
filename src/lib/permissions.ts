@@ -93,6 +93,34 @@ export function resolvePermissions(role: string | undefined, raw?: string | stri
   return DEFAULT_ROLE_PERMISSIONS[role || ''] || [];
 }
 
+/** Statuts de facture considérés comme « non payés » (reste à payer > 0 possible). */
+export const STATUTS_FACTURE_NON_PAYEE = ['IMPAYE', 'PARTIEL'] as const;
+
+/** Une facture est non payée lorsqu'elle est impayée ou seulement partiellement réglée. */
+export function factureEstNonPayee(statut?: string | null): boolean {
+  return statut === 'IMPAYE' || statut === 'PARTIEL';
+}
+
+/**
+ * Règle métier de correction d'une facture :
+ * - le droit `invoices_manage` autorise toutes les corrections (y compris factures payées) ;
+ * - les vendeurs (rôle VENDEUR) peuvent corriger uniquement les factures non payées
+ *   (IMPAYE / PARTIEL), et ce uniquement dans leur boutique (vérifié côté API).
+ *
+ * Côté interface, `hasPermission` ajoute déjà les administrateurs ; ce helper sert
+ * aussi de référence côté serveur avec les permissions résolues de l'utilisateur.
+ */
+export function peutModifierFactureSelonRole(params: {
+  role?: string | null;
+  permissions?: string[] | null;
+  statut?: string | null;
+}): boolean {
+  const perms = Array.isArray(params.permissions) ? params.permissions : [];
+  if (perms.includes('invoices_manage')) return true;
+  if (params.role === 'VENDEUR' && factureEstNonPayee(params.statut)) return true;
+  return false;
+}
+
 /** Chemin de navigation -> droit requis. */
 export const ROUTE_PERMISSIONS: Record<string, string> = {
   '/': 'dashboard',
