@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
+import { readSettings } from '@/lib/settingsStore';
+import { normalizeBoutiqueMarkup, normalizeBoutiquePriceAdjustments } from '@/lib/boutiquePricing';
 
 export async function GET(request: NextRequest) {
   try {
@@ -59,11 +61,16 @@ export async function GET(request: NextRequest) {
       },
     });
 
+    // Les prix de base sont renvoyés ; le client applique l'ajustement de la boutique choisie.
+    const settings = readSettings();
+
     return NextResponse.json({
       success: true,
       produits,
       categories: categoriesDb,
       pointsDeVente,
+      boutiquePriceMarkup: normalizeBoutiqueMarkup(settings.boutiquePriceMarkup),
+      boutiquePriceAdjustments: normalizeBoutiquePriceAdjustments(settings.boutiquePriceAdjustments),
     });
   } catch (error: any) {
     console.error('Erreur API Boutique Produits:', error);

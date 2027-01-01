@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { notifyAdminNewOrder } from '@/lib/sms';
 import { notifyAdminNewOrderEmail } from '@/lib/email';
+import { readSettings } from '@/lib/settingsStore';
+import { applyBoutiqueMarkup, resolveBoutiquePriceAdjustment } from '@/lib/boutiquePricing';
 
 // GET - Lister les commandes en ligne (admin)
 export async function GET(request: NextRequest) {
@@ -87,15 +89,6 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Calcul du total
-    let totalCommande = 0;
-    for (const item of items) {
-      const qte = parseInt(String(item.quantite || 1));
-      const prix = parseFloat(String(item.prix || 0));
-      totalCommande += qte * prix;
-    }
-    totalCommande = Math.round(totalCommande);
-
     // La commande est rattachée à la boutique choisie par le client
     const pointVente = await prisma.pointDeVente.findFirst({
       where: { id: pvIdChoisi, active: true },
@@ -132,6 +125,57 @@ export async function POST(request: NextRequest) {
         );
       }
     }
+
+    // Prix calculés côté serveur à partir du prix de vente du produit + ajustement de la boutique
+    const settings = readSettings();
+    const markupPercent = resolveBoutiquePriceAdjustment(
+      settings.boutiquePriceAdjustments,
+      pointVenteId,
+      settings.boutiquePriceMarkup
+    );
+    const variantesDb = await prisma.produitVariante.findMany({
+      where: { id: { in: varianteIds } },
+      select: {
+        id: true,
+        produitId: true,
+        prix: true,
+        coutAchat: true,
+        produit: { select: { nom: true } },
+      },
+    });
+    const variantesMap = new Map(variantesDb.map((v) => [v.id, v]));
+
+    const lignesCommande = (items as Array<{
+      produitId?: number | string;
+      varianteId?: number | string;
+      nomProduit?: string;
+      nom?: string;
+      varianteInfo?: string;
+      quantite?: number | string;
+      prix?: number | string;
+      coutAchat?: number | string;
+    }>).map((item) => {
+      const varianteId = parseInt(String(item.varianteId ?? ''));
+      const variante = !isNaN(varianteId) ? variantesMap.get(varianteId) : undefined;
+      const quantite = Math.max(1, parseInt(String(item.quantite || 1)) || 1);
+      const basePrice = variante ? variante.prix : parseFloat(String(item.prix || 0));
+      const prixUnitaire = applyBoutiqueMarkup(basePrice, markupPercent);
+      const coutUnitaire = variante ? variante.coutAchat : parseFloat(String(item.coutAchat || 0)) || 0;
+      return {
+        produitId: variante?.produitId ?? (item.produitId ? parseInt(String(item.produitId)) : undefined),
+        varianteId: !isNaN(varianteId) ? varianteId : undefined,
+        nomProduit: item.nomProduit || item.nom || variante?.produit?.nom || 'Article',
+        varianteInfo: item.varianteInfo || undefined,
+        quantite,
+        prixUnitaire,
+        coutUnitaire,
+        totalLigne: quantite * prixUnitaire,
+      };
+    });
+
+    const totalCommande = Math.round(
+      lignesCommande.reduce((sum, ligne) => sum + ligne.totalLigne, 0)
+    );
 
     // Générer une référence unique
     const refDate = new Date();
@@ -193,25 +237,7 @@ export async function POST(request: NextRequest) {
           pointVenteNom: pointVenteNom,
           notes: noteComplete,
           lignes: {
-            create: items.map((item: {
-              produitId?: number | string;
-              varianteId?: number | string;
-              nomProduit?: string;
-              nom?: string;
-              varianteInfo?: string;
-              quantite?: number | string;
-              prix?: number | string;
-              coutAchat?: number | string;
-            }) => ({
-              produitId: item.produitId ? parseInt(String(item.produitId)) : undefined,
-              varianteId: item.varianteId ? parseInt(String(item.varianteId)) : undefined,
-              nomProduit: item.nomProduit || item.nom || 'Article',
-              varianteInfo: item.varianteInfo || undefined,
-              quantite: parseInt(String(item.quantite || 1)),
-              prixUnitaire: parseFloat(String(item.prix || 0)),
-              coutUnitaire: parseFloat(String(item.coutAchat || 0)),
-              totalLigne: parseInt(String(item.quantite || 1)) * parseFloat(String(item.prix || 0)),
-            })),
+            create: lignesCommande,
           },
         },
         include: {
@@ -231,10 +257,10 @@ export async function POST(request: NextRequest) {
       ville,
       adresse,
       total: totalCommande,
-      items: items.map((i: { nomProduit?: string; nom?: string; quantite?: number | string; prix?: number | string }) => ({
-        nom: i.nomProduit || i.nom || 'Article',
-        quantite: parseInt(String(i.quantite || 1)),
-        prix: parseFloat(String(i.prix || 0)),
+      items: lignesCommande.map((i) => ({
+        nom: i.nomProduit,
+        quantite: i.quantite,
+        prix: i.prixUnitaire,
       })),
     }).catch((e) => console.error('Erreur SMS Admin Commande:', e));
 
@@ -246,10 +272,10 @@ export async function POST(request: NextRequest) {
       ville,
       adresse,
       total: totalCommande,
-      items: items.map((i: { nomProduit?: string; nom?: string; quantite?: number | string; prix?: number | string }) => ({
-        nom: i.nomProduit || i.nom || 'Article',
-        quantite: parseInt(String(i.quantite || 1)),
-        prix: parseFloat(String(i.prix || 0)),
+      items: lignesCommande.map((i) => ({
+        nom: i.nomProduit,
+        quantite: i.quantite,
+        prix: i.prixUnitaire,
       })),
     }).catch((e) => console.error('Erreur Email Admin Commande:', e));
 

@@ -40,6 +40,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { useSettings } from '@/contexts/SettingsContext';
 import PWAInstallPrompt, { InstallAppButton } from '@/components/PWAInstallPrompt';
+import { applyBoutiqueMarkup, resolveBoutiquePriceAdjustment } from '@/lib/boutiquePricing';
 
 interface Variante {
   id: number;
@@ -149,6 +150,8 @@ export default function BoutiqueVitrinePage() {
   // Produits et données
   const [produits, setProduits] = useState<Produit[]>([]);
   const [pointsDeVente, setPointsDeVente] = useState<{ id: number; nom: string; ville: string; telephone?: string }[]>([]);
+  const [boutiquePriceMarkup, setBoutiquePriceMarkup] = useState(0);
+  const [boutiquePriceAdjustments, setBoutiquePriceAdjustments] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
 
   // Filtres
@@ -197,6 +200,12 @@ export default function BoutiqueVitrinePage() {
       if (data.success) {
         setProduits(data.produits || []);
         setPointsDeVente(data.pointsDeVente || []);
+        setBoutiquePriceMarkup(Number(data.boutiquePriceMarkup) || 0);
+        setBoutiquePriceAdjustments(
+          data.boutiquePriceAdjustments && typeof data.boutiquePriceAdjustments === 'object'
+            ? data.boutiquePriceAdjustments
+            : {}
+        );
       }
     } catch (err) {
       console.error('Erreur chargement vitrine:', err);
@@ -209,6 +218,14 @@ export default function BoutiqueVitrinePage() {
   useEffect(() => {
     fetchBoutiqueData();
   }, []);
+
+  // Pourcentage appliqué aux prix de la boutique choisie par le client
+  const ajustementBoutique = useMemo(
+    () => resolveBoutiquePriceAdjustment(boutiquePriceAdjustments, selectedPointVenteId, boutiquePriceMarkup),
+    [boutiquePriceAdjustments, selectedPointVenteId, boutiquePriceMarkup]
+  );
+  const prixAvecAjustement = (prix: number | string | null | undefined) =>
+    applyBoutiqueMarkup(prix, ajustementBoutique);
 
   // Filtrage et Tri des produits
   const filteredProduits = useMemo(() => {
@@ -225,14 +242,14 @@ export default function BoutiqueVitrinePage() {
 
     if (sortBy === 'prix-asc') {
       result.sort((a, b) => {
-        const pA = a.variantes[0]?.prix || 0;
-        const pB = b.variantes[0]?.prix || 0;
+        const pA = applyBoutiqueMarkup(a.variantes[0]?.prix || 0, ajustementBoutique);
+        const pB = applyBoutiqueMarkup(b.variantes[0]?.prix || 0, ajustementBoutique);
         return pA - pB;
       });
     } else if (sortBy === 'prix-desc') {
       result.sort((a, b) => {
-        const pA = a.variantes[0]?.prix || 0;
-        const pB = b.variantes[0]?.prix || 0;
+        const pA = applyBoutiqueMarkup(a.variantes[0]?.prix || 0, ajustementBoutique);
+        const pB = applyBoutiqueMarkup(b.variantes[0]?.prix || 0, ajustementBoutique);
         return pB - pA;
       });
     } else if (sortBy === 'nom') {
@@ -240,7 +257,7 @@ export default function BoutiqueVitrinePage() {
     }
 
     return result;
-  }, [produits, searchQuery, sortBy]);
+  }, [produits, searchQuery, sortBy, ajustementBoutique]);
 
   // Stock de la variante dans la boutique choisie par le client
   const stockDansBoutique = (v: Variante) => {
@@ -297,7 +314,7 @@ export default function BoutiqueVitrinePage() {
           varianteId: v.id,
           nom: produit.nom,
           varianteInfo,
-          prix: v.prix,
+          prix: prixAvecAjustement(v.prix),
           quantite: Math.min(quantite, stock),
           maxStock: stock,
           categorieNom: produit.categorieNom,
@@ -797,7 +814,7 @@ export default function BoutiqueVitrinePage() {
           <div className="flex-1 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 sm:gap-4 auto-rows-fr">
             {filteredProduits.map((produit, index) => {
               const premiereVariante = produit.variantes[0];
-              const prix = premiereVariante?.prix || 0;
+              const prix = prixAvecAjustement(premiereVariante?.prix || 0);
               const enStock = produit.variantes.some((v) => stockDansBoutique(v) > 0);
               const totalStock = produit.variantes.reduce((sum, v) => sum + stockDansBoutique(v), 0);
 
@@ -1115,7 +1132,7 @@ export default function BoutiqueVitrinePage() {
                                   }`}
                               >
                                 <span>{info}</span>
-                                <span className="font-bold text-amber-400">{formatCurrency(v.prix)}</span>
+                                <span className="font-bold text-amber-400">{formatCurrency(prixAvecAjustement(v.prix))}</span>
                               </button>
                             );
                           })}

@@ -53,6 +53,12 @@ import {
   UI_COLOR_PRESETS,
 } from '@/lib/themeColors';
 import { APP_BACKGROUNDS } from '@/lib/backgrounds';
+import {
+  BOUTIQUE_ADJUSTMENT_OPTIONS,
+  normalizeBoutiqueMarkup,
+  normalizeBoutiquePriceAdjustments,
+} from '@/lib/boutiquePricing';
+import { formatCurrency } from '@/lib/utils';
 
 // ─── Toggle Switch Component ──────────────────────────────────────────────────
 function ToggleSwitch({
@@ -215,6 +221,8 @@ export default function ParametresPage() {
   const [symboleDevise, setSymboleDevise] = useState('GNF');
   const [tvaTaux, setTvaTaux] = useState(18);
   const [tvaActive, setTvaActive] = useState(false);
+  const [boutiquePriceAdjustments, setBoutiquePriceAdjustments] = useState<Record<string, number>>({});
+  const [boutiques, setBoutiques] = useState<{ id: number; nom: string; ville?: string }[]>([]);
   const [savingCommerce, setSavingCommerce] = useState(false);
 
   // ── Sécurité
@@ -256,6 +264,7 @@ export default function ParametresPage() {
     setSymboleDevise(settings.symboleDevise || 'GNF');
     setTvaTaux(settings.tvaTaux ?? 18);
     setTvaActive(settings.tvaActive ?? false);
+    setBoutiquePriceAdjustments(normalizeBoutiquePriceAdjustments(settings.boutiquePriceAdjustments));
     setTentativesConnexionMax(settings.tentativesConnexionMax ?? 5);
     setDureeSessionHeures(settings.dureeSessionHeures ?? 8);
     setTabColor(settings.tabColor || DEFAULT_UI_THEME_COLORS.tabColor);
@@ -263,6 +272,30 @@ export default function ParametresPage() {
     setAccentColor(settings.accentColor || DEFAULT_UI_THEME_COLORS.accentColor);
     setSidebarBgColor(settings.sidebarBgColor || '');
   }, [settings]);
+
+  // Charge la liste des boutiques pour le réglage des prix par boutique
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/points-de-vente?includeMagasins=1', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && data?.success && Array.isArray(data.pointsDeVente)) {
+          setBoutiques(
+            data.pointsDeVente.map((p: { id: number; nom: string; ville?: string }) => ({
+              id: p.id,
+              nom: p.nom,
+              ville: p.ville,
+            }))
+          );
+        }
+      })
+      .catch(() => {
+        // ignore
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // ── Optimise/redimensionne un logo côté client pour éviter les dépassements de taille serveur
   const optimizeLogoFile = async (file: File): Promise<{ uploadFile: File; dataUrl: string }> => {
@@ -485,6 +518,8 @@ export default function ParametresPage() {
         symboleDevise,
         tvaTaux,
         tvaActive,
+        boutiquePriceMarkup: 0,
+        boutiquePriceAdjustments: normalizeBoutiquePriceAdjustments(boutiquePriceAdjustments),
       });
       if (ok) showSuccess('Paramètres commerciaux enregistrés.', 'Commerce');
       else showError('Erreur lors de la sauvegarde.', 'Erreur');
@@ -1575,6 +1610,67 @@ export default function ParametresPage() {
                     </div>
                   )}
                 </div>
+              </div>
+
+              {/* Ajustement des prix par boutique (vitrine / commandes en ligne) */}
+              <div className="p-5 rounded-2xl border border-amber-500/20 bg-amber-500/5 space-y-4">
+                <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                  <DollarSign className="w-4 h-4 text-amber-400" />
+                  <span>Ajustement des prix — Boutique en ligne</span>
+                </h3>
+                <p className="text-xs text-slate-400">
+                  Choisissez une baisse ou une hausse (par pas de 5 %) appliquée aux prix de vente affichés dans la vitrine et lors des commandes en ligne, pour chaque boutique. Les prix internes (POS, ventes, factures internes) restent inchangés.
+                </p>
+                {boutiques.length === 0 ? (
+                  <p className="text-xs text-slate-400 italic">Aucune boutique disponible pour le moment.</p>
+                ) : (
+                  <div className="space-y-3">
+                    {boutiques.map((boutique) => {
+                      const valeur = boutiquePriceAdjustments[String(boutique.id)] ?? 0;
+                      return (
+                        <div
+                          key={boutique.id}
+                          className="flex flex-col sm:flex-row sm:items-center gap-3 p-3 rounded-xl bg-slate-900/70 border border-slate-800"
+                        >
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm font-bold text-white truncate">{boutique.nom}</p>
+                            {boutique.ville && (
+                              <p className="text-[11px] text-slate-400">{boutique.ville}</p>
+                            )}
+                          </div>
+                          <select
+                            value={valeur}
+                            onChange={(e) => {
+                              const percent = normalizeBoutiqueMarkup(Number(e.target.value));
+                              setBoutiquePriceAdjustments((prev) => {
+                                const next = { ...prev };
+                                if (percent === 0) delete next[String(boutique.id)];
+                                else next[String(boutique.id)] = percent;
+                                return next;
+                              });
+                            }}
+                            className="w-full sm:w-44 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-500"
+                          >
+                            {BOUTIQUE_ADJUSTMENT_OPTIONS.map((percent) => (
+                              <option key={percent} value={percent}>
+                                {percent === 0 ? '0% — prix normal' : percent > 0 ? `+${percent}%` : `${percent}%`}
+                              </option>
+                            ))}
+                          </select>
+                          <div className="text-xs text-slate-300 sm:w-48 sm:text-right">
+                            100 000 →{' '}
+                            <strong className="text-amber-400">
+                              {formatCurrency(Math.round(100000 * (1 + valeur / 100)))}
+                            </strong>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+                <p className="text-[11px] text-slate-400">
+                  L&apos;ajustement s&apos;applique uniquement à la vitrine et aux commandes en ligne. Une baisse est limitée à -100 % afin que le prix affiché ne soit jamais négatif.
+                </p>
               </div>
 
               <button

@@ -138,8 +138,17 @@ function UserModal({
     setError('');
     try {
       const payload: Record<string, unknown> = isEdit ? { id: user!.id, ...form } : { ...form };
-      if (isEdit && (!form.motDePasse || form.motDePasse.trim() === '')) {
-        delete payload.motDePasse;
+      if (isEdit) {
+        if (!form.motDePasse || form.motDePasse.trim() === '') {
+          delete payload.motDePasse;
+        }
+        // Champs facultatifs vides : ignorés pour ne pas écraser l'existant.
+        if (!form.telephone || form.telephone.trim() === '') {
+          delete payload.telephone;
+        }
+        if (!form.email || form.email.trim() === '') {
+          delete payload.email;
+        }
       }
       const res = await fetch('/api/users', {
         method: isEdit ? 'PATCH' : 'POST',

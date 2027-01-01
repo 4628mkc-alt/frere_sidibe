@@ -31,9 +31,9 @@ export async function POST(req: NextRequest) {
     const user = await prisma.user.create({
       data: {
         nom,
-        login,
-        telephone: telephone || null,
-        email: email || null,
+        login: login.trim(),
+        telephone: telephone && String(telephone).trim() ? String(telephone).trim() : null,
+        email: email && String(email).trim() ? String(email).trim() : null,
         role: role || 'VENDEUR',
         permissions: permissions ? JSON.stringify(permissions) : null,
         pointVenteId: pointVenteId ? parseInt(pointVenteId) : null,
@@ -51,10 +51,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: true, user: safe });
   } catch (error: unknown) {
     console.error('Erreur API Users POST:', error);
-    const msg = error instanceof Error && (error as NodeJS.ErrnoException).code === 'P2002'
-      ? 'Ce login ou téléphone est déjà utilisé'
+    const isUnique = typeof error === 'object' && error !== null && (error as { code?: string }).code === 'P2002';
+    const msg = isUnique
+      ? 'Ce login, téléphone ou email est déjà utilisé'
       : 'Erreur création utilisateur';
-    return NextResponse.json({ success: false, error: msg }, { status: 500 });
+    return NextResponse.json({ success: false, error: msg }, { status: isUnique ? 409 : 500 });
   }
 }
 
@@ -65,13 +66,20 @@ export async function PATCH(req: NextRequest) {
 
     if (!id) return NextResponse.json({ success: false, error: 'ID requis' }, { status: 400 });
 
+    const cleanOptional = (value: unknown) =>
+      value === undefined || value === null ? '' : String(value).trim();
+    const cleanTelephone = cleanOptional(telephone);
+    const cleanEmail = cleanOptional(email);
+
     const updated = await prisma.user.update({
       where: { id: parseInt(id) },
       data: {
         ...(nom !== undefined && { nom }),
         ...(login !== undefined && login.trim() !== '' && { login: login.trim() }),
-        ...(telephone !== undefined && { telephone }),
-        ...(email !== undefined && { email }),
+        // Un champ téléphone/email vide est ignoré : on conserve la valeur existante
+        // (et on évite tout conflit P2002 sur les colonnes uniques).
+        ...(cleanTelephone !== '' && { telephone: cleanTelephone }),
+        ...(cleanEmail !== '' && { email: cleanEmail }),
         ...(role !== undefined && { role }),
         ...(permissions !== undefined && { permissions: JSON.stringify(permissions) }),
         ...(pointVenteId !== undefined && { pointVenteId: pointVenteId ? parseInt(pointVenteId) : null }),
@@ -89,10 +97,11 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ success: true, user: safe });
   } catch (error: unknown) {
     console.error('Erreur API Users PATCH:', error);
-    const msg = error instanceof Error && (error as NodeJS.ErrnoException).code === 'P2002'
-      ? 'Ce login ou téléphone est déjà utilisé par un autre compte'
+    const isUnique = typeof error === 'object' && error !== null && (error as { code?: string }).code === 'P2002';
+    const msg = isUnique
+      ? 'Ce login, téléphone ou email est déjà utilisé par un autre compte'
       : 'Erreur mise à jour utilisateur';
-    return NextResponse.json({ success: false, error: msg }, { status: 500 });
+    return NextResponse.json({ success: false, error: msg }, { status: isUnique ? 409 : 500 });
   }
 }
 

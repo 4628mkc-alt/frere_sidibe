@@ -9,6 +9,11 @@ import {
   normalizeHexColor,
   normalizeOptionalHexColor,
 } from './themeColors';
+import {
+  normalizeBoutiqueMarkup,
+  normalizeBoutiquePriceAdjustments,
+  type BoutiquePriceAdjustments,
+} from './boutiquePricing';
 
 export interface StoredCompanySettings {
   companyName: string;
@@ -32,6 +37,10 @@ export interface StoredCompanySettings {
   symboleDevise?: string;
   tvaTaux?: number;
   tvaActive?: boolean;
+  /** Majoration globale en % (0 à 100, par pas de 5), conservée en repli. */
+  boutiquePriceMarkup?: number;
+  /** Ajustement en % (-100 à +100, par pas de 5) par ID de point de vente pour la vitrine. */
+  boutiquePriceAdjustments?: BoutiquePriceAdjustments;
   tentativesConnexionMax?: number;
   dureeSessionHeures?: number;
   tabColor?: string;
@@ -62,6 +71,8 @@ export const defaultSettings: StoredCompanySettings = {
   symboleDevise: 'GNF',
   tvaTaux: 18,
   tvaActive: false,
+  boutiquePriceMarkup: 0,
+  boutiquePriceAdjustments: {},
   tentativesConnexionMax: 5,
   dureeSessionHeures: 8,
   tabColor: DEFAULT_UI_THEME_COLORS.tabColor,
@@ -113,7 +124,12 @@ export function readSettings(): StoredCompanySettings {
   for (const candidate of candidates) {
     try {
       const parsed = JSON.parse(fs.readFileSync(candidate.path, 'utf-8'));
-      return { ...defaultSettings, ...parsed };
+      const merged = { ...defaultSettings, ...parsed };
+      return {
+        ...merged,
+        boutiquePriceMarkup: normalizeBoutiqueMarkup(merged.boutiquePriceMarkup),
+        boutiquePriceAdjustments: normalizeBoutiquePriceAdjustments(merged.boutiquePriceAdjustments),
+      };
     } catch {
       // Essayer le candidat suivant
     }
@@ -137,6 +153,8 @@ export function writeSettings(partial: Partial<StoredCompanySettings>): StoredCo
     buttonColor: normalizeHexColor(merged.buttonColor, DEFAULT_UI_THEME_COLORS.buttonColor),
     accentColor: normalizeHexColor(merged.accentColor, DEFAULT_UI_THEME_COLORS.accentColor),
     sidebarBgColor: normalizeOptionalHexColor(merged.sidebarBgColor),
+    boutiquePriceMarkup: normalizeBoutiqueMarkup(merged.boutiquePriceMarkup),
+    boutiquePriceAdjustments: normalizeBoutiquePriceAdjustments(merged.boutiquePriceAdjustments),
   };
 
   const payload = JSON.stringify(updated, null, 2);
