@@ -55,8 +55,13 @@ import {
 import { APP_BACKGROUNDS } from '@/lib/backgrounds';
 import {
   BOUTIQUE_ADJUSTMENT_OPTIONS,
+  DEFAULT_BOUTIQUE_PRICE_CONFIG,
+  applyBoutiqueMarkup,
   normalizeBoutiqueMarkup,
   normalizeBoutiquePriceAdjustments,
+  resolveBoutiqueAdjustmentPercent,
+  type BoutiquePriceAdjustments,
+  type BoutiquePriceTierConfig,
 } from '@/lib/boutiquePricing';
 import { formatCurrency } from '@/lib/utils';
 
@@ -221,7 +226,7 @@ export default function ParametresPage() {
   const [symboleDevise, setSymboleDevise] = useState('GNF');
   const [tvaTaux, setTvaTaux] = useState(18);
   const [tvaActive, setTvaActive] = useState(false);
-  const [boutiquePriceAdjustments, setBoutiquePriceAdjustments] = useState<Record<string, number>>({});
+  const [boutiquePriceAdjustments, setBoutiquePriceAdjustments] = useState<BoutiquePriceAdjustments>({});
   const [boutiques, setBoutiques] = useState<{ id: number; nom: string; ville?: string }[]>([]);
   const [savingCommerce, setSavingCommerce] = useState(false);
 
@@ -296,6 +301,38 @@ export default function ParametresPage() {
       cancelled = true;
     };
   }, []);
+
+  // Met à jour la configuration d'ajustement d'une boutique
+  const updateBoutiquePriceConfig = (
+    boutiqueId: number,
+    patch: Partial<BoutiquePriceTierConfig>
+  ) => {
+    setBoutiquePriceAdjustments((prev) => {
+      const key = String(boutiqueId);
+      const current = prev[key] ?? DEFAULT_BOUTIQUE_PRICE_CONFIG;
+      const merged = { ...current, ...patch };
+      const nextConfig: BoutiquePriceTierConfig = {
+        minPercent: normalizeBoutiqueMarkup(merged.minPercent),
+        normalPercent: normalizeBoutiqueMarkup(merged.normalPercent),
+        maxPercent: normalizeBoutiqueMarkup(merged.maxPercent),
+        minThreshold: Math.max(0, Math.round(Number(merged.minThreshold) || 0)),
+        maxThreshold: Math.max(0, Math.round(Number(merged.maxThreshold) || 0)),
+      };
+      const next = { ...prev };
+      if (
+        nextConfig.minPercent === 0 &&
+        nextConfig.normalPercent === 0 &&
+        nextConfig.maxPercent === 0 &&
+        nextConfig.minThreshold === 0 &&
+        nextConfig.maxThreshold === 0
+      ) {
+        delete next[key];
+      } else {
+        next[key] = nextConfig;
+      }
+      return next;
+    });
+  };
 
   // ── Optimise/redimensionne un logo côté client pour éviter les dépassements de taille serveur
   const optimizeLogoFile = async (file: File): Promise<{ uploadFile: File; dataUrl: string }> => {
@@ -1619,57 +1656,198 @@ export default function ParametresPage() {
                   <span>Ajustement des prix — Boutique en ligne</span>
                 </h3>
                 <p className="text-xs text-slate-400">
-                  Choisissez une baisse ou une hausse (par pas de 5 %) appliquée aux prix de vente affichés dans la vitrine et lors des commandes en ligne, pour chaque boutique. Les prix internes (POS, ventes, factures internes) restent inchangés.
+                  Pour chaque boutique, définissez deux seuils de prix et trois pourcentages (par pas de 5 %) : prix minimal pour les produits peu coûteux, prix normal pour les produits intermédiaires et prix maximal pour les produits les plus chers. Une même boutique peut utiliser les trois à la fois. Les prix internes (POS, ventes, factures internes) restent inchangés.
                 </p>
                 {boutiques.length === 0 ? (
                   <p className="text-xs text-slate-400 italic">Aucune boutique disponible pour le moment.</p>
                 ) : (
                   <div className="space-y-3">
                     {boutiques.map((boutique) => {
-                      const valeur = boutiquePriceAdjustments[String(boutique.id)] ?? 0;
+                      const config = boutiquePriceAdjustments[String(boutique.id)] ?? DEFAULT_BOUTIQUE_PRICE_CONFIG;
+                      const seuilsInvalides =
+                        config.minThreshold > 0 &&
+                        config.maxThreshold > 0 &&
+                        config.maxThreshold <= config.minThreshold;
+                      const formatPct = (percent: number) =>
+                        percent === 0 ? '0 %' : percent > 0 ? `+${percent} %` : `${percent} %`;
+                      const plageMin =
+                        config.minThreshold > 0
+                          ? `≤ ${formatCurrency(config.minThreshold)}`
+                          : 'seuil minimal non défini';
+                      const plageMax =
+                        config.maxThreshold > 0
+                          ? `≥ ${formatCurrency(config.maxThreshold)}`
+                          : 'seuil maximal non défini';
+                      const plageNormale =
+                        config.minThreshold > 0 && config.maxThreshold > 0
+                          ? `entre ${formatCurrency(config.minThreshold)} et ${formatCurrency(config.maxThreshold)}`
+                          : config.minThreshold > 0
+                            ? `> ${formatCurrency(config.minThreshold)}`
+                            : config.maxThreshold > 0
+                              ? `< ${formatCurrency(config.maxThreshold)}`
+                              : 'tous les produits';
+                      const exemplePrix = 100000;
+                      const exempleAjuste = applyBoutiqueMarkup(
+                        exemplePrix,
+                        resolveBoutiqueAdjustmentPercent(config, exemplePrix)
+                      );
                       return (
                         <div
                           key={boutique.id}
-                          className="flex flex-col sm:flex-row sm:items-center gap-3 p-3 rounded-xl bg-slate-900/70 border border-slate-800"
+                          className="p-4 rounded-xl bg-slate-900/70 border border-slate-800 space-y-4"
                         >
-                          <div className="flex-1 min-w-0">
+                          <div>
                             <p className="text-sm font-bold text-white truncate">{boutique.nom}</p>
                             {boutique.ville && (
                               <p className="text-[11px] text-slate-400">{boutique.ville}</p>
                             )}
                           </div>
-                          <select
-                            value={valeur}
-                            onChange={(e) => {
-                              const percent = normalizeBoutiqueMarkup(Number(e.target.value));
-                              setBoutiquePriceAdjustments((prev) => {
-                                const next = { ...prev };
-                                if (percent === 0) delete next[String(boutique.id)];
-                                else next[String(boutique.id)] = percent;
-                                return next;
-                              });
-                            }}
-                            className="w-full sm:w-44 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-500"
-                          >
-                            {BOUTIQUE_ADJUSTMENT_OPTIONS.map((percent) => (
-                              <option key={percent} value={percent}>
-                                {percent === 0 ? '0% — prix normal' : percent > 0 ? `+${percent}%` : `${percent}%`}
-                              </option>
-                            ))}
-                          </select>
-                          <div className="text-xs text-slate-300 sm:w-48 sm:text-right">
-                            100 000 →{' '}
-                            <strong className="text-amber-400">
-                              {formatCurrency(Math.round(100000 * (1 + valeur / 100)))}
-                            </strong>
+
+                          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                            {/* Fourchette prix minimal */}
+                            <div className="p-3 rounded-lg bg-slate-950/50 border border-slate-800 space-y-2">
+                              <p className="text-xs font-bold text-amber-400">Prix minimal</p>
+                              <div>
+                                <label className="block text-[11px] text-slate-400 mb-1">
+                                  Seuil (GNF) — produits ≤ ce prix
+                                </label>
+                                <input
+                                  type="number"
+                                  min={0}
+                                  step={1000}
+                                  value={config.minThreshold || ''}
+                                  placeholder="Ex : 50 000"
+                                  onChange={(e) =>
+                                    updateBoutiquePriceConfig(boutique.id, {
+                                      minThreshold: Number(e.target.value) || 0,
+                                    })
+                                  }
+                                  className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-amber-500"
+                                />
+                              </div>
+                              <div>
+                                <label className="block text-[11px] text-slate-400 mb-1">
+                                  Pourcentage appliqué
+                                </label>
+                                <select
+                                  value={config.minPercent}
+                                  onChange={(e) =>
+                                    updateBoutiquePriceConfig(boutique.id, {
+                                      minPercent: Number(e.target.value),
+                                    })
+                                  }
+                                  className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-amber-500"
+                                >
+                                  {BOUTIQUE_ADJUSTMENT_OPTIONS.map((percent) => (
+                                    <option key={percent} value={percent}>
+                                      {percent === 0 ? '0 % — prix normal' : percent > 0 ? `+${percent} %` : `${percent} %`}
+                                    </option>
+                                  ))}
+                                </select>
+                              </div>
+                              <p className="text-[10px] text-slate-500">Produits {plageMin}</p>
+                            </div>
+
+                            {/* Fourchette prix normal */}
+                            <div className="p-3 rounded-lg bg-slate-950/50 border border-slate-800 space-y-2">
+                              <p className="text-xs font-bold text-emerald-400">Prix normal</p>
+                              <div>
+                                <label className="block text-[11px] text-slate-400 mb-1">
+                                  Pourcentage appliqué
+                                </label>
+                                <select
+                                  value={config.normalPercent}
+                                  onChange={(e) =>
+                                    updateBoutiquePriceConfig(boutique.id, {
+                                      normalPercent: Number(e.target.value),
+                                    })
+                                  }
+                                  className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-amber-500"
+                                >
+                                  {BOUTIQUE_ADJUSTMENT_OPTIONS.map((percent) => (
+                                    <option key={percent} value={percent}>
+                                      {percent === 0 ? '0 % — prix normal' : percent > 0 ? `+${percent} %` : `${percent} %`}
+                                    </option>
+                                  ))}
+                                </select>
+                              </div>
+                              <p className="text-[10px] text-slate-500">Produits {plageNormale}</p>
+                            </div>
+
+                            {/* Fourchette prix maximal */}
+                            <div className="p-3 rounded-lg bg-slate-950/50 border border-slate-800 space-y-2">
+                              <p className="text-xs font-bold text-amber-400">Prix maximal</p>
+                              <div>
+                                <label className="block text-[11px] text-slate-400 mb-1">
+                                  Seuil (GNF) — produits ≥ ce prix
+                                </label>
+                                <input
+                                  type="number"
+                                  min={0}
+                                  step={1000}
+                                  value={config.maxThreshold || ''}
+                                  placeholder="Ex : 150 000"
+                                  onChange={(e) =>
+                                    updateBoutiquePriceConfig(boutique.id, {
+                                      maxThreshold: Number(e.target.value) || 0,
+                                    })
+                                  }
+                                  className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-amber-500"
+                                />
+                              </div>
+                              <div>
+                                <label className="block text-[11px] text-slate-400 mb-1">
+                                  Pourcentage appliqué
+                                </label>
+                                <select
+                                  value={config.maxPercent}
+                                  onChange={(e) =>
+                                    updateBoutiquePriceConfig(boutique.id, {
+                                      maxPercent: Number(e.target.value),
+                                    })
+                                  }
+                                  className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-amber-500"
+                                >
+                                  {BOUTIQUE_ADJUSTMENT_OPTIONS.map((percent) => (
+                                    <option key={percent} value={percent}>
+                                      {percent === 0 ? '0 % — prix normal' : percent > 0 ? `+${percent} %` : `${percent} %`}
+                                    </option>
+                                  ))}
+                                </select>
+                              </div>
+                              <p className="text-[10px] text-slate-500">Produits {plageMax}</p>
+                            </div>
                           </div>
+
+                          <div className="p-2.5 rounded-lg bg-slate-950/60 border border-slate-800 text-[11px] text-slate-300 flex flex-wrap gap-x-4 gap-y-1">
+                            <span>
+                              Prix min ({plageMin}) : <strong className="text-amber-400">{formatPct(config.minPercent)}</strong>
+                            </span>
+                            <span>
+                              Prix normal ({plageNormale}) : <strong className="text-amber-400">{formatPct(config.normalPercent)}</strong>
+                            </span>
+                            <span>
+                              Prix max ({plageMax}) : <strong className="text-amber-400">{formatPct(config.maxPercent)}</strong>
+                            </span>
+                          </div>
+
+                          {seuilsInvalides && (
+                            <p className="text-[11px] text-rose-400">
+                              Le seuil du prix maximal doit être supérieur au seuil du prix minimal (ils seront remis dans l&apos;ordre à l&apos;enregistrement).
+                            </p>
+                          )}
+
+                          <p className="text-[11px] text-slate-400">
+                            Exemple pour un produit à 100 000 GNF : prix affiché dans cette boutique à{' '}
+                            <strong className="text-amber-400">{formatCurrency(exempleAjuste)}</strong>.
+                          </p>
                         </div>
                       );
                     })}
                   </div>
                 )}
                 <p className="text-[11px] text-slate-400">
-                  L&apos;ajustement s&apos;applique uniquement à la vitrine et aux commandes en ligne. Une baisse est limitée à -100 % afin que le prix affiché ne soit jamais négatif.
+                  L&apos;ajustement s&apos;applique uniquement à la vitrine et aux commandes en ligne. Si aucun seuil n&apos;est renseigné, le pourcentage « prix normal » s&apos;applique à tous les produits de la boutique. Une baisse est limitée à -100 % afin que le prix affiché ne soit jamais négatif.
                 </p>
               </div>
 

@@ -40,7 +40,13 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { useSettings } from '@/contexts/SettingsContext';
 import PWAInstallPrompt, { InstallAppButton } from '@/components/PWAInstallPrompt';
-import { applyBoutiqueMarkup, resolveBoutiquePriceAdjustment } from '@/lib/boutiquePricing';
+import {
+  applyBoutiqueMarkup,
+  getBoutiquePriceConfig,
+  normalizeBoutiqueMarkup,
+  resolveBoutiqueAdjustmentPercent,
+  type BoutiquePriceAdjustments,
+} from '@/lib/boutiquePricing';
 
 interface Variante {
   id: number;
@@ -151,7 +157,7 @@ export default function BoutiqueVitrinePage() {
   const [produits, setProduits] = useState<Produit[]>([]);
   const [pointsDeVente, setPointsDeVente] = useState<{ id: number; nom: string; ville: string; telephone?: string }[]>([]);
   const [boutiquePriceMarkup, setBoutiquePriceMarkup] = useState(0);
-  const [boutiquePriceAdjustments, setBoutiquePriceAdjustments] = useState<Record<string, number>>({});
+  const [boutiquePriceAdjustments, setBoutiquePriceAdjustments] = useState<BoutiquePriceAdjustments>({});
   const [loading, setLoading] = useState(true);
 
   // Filtres
@@ -219,13 +225,16 @@ export default function BoutiqueVitrinePage() {
     fetchBoutiqueData();
   }, []);
 
-  // Pourcentage appliqué aux prix de la boutique choisie par le client
-  const ajustementBoutique = useMemo(
-    () => resolveBoutiquePriceAdjustment(boutiquePriceAdjustments, selectedPointVenteId, boutiquePriceMarkup),
-    [boutiquePriceAdjustments, selectedPointVenteId, boutiquePriceMarkup]
+  // Configuration d'ajustement de la boutique choisie par le client
+  const configBoutique = useMemo(
+    () => getBoutiquePriceConfig(boutiquePriceAdjustments, selectedPointVenteId),
+    [boutiquePriceAdjustments, selectedPointVenteId]
   );
+  const legacyBoutiqueMarkup = useMemo(() => normalizeBoutiqueMarkup(boutiquePriceMarkup), [boutiquePriceMarkup]);
+  const pourcentagePourPrix = (prix: number | string | null | undefined) =>
+    configBoutique ? resolveBoutiqueAdjustmentPercent(configBoutique, prix) : legacyBoutiqueMarkup;
   const prixAvecAjustement = (prix: number | string | null | undefined) =>
-    applyBoutiqueMarkup(prix, ajustementBoutique);
+    applyBoutiqueMarkup(prix, pourcentagePourPrix(prix));
 
   // Filtrage et Tri des produits
   const filteredProduits = useMemo(() => {
@@ -242,14 +251,18 @@ export default function BoutiqueVitrinePage() {
 
     if (sortBy === 'prix-asc') {
       result.sort((a, b) => {
-        const pA = applyBoutiqueMarkup(a.variantes[0]?.prix || 0, ajustementBoutique);
-        const pB = applyBoutiqueMarkup(b.variantes[0]?.prix || 0, ajustementBoutique);
+        const prixA = Number(a.variantes[0]?.prix) || 0;
+        const prixB = Number(b.variantes[0]?.prix) || 0;
+        const pA = applyBoutiqueMarkup(prixA, configBoutique ? resolveBoutiqueAdjustmentPercent(configBoutique, prixA) : legacyBoutiqueMarkup);
+        const pB = applyBoutiqueMarkup(prixB, configBoutique ? resolveBoutiqueAdjustmentPercent(configBoutique, prixB) : legacyBoutiqueMarkup);
         return pA - pB;
       });
     } else if (sortBy === 'prix-desc') {
       result.sort((a, b) => {
-        const pA = applyBoutiqueMarkup(a.variantes[0]?.prix || 0, ajustementBoutique);
-        const pB = applyBoutiqueMarkup(b.variantes[0]?.prix || 0, ajustementBoutique);
+        const prixA = Number(a.variantes[0]?.prix) || 0;
+        const prixB = Number(b.variantes[0]?.prix) || 0;
+        const pA = applyBoutiqueMarkup(prixA, configBoutique ? resolveBoutiqueAdjustmentPercent(configBoutique, prixA) : legacyBoutiqueMarkup);
+        const pB = applyBoutiqueMarkup(prixB, configBoutique ? resolveBoutiqueAdjustmentPercent(configBoutique, prixB) : legacyBoutiqueMarkup);
         return pB - pA;
       });
     } else if (sortBy === 'nom') {
@@ -257,7 +270,7 @@ export default function BoutiqueVitrinePage() {
     }
 
     return result;
-  }, [produits, searchQuery, sortBy, ajustementBoutique]);
+  }, [produits, searchQuery, sortBy, configBoutique, legacyBoutiqueMarkup]);
 
   // Stock de la variante dans la boutique choisie par le client
   const stockDansBoutique = (v: Variante) => {

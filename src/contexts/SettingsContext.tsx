@@ -8,6 +8,7 @@ import {
   DEFAULT_UI_THEME_COLORS,
   readCachedUiThemeColors,
 } from '@/lib/themeColors';
+import type { BoutiquePriceAdjustments } from '@/lib/boutiquePricing';
 
 export interface CompanySettings {
   // Identité de l'entreprise
@@ -39,7 +40,7 @@ export interface CompanySettings {
   tvaTaux?: number;
   tvaActive?: boolean;
   boutiquePriceMarkup?: number;
-  boutiquePriceAdjustments?: Record<string, number>;
+  boutiquePriceAdjustments?: BoutiquePriceAdjustments;
 
   // Configuration sécurité
   tentativesConnexionMax?: number;

@@ -128,11 +128,6 @@ export async function POST(request: NextRequest) {
 
     // Prix calculés côté serveur à partir du prix de vente du produit + ajustement de la boutique
     const settings = readSettings();
-    const markupPercent = resolveBoutiquePriceAdjustment(
-      settings.boutiquePriceAdjustments,
-      pointVenteId,
-      settings.boutiquePriceMarkup
-    );
     const variantesDb = await prisma.produitVariante.findMany({
       where: { id: { in: varianteIds } },
       select: {
@@ -159,7 +154,15 @@ export async function POST(request: NextRequest) {
       const variante = !isNaN(varianteId) ? variantesMap.get(varianteId) : undefined;
       const quantite = Math.max(1, parseInt(String(item.quantite || 1)) || 1);
       const basePrice = variante ? variante.prix : parseFloat(String(item.prix || 0));
-      const prixUnitaire = applyBoutiqueMarkup(basePrice, markupPercent);
+      const prixUnitaire = applyBoutiqueMarkup(
+        basePrice,
+        resolveBoutiquePriceAdjustment(
+          settings.boutiquePriceAdjustments,
+          pointVenteId,
+          basePrice,
+          settings.boutiquePriceMarkup
+        )
+      );
       const coutUnitaire = variante ? variante.coutAchat : parseFloat(String(item.coutAchat || 0)) || 0;
       return {
         produitId: variante?.produitId ?? (item.produitId ? parseInt(String(item.produitId)) : undefined),
