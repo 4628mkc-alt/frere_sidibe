@@ -5,8 +5,7 @@ import { notifyAdminNewOrderEmail } from '@/lib/email';
 import { readSettings } from '@/lib/settingsStore';
 import {
   applyBoutiqueMarkup,
-  computeBoutiquePriceBoundaries,
-  resolveBoutiquePriceAdjustment,
+  normalizeBoutiqueMarkup,
 } from '@/lib/boutiquePricing';
 
 // GET - Lister les commandes en ligne (admin)
@@ -144,14 +143,8 @@ export async function POST(request: NextRequest) {
     });
     const variantesMap = new Map(variantesDb.map((v) => [v.id, v]));
 
-    // Groupes de prix automatiques calculés sur tout le catalogue actif
-    const toutesVariantesPrix = await prisma.produitVariante.findMany({
-      where: { produit: { actif: true } },
-      select: { prix: true },
-    });
-    const priceBoundaries = computeBoutiquePriceBoundaries(
-      toutesVariantesPrix.map((variante) => variante.prix)
-    );
+    // Marge globale de la vitrine en ligne appliquée au prix de vente initial
+    const tauxVitrine = normalizeBoutiqueMarkup(settings.boutiquePriceMarkup);
 
     const lignesCommande = (items as Array<{
       produitId?: number | string;
@@ -167,16 +160,7 @@ export async function POST(request: NextRequest) {
       const variante = !isNaN(varianteId) ? variantesMap.get(varianteId) : undefined;
       const quantite = Math.max(1, parseInt(String(item.quantite || 1)) || 1);
       const basePrice = variante ? variante.prix : parseFloat(String(item.prix || 0));
-      const prixUnitaire = applyBoutiqueMarkup(
-        basePrice,
-        resolveBoutiquePriceAdjustment(
-          settings.boutiquePriceAdjustments,
-          pointVenteId,
-          basePrice,
-          settings.boutiquePriceMarkup,
-          priceBoundaries
-        )
-      );
+      const prixUnitaire = applyBoutiqueMarkup(basePrice, tauxVitrine);
       const coutUnitaire = variante ? variante.coutAchat : parseFloat(String(item.coutAchat || 0)) || 0;
       return {
         produitId: variante?.produitId ?? (item.produitId ? parseInt(String(item.produitId)) : undefined),

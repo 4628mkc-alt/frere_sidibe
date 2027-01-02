@@ -227,3 +227,17 @@ export function applyBoutiqueMarkup(prix: number | string | null | undefined, ma
   const percent = normalizeBoutiqueMarkup(markupPercent);
   return Math.max(0, Math.round(base * (1 + percent / 100)));
 }
+
+/** Prix de vente caisse/POS d'une boutique physique après ajustement auto par gamme. */
+export function resolvePrixVenteBoutique(params: {
+  adjustments: unknown;
+  pointDeVenteId: number | string | null | undefined;
+  prixBase: number | string | null | undefined;
+  boundaries?: BoutiquePriceBoundaries | null;
+}): number {
+  const base = typeof params.prixBase === 'number' ? params.prixBase : parseFloat(String(params.prixBase ?? 0));
+  if (!Number.isFinite(base) || base <= 0) return Math.round(base) || 0;
+  const config = getBoutiquePriceConfig(params.adjustments, params.pointDeVenteId);
+  if (!config) return Math.round(base);
+  return applyBoutiqueMarkup(base, resolveBoutiqueAdjustmentPercent(config, base, params.boundaries ?? null));
+}

@@ -55,11 +55,13 @@ import {
 import { APP_BACKGROUNDS } from '@/lib/backgrounds';
 import {
   BOUTIQUE_ADJUSTMENT_OPTIONS,
+  BOUTIQUE_MARKUP_OPTIONS,
   BOUTIQUE_MAX_ADJUSTMENT_OPTIONS,
   BOUTIQUE_MIN_ADJUSTMENT_OPTIONS,
   DEFAULT_BOUTIQUE_PRICE_CONFIG,
   applyBoutiqueMarkup,
   normalizeBoutiqueAdjustmentConfig,
+  normalizeBoutiqueMarkup,
   normalizeBoutiquePriceAdjustments,
   type BoutiquePriceAdjustments,
   type BoutiquePriceTierConfig,
@@ -228,6 +230,7 @@ export default function ParametresPage() {
   const [tvaTaux, setTvaTaux] = useState(18);
   const [tvaActive, setTvaActive] = useState(false);
   const [boutiquePriceAdjustments, setBoutiquePriceAdjustments] = useState<BoutiquePriceAdjustments>({});
+  const [boutiqueVitrineMarkup, setBoutiqueVitrineMarkup] = useState(0);
   const [boutiques, setBoutiques] = useState<{ id: number; nom: string; ville?: string }[]>([]);
   const [savingCommerce, setSavingCommerce] = useState(false);
 
@@ -271,6 +274,7 @@ export default function ParametresPage() {
     setTvaTaux(settings.tvaTaux ?? 18);
     setTvaActive(settings.tvaActive ?? false);
     setBoutiquePriceAdjustments(normalizeBoutiquePriceAdjustments(settings.boutiquePriceAdjustments));
+    setBoutiqueVitrineMarkup(normalizeBoutiqueMarkup(settings.boutiquePriceMarkup ?? 0));
     setTentativesConnexionMax(settings.tentativesConnexionMax ?? 5);
     setDureeSessionHeures(settings.dureeSessionHeures ?? 8);
     setTabColor(settings.tabColor || DEFAULT_UI_THEME_COLORS.tabColor);
@@ -548,7 +552,7 @@ export default function ParametresPage() {
         symboleDevise,
         tvaTaux,
         tvaActive,
-        boutiquePriceMarkup: 0,
+        boutiquePriceMarkup: normalizeBoutiqueMarkup(boutiqueVitrineMarkup),
         boutiquePriceAdjustments: normalizeBoutiquePriceAdjustments(boutiquePriceAdjustments),
       });
       if (ok) showSuccess('Paramètres commerciaux enregistrés.', 'Commerce');
@@ -1642,14 +1646,49 @@ export default function ParametresPage() {
                 </div>
               </div>
 
-              {/* Ajustement des prix par boutique (vitrine / commandes en ligne) */}
+              {/* Marge globale de la boutique vitrine en ligne (0 % à +100 %) */}
+              <div className="p-5 rounded-2xl border border-emerald-500/20 bg-emerald-500/5 space-y-4">
+                <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                  <DollarSign className="w-4 h-4 text-emerald-400" />
+                  <span>Marge boutique vitrine en ligne</span>
+                </h3>
+                <p className="text-xs text-slate-400 leading-relaxed">
+                  Augmentation globale appliquée au prix de vente initial de <strong className="text-white">TOUS</strong> les produits de la boutique vitrine en ligne (<code className="text-emerald-300">/boutique</code>) et des commandes en ligne. Les prix des caisses POS vendeurs suivent leurs propres réglages par boutique (carte suivante).
+                </p>
+                <div className="flex flex-col sm:flex-row sm:items-end gap-4">
+                  <div className="flex-1 max-w-xs">
+                    <label className="block text-[11px] text-slate-400 mb-1.5 font-semibold">
+                      Majoration sur le prix de vente initial
+                    </label>
+                    <select
+                      value={boutiqueVitrineMarkup}
+                      onChange={(e) => setBoutiqueVitrineMarkup(normalizeBoutiqueMarkup(Number(e.target.value)))}
+                      className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500"
+                    >
+                      {BOUTIQUE_MARKUP_OPTIONS.map((percent) => (
+                        <option key={percent} value={percent}>
+                          {percent === 0 ? '0 % — prix initial' : `+${percent} %`}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="px-4 py-2.5 rounded-lg bg-slate-950/60 border border-slate-800 text-xs text-slate-400">
+                    Exemple : 100 000 →{' '}
+                    <strong className="text-emerald-300">
+                      {formatCurrency(applyBoutiqueMarkup(100000, boutiqueVitrineMarkup))}
+                    </strong>
+                  </div>
+                </div>
+              </div>
+
+              {/* Ajustement des prix par boutique physique (caisse vendeurs / POS) */}
               <div className="p-5 rounded-2xl border border-amber-500/20 bg-amber-500/5 space-y-4">
                 <h3 className="text-sm font-bold text-white flex items-center gap-2">
                   <DollarSign className="w-4 h-4 text-amber-400" />
-                  <span>Ajustement des prix — Boutique en ligne</span>
+                  <span>Prix de vente par boutique physique — Caisse vendeurs (POS)</span>
                 </h3>
                 <p className="text-xs text-slate-400 leading-relaxed">
-                  Pour chaque boutique, définissez trois pourcentages (par pas de 5 %). Les produits sont classés automatiquement en trois groupes de prix : les moins chers reçoivent le <strong className="text-amber-300">prix minimal</strong> (baisse, % négatifs), les prix intermédiaires le <strong className="text-emerald-300">prix normal</strong> (baisse ou hausse) et les plus chers le <strong className="text-amber-300">prix maximal</strong> (hausse, % positifs). Les trois réglages s&apos;appliquent donc ensemble, sans aucun seuil à saisir. Les prix internes (POS, ventes, factures internes) restent inchangés.
+                  Pour chaque boutique de vente, définissez trois pourcentages (pas de 5 %) appliqués automatiquement en caisse POS selon la gamme du prix initial : produits les moins chers → <strong className="text-amber-300">prix minimal</strong>, prix intermédiaires → <strong className="text-emerald-300">prix normal</strong>, les plus chers → <strong className="text-amber-300">prix maximal</strong>. Ces réglages s&apos;appliquent aux ventes POS/factures de la boutique sélectionnée. La boutique vitrine en ligne utilise une marge globale distincte (carte ci-dessus).
                 </p>
                 {boutiques.length === 0 ? (
                   <p className="text-xs text-slate-400 italic">Aucune boutique disponible pour le moment.</p>
@@ -1777,7 +1816,7 @@ export default function ParametresPage() {
                   </div>
                 )}
                 <p className="text-[11px] text-slate-400 leading-relaxed">
-                  L&apos;ajustement s&apos;applique uniquement à la vitrine et aux commandes en ligne. Le classement en trois groupes est automatique selon les prix du catalogue (les mêmes groupes pour toutes les boutiques) ; seuls les pourcentages sont propres à chaque boutique. Une baisse est limitée à -100 % afin que le prix affiché ne soit jamais négatif.
+                  L&apos;ajustement s&apos;applique aux ventes POS et factures des boutiques physiques (caisse vendeurs). Le classement en trois groupes est automatique selon les prix du catalogue (les mêmes groupes pour toutes les boutiques) ; seuls les pourcentages sont propres à chaque boutique. Une baisse est limitée à -100 % afin que le prix affiché ne soit jamais négatif.
                 </p>
               </div>
 

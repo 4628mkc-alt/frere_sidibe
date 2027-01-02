@@ -42,12 +42,7 @@ import { useSettings } from '@/contexts/SettingsContext';
 import PWAInstallPrompt, { InstallAppButton } from '@/components/PWAInstallPrompt';
 import {
   applyBoutiqueMarkup,
-  computeBoutiquePriceBoundaries,
-  getBoutiquePriceConfig,
   normalizeBoutiqueMarkup,
-  resolveBoutiqueAdjustmentPercent,
-  type BoutiquePriceAdjustments,
-  type BoutiquePriceBoundaries,
 } from '@/lib/boutiquePricing';
 
 interface Variante {
@@ -159,8 +154,6 @@ export default function BoutiqueVitrinePage() {
   const [produits, setProduits] = useState<Produit[]>([]);
   const [pointsDeVente, setPointsDeVente] = useState<{ id: number; nom: string; ville: string; telephone?: string }[]>([]);
   const [boutiquePriceMarkup, setBoutiquePriceMarkup] = useState(0);
-  const [boutiquePriceAdjustments, setBoutiquePriceAdjustments] = useState<BoutiquePriceAdjustments>({});
-  const [boutiquePriceBoundaries, setBoutiquePriceBoundaries] = useState<BoutiquePriceBoundaries | null>(null);
   const [loading, setLoading] = useState(true);
 
   // Filtres
@@ -210,22 +203,6 @@ export default function BoutiqueVitrinePage() {
         setProduits(data.produits || []);
         setPointsDeVente(data.pointsDeVente || []);
         setBoutiquePriceMarkup(Number(data.boutiquePriceMarkup) || 0);
-        setBoutiquePriceAdjustments(
-          data.boutiquePriceAdjustments && typeof data.boutiquePriceAdjustments === 'object'
-            ? data.boutiquePriceAdjustments
-            : {}
-        );
-        setBoutiquePriceBoundaries(
-          data.priceBoundaries &&
-            typeof data.priceBoundaries === 'object' &&
-            Number.isFinite(Number(data.priceBoundaries.minThreshold)) &&
-            Number.isFinite(Number(data.priceBoundaries.maxThreshold))
-            ? {
-                minThreshold: Number(data.priceBoundaries.minThreshold) || 0,
-                maxThreshold: Number(data.priceBoundaries.maxThreshold) || 0,
-              }
-            : null
-        );
       }
     } catch (err) {
       console.error('Erreur chargement vitrine:', err);
@@ -239,27 +216,10 @@ export default function BoutiqueVitrinePage() {
     fetchBoutiqueData();
   }, []);
 
-  // Bornes automatiques des 3 groupes de prix : celles du serveur (catalogue complet)
-  // sont utilisées de préférence ; sinon calculées sur les produits chargés.
-  const boundariesBoutique = useMemo<BoutiquePriceBoundaries>(() => {
-    if (boutiquePriceBoundaries) return boutiquePriceBoundaries;
-    return computeBoutiquePriceBoundaries(
-      produits.flatMap((p) => p.variantes?.map((v) => v.prix) ?? [])
-    );
-  }, [boutiquePriceBoundaries, produits]);
-
-  // Configuration d'ajustement de la boutique choisie par le client
-  const configBoutique = useMemo(
-    () => getBoutiquePriceConfig(boutiquePriceAdjustments, selectedPointVenteId),
-    [boutiquePriceAdjustments, selectedPointVenteId]
-  );
-  const legacyBoutiqueMarkup = useMemo(() => normalizeBoutiqueMarkup(boutiquePriceMarkup), [boutiquePriceMarkup]);
-  const pourcentagePourPrix = (prix: number | string | null | undefined) =>
-    configBoutique
-      ? resolveBoutiqueAdjustmentPercent(configBoutique, prix, boundariesBoutique)
-      : legacyBoutiqueMarkup;
+  // Marge globale de la vitrine en ligne (0 % à +100 %) sur le prix de vente initial.
+  const tauxVitrine = useMemo(() => normalizeBoutiqueMarkup(boutiquePriceMarkup), [boutiquePriceMarkup]);
   const prixAvecAjustement = (prix: number | string | null | undefined) =>
-    applyBoutiqueMarkup(prix, pourcentagePourPrix(prix));
+    applyBoutiqueMarkup(prix, tauxVitrine);
 
   // Filtrage et Tri des produits
   const filteredProduits = useMemo(() => {
@@ -278,16 +238,16 @@ export default function BoutiqueVitrinePage() {
       result.sort((a, b) => {
         const prixA = Number(a.variantes[0]?.prix) || 0;
         const prixB = Number(b.variantes[0]?.prix) || 0;
-        const pA = applyBoutiqueMarkup(prixA, configBoutique ? resolveBoutiqueAdjustmentPercent(configBoutique, prixA, boundariesBoutique) : legacyBoutiqueMarkup);
-        const pB = applyBoutiqueMarkup(prixB, configBoutique ? resolveBoutiqueAdjustmentPercent(configBoutique, prixB, boundariesBoutique) : legacyBoutiqueMarkup);
+        const pA = applyBoutiqueMarkup(prixA, tauxVitrine);
+        const pB = applyBoutiqueMarkup(prixB, tauxVitrine);
         return pA - pB;
       });
     } else if (sortBy === 'prix-desc') {
       result.sort((a, b) => {
         const prixA = Number(a.variantes[0]?.prix) || 0;
         const prixB = Number(b.variantes[0]?.prix) || 0;
-        const pA = applyBoutiqueMarkup(prixA, configBoutique ? resolveBoutiqueAdjustmentPercent(configBoutique, prixA, boundariesBoutique) : legacyBoutiqueMarkup);
-        const pB = applyBoutiqueMarkup(prixB, configBoutique ? resolveBoutiqueAdjustmentPercent(configBoutique, prixB, boundariesBoutique) : legacyBoutiqueMarkup);
+        const pA = applyBoutiqueMarkup(prixA, tauxVitrine);
+        const pB = applyBoutiqueMarkup(prixB, tauxVitrine);
         return pB - pA;
       });
     } else if (sortBy === 'nom') {
@@ -295,7 +255,7 @@ export default function BoutiqueVitrinePage() {
     }
 
     return result;
-  }, [produits, searchQuery, sortBy, configBoutique, legacyBoutiqueMarkup, boundariesBoutique]);
+  }, [produits, searchQuery, sortBy, tauxVitrine]);
 
   // Stock de la variante dans la boutique choisie par le client
   const stockDansBoutique = (v: Variante) => {
