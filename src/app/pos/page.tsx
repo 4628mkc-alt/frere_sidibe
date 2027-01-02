@@ -9,6 +9,7 @@ import {
   Minus,
   Trash2,
   CheckCircle,
+  AlertTriangle,
   CreditCard,
   Banknote,
   Smartphone,
@@ -516,6 +517,18 @@ export default function PosPage() {
   const monnaieARendre = Math.max(0, montantPayeNumerique - totalNet);
   const resteDu = Math.max(0, totalNet - montantPayeNumerique);
 
+  // Articles du panier dont le stock de la boutique est à 0 (donnée connue au
+  // moment de l'ajout / de la reprise du brouillon). Le serveur reste la
+  // référence et peut aussi forcer le brouillon si le stock a changé.
+  const produitsRupturePanier = Array.from(
+    new Set(
+      cart
+        .filter((item) => Number.isFinite(Number(item.stockDisponible)) && Number(item.stockDisponible) <= 0)
+        .map((item) => item.nom)
+    )
+  );
+  const rupturePanier = produitsRupturePanier.length > 0;
+
   // Add item to cart
   const addToCart = (produit: Produit, variante?: Variante) => {
     const selectedVar = variante || produit.variantes[0];
@@ -938,7 +951,22 @@ export default function PosPage() {
         setIsReceiptModalOpen(true);
         clearCart();
         setModePaiement('ESPECES');
-        showSuccess(json.deduped ? 'Vente d?j? synchronis?e.' : estBrouillon ? 'Facture enregistr?e en brouillon.' : 'La vente a ?t? enregistr?e.', estBrouillon ? 'Brouillon' : 'Vente valid?e');
+        const ruptureForcee =
+          json.brouillonRupture === true ||
+          (json.vente?.statutPaiement === 'BROUILLON' && !estBrouillon);
+        if (ruptureForcee) {
+          showWarning(
+            (Array.isArray(json.produitsRupture) && json.produitsRupture.length
+              ? `Produit(s) en rupture de stock (0) : ${json.produitsRupture.join(', ')}. `
+              : '') + (json.message || 'Facture enregistrée en brouillon.'),
+            'Facture en brouillon — rupture de stock'
+          );
+        } else {
+          showSuccess(
+            json.deduped ? 'Vente déjà synchronisée.' : estBrouillon ? 'Facture enregistrée en brouillon.' : 'La vente a été enregistrée.',
+            estBrouillon ? 'Brouillon' : 'Vente validée'
+          );
+        }
       } else {
         showError(json.error || 'Erreur lors de la vente', 'Erreur vente');
       }
@@ -1625,6 +1653,23 @@ export default function PosPage() {
             </div>
           )}
 
+          {/* Avertissement rupture de stock : la facture sera enregistrée en brouillon */}
+          {rupturePanier && (
+            <div className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/40 text-rose-200 text-xs space-y-1.5">
+              <p className="font-black text-rose-300 flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4" />
+                Rupture de stock détectée — facture en brouillon
+              </p>
+              <p>
+                {produitsRupturePanier.slice(0, 5).join(', ')}
+                {produitsRupturePanier.length > 5 ? ` (+${produitsRupturePanier.length - 5})` : ''}{' '}
+                {produitsRupturePanier.length > 1 ? 'ont' : 'a'} un stock à <strong>0</strong> dans cette boutique.
+                La vente sera enregistrée comme <strong>brouillon</strong> (aucun stock ni dette validé), puis
+                validable après réapprovisionnement depuis <strong>Ventes / Factures</strong>.
+              </p>
+            </div>
+          )}
+
           {/* Modal Action Buttons */}
           <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-800">
             <button
@@ -1647,7 +1692,13 @@ export default function PosPage() {
               ) : (
                 <>
                   <CheckCircle className="w-4 h-4" />
-                  <span>{estBrouillon ? 'Enregistrer le brouillon' : 'VALIDER LA FACTURE'}</span>
+                  <span>
+                    {estBrouillon
+                      ? 'Enregistrer le brouillon'
+                      : rupturePanier
+                        ? 'ENREGISTRER EN BROUILLON (STOCK 0)'
+                        : 'VALIDER LA FACTURE'}
+                  </span>
                 </>
               )}
             </motion.button>

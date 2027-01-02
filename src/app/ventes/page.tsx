@@ -14,6 +14,8 @@ import {
   Calendar,
   User,
   CreditCard,
+  Banknote,
+  Wallet,
   FileText,
   Store,
   Lock,
@@ -141,13 +143,23 @@ export default function VentesPage() {
   const estFactureModifiable = (statut: string) =>
     statut === 'BROUILLON' || statut === 'PAYE' || statut === 'PARTIEL' || statut === 'IMPAYE';
 
-  // Les vendeurs peuvent corriger les factures non payées (IMPAYE / PARTIEL).
-  // Le droit `invoices_manage` conserve la correction de toutes les factures, y compris payées.
+  // La modification des factures est réservée aux comptes ayant le droit
+  // `invoices_manage` (admin / gérant). Les vendeurs, eux, encaissent les
+  // règlements et acomptes via `peutEncaisserFacture` (pas de modification).
   const peutEditerFacture = (vente: Vente | null): boolean => {
     if (!vente) return false;
     if (vente.statutPaiement === 'BROUILLON') return false; // flux dédié « Modifier dans le panier »
     if (!estFactureModifiable(vente.statutPaiement)) return false;
-    if (canEditInvoice) return true;
+    return canEditInvoice;
+  };
+
+  // Les vendeurs peuvent enregistrer un remboursement sur leurs factures impayées/partielles.
+  // Le droit `invoices_pay` conserve le règlement de tous les statuts éligibles (y compris brouillon).
+  const peutEncaisserFacture = (vente: Vente | null): boolean => {
+    if (!vente || (vente.montantRestant || 0) <= 0) return false;
+    if (canPayInvoice) {
+      return ['IMPAYE', 'PARTIEL', 'BROUILLON'].includes(vente.statutPaiement);
+    }
     return isVendeur && factureEstNonPayee(vente.statutPaiement);
   };
 
@@ -216,9 +228,22 @@ export default function VentesPage() {
     }
   };
 
-  const handlePayInvoice = async (modeOverride?: string) => {
+  /** Montant saisi dans le champ de règlement (0 si invalide/vide). */
+  const getMontantPaiementSaisi = (): number => {
+    const n = parseFloat(String(paymentAmount).replace(',', '.'));
+    return Number.isFinite(n) && n > 0 ? Math.round(n) : 0;
+  };
+
+  const handlePayInvoice = async (modeOverride?: string, montantOverride?: number) => {
     if (!selectedVente) return;
-    const montant = parseFloat(String(paymentAmount).replace(',', '.'));
+    const reste = Math.max(0, Number(selectedVente.montantRestant) || 0);
+    const montantSaisi = getMontantPaiementSaisi();
+    // Le bouton de solde total passe explicitement le reste à payer ; sinon on
+    // utilise le montant saisi (acompte partiel). Le serveur écrête au besoin.
+    const montant =
+      typeof montantOverride === 'number' && Number.isFinite(montantOverride) && montantOverride > 0
+        ? Math.min(Math.round(montantOverride), reste > 0 ? reste : Math.round(montantOverride))
+        : montantSaisi;
     if (!Number.isFinite(montant) || montant <= 0) {
       showWarning('Saisissez un montant de paiement valide.', 'Montant invalide');
       return;
@@ -1008,17 +1033,16 @@ export default function VentesPage() {
               </div>
             )}
 
-          {selectedVente &&
-            canPayInvoice &&
-            ['IMPAYE', 'PARTIEL', 'BROUILLON'].includes(selectedVente.statutPaiement) &&
-            (selectedVente.montantRestant || 0) > 0 && (
+          {peutEncaisserFacture(selectedVente) && selectedVente && (
               <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-sm font-bold text-emerald-300 flex items-center gap-2">
                     <CreditCard className="w-4 h-4" />
                     {selectedVente.statutPaiement === 'BROUILLON'
                       ? 'Commencer le règlement (puis valider)'
-                      : 'Régler cette facture'}
+                      : canPayInvoice
+                        ? 'Régler cette facture'
+                        : 'Enregistrer un remboursement'}
                   </h3>
                   <span className="text-xs text-slate-400">
                     Reste à payer :{' '}
@@ -1027,6 +1051,15 @@ export default function VentesPage() {
                     </strong>
                   </span>
                 </div>
+                {!canPayInvoice && isVendeur && (
+                  <p className="text-[11px] leading-relaxed text-emerald-200/80">
+                    Le vendeur encaisse les règlements : utilisez{' '}
+                    <strong>« Payer la totalité »</strong> pour le solde, ou saisissez un montant
+                    partiel puis <strong>« Commencer par un acompte »</strong>. La facture passe
+                    automatiquement d&apos;<strong>Impayée</strong> à <strong>Partielle (Commencée)</strong>{' '}
+                    ou <strong>Payée</strong>, et la dette du client est mise à jour.
+                  </p>
+                )}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <input
                     type="number"
@@ -1044,8 +1077,6 @@ export default function VentesPage() {
                   >
                     <option value="ESPECES">Espèces</option>
                     <option value="VIREMENT">Virement PDG</option>
-                    <option value="MOBILE_MONEY">Mobile Money</option>
-                    <option value="CHEQUE">Chèque</option>
                     <option value="DEPENSE">Dépense (Caisse vendeur)</option>
                   </select>
                   <input
@@ -1068,22 +1099,62 @@ export default function VentesPage() {
                       : 'Le montant sera enregistré comme dépense dans la caisse du vendeur (Banque|Caisse).'}
                   </p>
                 )}
-                <div className="flex flex-wrap items-center gap-2">
+                {/* Actions principales : paiement du solde total ou acompte partiel */}
+                <div className="flex flex-col sm:flex-row flex-wrap items-stretch gap-2">
                   <button
                     type="button"
-                    onClick={() => handlePayInvoice()}
+                    onClick={() =>
+                      handlePayInvoice(undefined, Number(selectedVente.montantRestant) || 0)
+                    }
                     disabled={paying}
-                    className="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white text-xs font-bold flex items-center gap-2 shadow-lg disabled:opacity-50"
+                    className="flex-1 min-w-[220px] px-4 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-sm font-black flex items-center justify-center gap-2 shadow-lg disabled:opacity-50"
                   >
-                    <CreditCard className="w-4 h-4" />
-                    {paying ? 'Paiement en cours...' : 'ENREGISTRER LE PAIEMENT'}
+                    {paying ? (
+                      <RefreshCw className="w-5 h-5 animate-spin" />
+                    ) : (
+                      <Banknote className="w-5 h-5" />
+                    )}
+                    {paying
+                      ? 'Traitement…'
+                      : `Payer la totalité · ${formatCurrency(Number(selectedVente.montantRestant) || 0)}`}
                   </button>
+
+                  {(() => {
+                    const acompte = getMontantPaiementSaisi();
+                    const reste = Math.max(0, Number(selectedVente.montantRestant) || 0);
+                    const acompteValide = acompte > 0 && acompte < reste;
+                    return (
+                      <button
+                        type="button"
+                        onClick={() => handlePayInvoice()}
+                        disabled={paying || !acompteValide}
+                        title={
+                          acompteValide
+                            ? "Enregistrer l'acompte : la facture passe en Partielle (Commencée), le reste reste à payer."
+                            : 'Saisissez dans le champ un montant partiel strictement inférieur au reste à payer.'
+                        }
+                        className="flex-1 min-w-[220px] px-4 py-3 rounded-xl bg-amber-500/15 border-2 border-amber-500/50 text-amber-300 hover:bg-amber-500/25 text-sm font-black flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed"
+                      >
+                        <Wallet className="w-5 h-5" />
+                        {acompte > 0 && acompte < reste
+                          ? `Enregistrer Commencer · ${formatCurrency(acompte)}`
+                          : 'Commencer'}
+                      </button>
+                    );
+                  })()}
+                </div>
+
+                {/* Méthodes d'encaissement rapides (sur le montant saisi dans le champ) */}
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                    Méthode :
+                  </span>
                   <button
                     type="button"
                     onClick={() => handlePayInvoice('VIREMENT')}
                     disabled={paying}
-                    className="px-4 py-2.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-300 hover:bg-amber-500/25 text-xs font-bold flex items-center gap-2 disabled:opacity-50"
-                    title="Le montant part sur le compte du PDG"
+                    className="px-3.5 py-2 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-300 hover:bg-amber-500/25 text-[11px] font-bold flex items-center gap-1.5 disabled:opacity-50"
+                    title="Le montant saisi part sur le compte du PDG"
                   >
                     <CreditCard className="w-4 h-4" />
                     CAISSE PDG
@@ -1092,11 +1163,11 @@ export default function VentesPage() {
                     type="button"
                     onClick={() => handlePayInvoice('DEPENSE')}
                     disabled={paying}
-                    className="px-4 py-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 hover:bg-rose-500/20 text-xs font-bold flex items-center gap-2 disabled:opacity-50"
-                    title="Le montant est enregistré dans la caisse du vendeur"
+                    className="px-3.5 py-2 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 hover:bg-rose-500/20 text-[11px] font-bold flex items-center gap-1.5 disabled:opacity-50"
+                    title="Le montant saisi est enregistré dans la caisse du vendeur"
                   >
                     <Receipt className="w-4 h-4" />
-                    DEPENSE
+                    DÉPENSE
                   </button>
                 </div>
               </div>

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { getActorId } from '@/lib/actor';
 import { validerVente } from '@/lib/validerVente';
-import { factureEstNonPayee, resolvePermissions } from '@/lib/permissions';
+import { resolvePermissions } from '@/lib/permissions';
 
 // Marqueur stocké dans les notes d'une vente mise à la corbeille.
 // Il permet de restaurer exactement l'état précédent (statut, stock, dette).
@@ -476,10 +476,11 @@ export async function PUT(request: NextRequest) {
 
         const estBrouillon = vente.statutPaiement === 'BROUILLON';
 
-        // ── Contrôle d'accès à la correction de facture ──────────────────────
-        // Les vendeurs (rôle VENDEUR sans droit invoices_manage) ne peuvent
-        // corriger que les factures non payées (IMPAYE / PARTIEL) de leur boutique,
-        // et ne peuvent pas modifier le montant encaissé via cette route.
+        // ── Contrôle d'accès à la modification de facture ───────────────────
+        // La modification du contenu (articles, prix, remise, client) est
+        // réservée aux comptes ayant `invoices_manage` (admin / gérant).
+        // Les vendeurs ne modifient PAS les factures : ils encaissent les
+        // règlements et acomptes via POST /api/ventes/payer.
         const acteurId =
           getActorId(request) ??
           (() => {
@@ -490,38 +491,16 @@ export async function PUT(request: NextRequest) {
         if (acteurId) {
           const acteur = await tx.user.findUnique({
             where: { id: acteurId },
-            select: { role: true, pointVenteId: true, permissions: true },
+            select: { role: true, permissions: true },
           });
 
           if (acteur && acteur.role === 'VENDEUR') {
             const permissionsActeur = resolvePermissions(acteur.role, acteur.permissions);
-            const droitComplet = permissionsActeur.includes('invoices_manage');
-
-            if (!droitComplet) {
-              if (!factureEstNonPayee(vente.statutPaiement)) {
-                throw new HttpError(
-                  "Vous ne pouvez modifier que les factures impayées ou partiellement payées. La modification des factures payées est réservée à l'administration.",
-                  403
-                );
-              }
-
-              if (
-                acteur.pointVenteId &&
-                vente.pointVenteId &&
-                Number(acteur.pointVenteId) !== Number(vente.pointVenteId)
-              ) {
-                throw new HttpError(
-                  "Cette facture appartient à une autre boutique : modification refusée.",
-                  403
-                );
-              }
-
-              if (!permissionsActeur.includes('invoices_pay')) {
-                // Préserve l'encaissement existant : une correction ne doit pas
-                // transformer une facture impayée/partielle en facture payée.
-                body.montantPaye = Number(vente.montantPaye) || 0;
-                body.modePaiement = vente.modePaiement;
-              }
+            if (!permissionsActeur.includes('invoices_manage')) {
+              throw new HttpError(
+                "La modification des factures est réservée aux responsables. Pour une facture impayée, utilisez le bouton de règlement : paiement total ou acompte.",
+                403
+              );
             }
           }
         }

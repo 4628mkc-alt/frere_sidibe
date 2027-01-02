@@ -82,9 +82,51 @@ export async function POST(request: NextRequest) {
 
     const paye = Math.max(0, parseAmount(montantPaye));
     const restant = Math.max(0, totalVente - paye);
-    const estBrouillon = brouillon === true || brouillon === 'true';
-    // Toute remise saisie par un non-admin doit être approuvée avant validation.
-    const attenteRemise = remise > 0 && !estAdminCreateur;
+    const pvId = parseInt(String(pointVenteId)) || 1;
+
+    // ── Règle rupture de stock ──────────────────────────────────────────────
+    // Si une ou plusieurs variantes du panier sont à stock 0 dans la boutique
+    // de vente, la facture est automatiquement enregistrée en BROUILLON :
+    // aucun stock, aucune dette et aucune écriture de caisse ne sont validés.
+    const varianteIdsStock = lignesVente
+      .map((l) => l.varianteId)
+      .filter((id): id is number => typeof id === 'number' && Number.isFinite(id));
+
+    const [variantesStock, stockPointsBoutique] = await Promise.all([
+      varianteIdsStock.length > 0
+        ? prisma.produitVariante.findMany({
+            where: { id: { in: varianteIdsStock } },
+            select: { id: true, quantiteStock: true },
+          })
+        : Promise.resolve([] as Array<{ id: number; quantiteStock: number }>),
+      varianteIdsStock.length > 0
+        ? prisma.stockParPoint.findMany({
+            where: { varianteId: { in: varianteIdsStock }, pointDeVenteId: pvId },
+            select: { varianteId: true, quantite: true },
+          })
+        : Promise.resolve([] as Array<{ varianteId: number; quantite: number }>),
+    ]);
+
+    const stockGlobalMap = new Map(variantesStock.map((v) => [v.id, Number(v.quantiteStock) || 0]));
+    const stockBoutiqueMap = new Map(
+      stockPointsBoutique.map((s) => [s.varianteId, Number(s.quantite) || 0])
+    );
+
+    const produitsRupture: string[] = [];
+    for (const ligne of lignesVente) {
+      if (!ligne.varianteId) continue; // article libre sans stock suivi
+      const stockEffectif = stockBoutiqueMap.has(ligne.varianteId)
+        ? (stockBoutiqueMap.get(ligne.varianteId) ?? 0)
+        : (stockGlobalMap.get(ligne.varianteId) ?? 0);
+      if (stockEffectif <= 0) produitsRupture.push(ligne.nom);
+    }
+    const produitsRuptureUniques = [...new Set(produitsRupture)];
+    const ruptureStock = produitsRuptureUniques.length > 0;
+
+    const estBrouillon = (brouillon === true || brouillon === 'true') || ruptureStock;
+    // Toute remise saisie par un non-admin doit être approuvée avant validation
+    // (sauf si la facture est un brouillon, notamment forcé pour rupture).
+    const attenteRemise = !estBrouillon && remise > 0 && !estAdminCreateur;
     const statutPaiement = estBrouillon
       ? 'BROUILLON'
       : attenteRemise
@@ -98,7 +140,15 @@ export async function POST(request: NextRequest) {
       ? clientReference.trim()
       : (typeof offlineId === 'string' && offlineId.trim() ? `VTE-OFF-${offlineId.trim().slice(-12)}` : `VTE-${Date.now().toString().slice(-6)}`);
     const numeroFacture = `FAC-${Date.now().toString().slice(-6)}`;
-    const pvId = parseInt(String(pointVenteId)) || 1;
+
+    const notesVente = [
+      typeof notes === 'string' && notes.trim() ? notes.trim() : null,
+      ruptureStock
+        ? `[RUPTURE STOCK] Facture mise en brouillon automatiquement — article(s) à stock 0 : ${produitsRuptureUniques.join(', ')}.`
+        : null,
+    ]
+      .filter(Boolean)
+      .join(' | ') || undefined;
 
     // Idempotence: si une vente avec cette r?f?rence existe d?j? (rejeu offline), on la renvoie.
     const existingVente = await prisma.vente.findUnique({
@@ -212,7 +262,7 @@ export async function POST(request: NextRequest) {
             vendeurId: actorId ?? (vendeurId ? parseInt(String(vendeurId)) : undefined),
             pointVenteId: pvId,
             pointVenteNom: pdv?.nom || `Boutique #${pvId}`,
-            notes: notes || undefined,
+            notes: notesVente,
             lignes: {
               create: lignesVente.map((item) => ({
                 produitId: item.produitId,
@@ -423,20 +473,28 @@ export async function POST(request: NextRequest) {
       notifyAdminLowStockEmail(alert).catch((e) => console.error('Erreur Email stock bas POS:', e));
     }
 
+    const messageReponse = ruptureStock
+      ? `Facture enregistrée en BROUILLON : ${produitsRuptureUniques.slice(0, 5).join(', ')}${
+          produitsRuptureUniques.length > 5 ? ` (+${produitsRuptureUniques.length - 5})` : ''
+        } ${produitsRuptureUniques.length > 1 ? 'sont' : 'est'} en rupture de stock (0). Réapprovisionnez puis validez le brouillon depuis Ventes/Factures.`
+      : estBrouillon
+        ? 'Facture enregistrée en brouillon'
+        : attenteRemise
+          ? `Facture en attente de validation de la remise (${Math.round(remise)} GNF).`
+          : result.virementAuto
+            ? `Vente validée • ${Math.round(result.virementAuto.soldeReel)} GNF virés au PDG (${result.virementAuto.reference})`
+            : result.depenseAuto
+              ? `Vente validée • ${Math.round(result.depenseAuto.montant)} GNF enregistrés en dépense (caisse vendeur)`
+              : 'Vente validée avec succès';
+
     return NextResponse.json({
       success: true,
       vente: result.vente,
       facture: result.facture,
       pointDeVente: pdv,
-      message: estBrouillon
-        ? 'Facture enregistrée en brouillon'
-        : attenteRemise
-          ? `Facture en attente de validation de la remise (${Math.round(remise)} GNF).`
-          : result.virementAuto
-          ? `Vente validée • ${Math.round(result.virementAuto.soldeReel)} GNF virés au PDG (${result.virementAuto.reference})`
-          : result.depenseAuto
-            ? `Vente validée • ${Math.round(result.depenseAuto.montant)} GNF enregistrés en dépense (caisse vendeur)`
-            : 'Vente validée avec succès',
+      message: messageReponse,
+      brouillonRupture: ruptureStock,
+      produitsRupture: produitsRuptureUniques,
       virementAuto: result.virementAuto,
       depenseAuto: result.depenseAuto,
       attenteRemise,

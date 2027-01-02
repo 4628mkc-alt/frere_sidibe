@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma';
 import { getActorId } from '@/lib/actor';
 import { buildAutoVirement } from '@/lib/virementAuto';
 import { buildAutoDepense } from '@/lib/depenseAuto';
+import { resolvePermissions } from '@/lib/permissions';
 
 export async function POST(request: NextRequest) {
   try {
@@ -19,8 +20,62 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'Montant du paiement invalide' }, { status: 400 });
     }
 
+    // ── Contrôle d'accès à l'encaissement ────────────────────────────────────
+    // Les vendeurs sans droit `invoices_pay` peuvent néanmoins enregistrer un
+    // remboursement sur leurs factures IMPAYEES / PARTIELLES de leur boutique.
+    const actorFromHeader = getActorId(request);
+    const actorFromBody = (() => {
+      const n = parseInt(String(body?.utilisateurId ?? ''), 10);
+      return Number.isFinite(n) && n > 0 ? n : null;
+    })();
+    const acteurId = actorFromHeader ?? actorFromBody;
+
+    if (acteurId) {
+      const acteur = await prisma.user.findUnique({
+        where: { id: acteurId },
+        select: { role: true, pointVenteId: true, permissions: true },
+      });
+
+      if (acteur && acteur.role === 'VENDEUR') {
+        const permissionsActeur = resolvePermissions(acteur.role, acteur.permissions);
+
+        if (!permissionsActeur.includes('invoices_pay')) {
+          const venteCible = await prisma.vente.findUnique({
+            where: { id: venteIdNum },
+            select: { statutPaiement: true, pointVenteId: true },
+          });
+
+          if (!venteCible) {
+            return NextResponse.json({ success: false, error: 'Facture introuvable' }, { status: 404 });
+          }
+
+          if (!['IMPAYE', 'PARTIEL'].includes(venteCible.statutPaiement)) {
+            return NextResponse.json(
+              {
+                success: false,
+                error:
+                  "Vous ne pouvez enregistrer un remboursement que sur une facture impayée ou partiellement payée.",
+              },
+              { status: 403 }
+            );
+          }
+
+          if (
+            acteur.pointVenteId &&
+            venteCible.pointVenteId &&
+            Number(acteur.pointVenteId) !== Number(venteCible.pointVenteId)
+          ) {
+            return NextResponse.json(
+              { success: false, error: 'Cette facture appartient à une autre boutique : règlement refusé.' },
+              { status: 403 }
+            );
+          }
+        }
+      }
+    }
+
     const referenceRecu = `REC-${Date.now().toString().slice(-6)}`;
-    const recuParId = getActorId(request);
+    const recuParId = acteurId;
 
     const result = await prisma.$transaction(async (tx) => {
       const vente = await tx.vente.findUnique({
